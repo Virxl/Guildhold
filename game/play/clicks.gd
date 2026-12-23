@@ -13,6 +13,8 @@ var rng := RandomNumberGenerator.new()
 
 func id() -> String: return "clicks"
 func _init() -> void: rng.randomize()
+## A new town starts with a new lockpick. Lucky clicks stay.
+func rebuilt() -> void: ahead = 1.0; levels.crowbar = 0
 func reset() -> void:
 	ahead = 1.0; levels.clear()
 	for u: Dictionary in data.ups: levels[u.id] = 0
@@ -84,7 +86,8 @@ func buy(id_: String, n := 1) -> bool:
 
 static func _share_of(rate: float) -> float: return 1.0 + rate * Game.CLICK
 ## What a click pays before the upgrades, the class and the perks: $1, and more as the hideout grows.
-func base() -> float: return pow(_share_of(game.rules.rate()), float(data.follows))
+func base() -> float: return Rules._mul(pow(_share_of(game.rules.rate()), float(data.follows)), _hall())
+func _hall() -> float: var h: Hall = game.feature("hall"); return h.click_factor() if h else 1.0        # none yet while the features load
 ## What the crowbar multiplies a click by, now or with more levels.
 func factor(more := 0) -> float: return Rules._mul(ahead, strength(level("crowbar") + more))
 static func strength(l: int) -> float:
@@ -98,7 +101,7 @@ func pays(more := 0) -> float:
 	for q: Array in u.pays: if l >= int(q[0]): x = float(q[1])
 	return x
 ## A click is worth this many times as much on average.
-func average(more := 0) -> float: return 1.0 + chance(more) * (pays(more) - 1.0)
+func average(more := 0) -> float: return 1.0 + (1.0 - (1.0 - chance(more)) * (0.9 if (game.feature("perks") as Perks).has("tenth") else 1.0)) * (pays(more) - 1.0)
 func roll() -> bool: return rng.randf() < chance()
 ## Clicks a second while the mouse button is held on the strongbox.
 func hold_rate() -> float: return float(data.hold)

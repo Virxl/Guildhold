@@ -1,5 +1,5 @@
 extends "res://dev/winhands.gd"
-## The raid with a real mouse on the money bags: godot --path . res://dev/bagclick.tscn -- --offscreen --save=user://bagclick.json [--strip] part=bags|again|still|hurry|length
+## The raid with a real mouse on the bags of gold: godot --path . res://dev/bagclick.tscn -- --offscreen --save=user://bagclick.json [--strip] part=bags|again|still|hurry|length
 ## The show stands still between clicks, and is stepped by hand, so a slow PC gives the same result.
 var show_: RaidShow; var g: Game; var entry := {}
 func at(b: Stuff.MoneyBag) -> Vector2: return main._to_ui(b.position - Vector2(0, 13) * b.m)
@@ -13,7 +13,7 @@ func ended() -> void:
 	show_.rush = 0.0; show_.finish(); await wait(0.6)
 	if main.over().visible: main.over().shut()
 	for i in 60: if not main.watching.is_empty(): await wait(0.1)
-	await wait(0.9); ok(main.watching.is_empty() and main.world.show_ == null and main.world.folk.visible and main.bar_row.visible, "the hideout is back"); g.road.clear()
+	await wait(0.9); ok(main.watching.is_empty() and main.world.show_ == null and main.world.folk.visible and main.bar_row.visible, "the town is back"); g.road.clear()
 func _ready() -> void:
 	var part := "bags"; var path := "user://bagclick.json"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("part="): part = a.trim_prefix("part=")
@@ -26,7 +26,7 @@ func _ready() -> void:
 ## Every bag that comes, clicked once, up to ten.
 func bags() -> void:
 	await raid(0); var got := 0; await click(Vector2(main.W * 0.5, main._tall() * 0.5)); ok(int(entry.bags) == 0 and main.watching.size() > 0, "a click on nothing gives nothing")
-	run(15.6); await wait(0.1); ok(show_.bags.size() == 5, "five bags from the blast: %d" % show_.bags.size()); ok(main.tag.visible and main.tag_text.text == show_.words.bags, "a hint says what to do: " + main.tag_text.text)
+	run(15.6); await wait(0.1); ok(show_.bags.size() == 5, "five bags from the big blow: %d" % show_.bags.size()); ok(main.tag.visible and main.tag_text.text == show_.words.bags, "a hint says what to do: " + main.tag_text.text)
 	var b: Stuff.MoneyBag = show_.bags[0]; var c := at(b); var px: float = 2.0 * Stuff.MoneyBag.EASY * main._to_ui(Vector2(1, 0)).distance_to(main._to_ui(Vector2.ZERO)) * main.K; ok(px >= 44.0, "a bag is easy to hit: %.0f pixels across" % px); print("  %.0f pixels" % px)
 	for i in 40:
 		while show_.going and show_.bags.is_empty(): show_.advance(0.02)
@@ -41,9 +41,10 @@ func bags() -> void:
 	show_.finish(); await wait(0.8); ok(main.over().visible and main.over().kind == "lit", "then the card with the result"); await ended()
 
 func again() -> void:
-	await raid(0, true); run(16.0); await get_tree().process_frame; ok(show_.bags.is_empty(), "no bags when you watch it again"); main._hover(); ok(not main.tag.visible, "and no hint"); var b := g.rules.bank
+	await raid(0, true); run(16.0); await get_tree().process_frame; ok(show_.bags.is_empty(), "no bags when you watch it again"); main._hover(); ok(not main.tag.visible, "and no hint"); var b := g.rules.bank; var since := Time.get_ticks_usec()
 	for x in range(100, int(main.W), 90): await click(main._to_ui(Vector2(main._to_world(Vector2(x, 0)).x, main.world.ground)))
-	ok(g.rules.bank - b < 50000.0 and int(entry.bags) == 0, "clicks pay nothing"); show_.finish(); await wait(0.5); ok(main.over().kind != "lit" or not main.over().visible, "and no card"); await ended()
+	var paid := g.rules.bank - b - g.rules.rate() * (Time.get_ticks_usec() - since) / 1e6        # the guild earns all the while; what is left would be the clicks
+	print("  beyond the income: %.0f" % paid); ok(paid < 50000.0 and int(entry.bags) == 0, "clicks pay nothing: %.0f" % paid); show_.finish(); await wait(0.5); ok(main.over().kind != "lit" or not main.over().visible, "and no card"); await ended()
 
 func still() -> void:
 	await raid(0); var s := run(3.0); await wait(0.1); ok(show_.bags.size() == 10, "all ten bags lie there: %d" % show_.bags.size())

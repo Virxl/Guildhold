@@ -4,7 +4,7 @@ class_name Mount extends Art
 const PIVOT := Vector2(-9.5, -13.5)        # it rears on its hind legs
 const COATS: Array[Color] = [Color("7a4a30"), Color("4a332c"), Color("a8703f"), Color("8c7768"), Color("5b3626"), Color("c09566"), Color("68453a"), Color("3a2a28"), Color("93573a"), Color("b8a08a"), Color("6a4230"), Color("7d6250")]
 var col := Color.WHITE
-var cloth := Color("a8452f")
+var cloth := Color("3f6ea3")
 var white := false         # white socks and a blaze
 var rider: Person
 var size_ := 1.0

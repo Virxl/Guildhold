@@ -1,5 +1,5 @@
 """
-Twelve Riders
+Guildhold
 Original procedural sound effects and ambience, and the instruments that make_music.py plays.
 
 Usage:
@@ -334,9 +334,9 @@ def save(name, x, level, cap, wet=0., loop=False, fade=.035):
 
 def effects():
 
-    # CROWBAR ON A STRONGBOX
+    # A KNOCK ON THE TREASURE CHEST
     #
-    # The bar bites into an oak lid, the iron band answers, the wood gives a little.
+    # The tool bites into an oak lid, the iron band answers, the wood gives a little.
     # Each take changes the board, the band and the timing.
 
     for j, (s, wood, iron, slip) in enumerate([
@@ -519,7 +519,7 @@ def effects():
 
     save('goal', x, -24, -8, .32, fade=.31)
 
-    # ONE SPARK ON THE FUSE
+    # A SMALL FLAME
 
     x = blank(.75)
 
@@ -540,7 +540,7 @@ def effects():
 
     save('flame', x, -31, -12, .10, fade=.12)
 
-    # THE SAFE
+    # SOMETHING LARGE FALLS
     #
     # A deep thump that swells in over a few hundredths of a second, so that nobody jumps,
     # then boards and grit coming down, then coins.
@@ -594,7 +594,7 @@ def effects():
 
     save('great_fire', x, -22, -5, .30, fade=.40)
 
-    # CHURCH BELL
+    # THE BELL OF THE GUILD TOWN
     #
     # A small bell at the far end of town, swung three times.
     # Hum, prime, tierce, quint, nominal and upper rim modes, tuned to G.
@@ -627,6 +627,143 @@ def effects():
         put(x, at, ring(), a)
 
     save('bell', x, -23, -8, .62, fade=1.4)
+    fights()
+
+
+# ------------------------------------------------------------
+# Fights, and what comes after them
+# ------------------------------------------------------------
+
+def sweep(s, a, b, wide=.5):
+    """Air moved by something quick: a band of noise that travels from a to b."""
+    n = frames(s)
+    y = np.zeros(n)
+    t = time(s)
+    steps = 7
+
+    for i in range(steps):
+        u = i/(steps-1)
+        f = a*(b/a)**u
+        y += air(s, f*(1-wide*.5), f*(1+wide*.5)) * np.exp(-((t/s-u)/.17)**2)
+
+    return y*edge(t, .012, s*.4)
+
+
+def fights():
+
+    # SWORD
+    #
+    # The blade cuts the air, meets a shield or a hide, and rings briefly. Three takes.
+
+    for j, (ring, thud, a) in enumerate([
+        (1480, 148, .17), (1720, 131, .13), (1310, 162, .20)
+    ], 1):
+        x = blank(.62)
+        put(x, 0, sweep(.17, 700, 2600), .30)
+        put(x, .115, timber(thud, .3), .80)
+        put(x, .117, strike(.48, [
+            (ring, a, .12), (ring*1.007, a*.7, .10), (ring*2.31, a*.5, .07), (ring*3.7, a*.25, .035)
+        ], .002), 1)
+        save(f'strike_{j}', x, -24, -8, .16, fade=.10)
+
+    # BOW
+    #
+    # The string snaps forward, the arrow leaves, and lands a moment later.
+
+    for j, (f, at) in enumerate([(152, .25), (171, .22)], 1):
+        x = blank(.56)
+        t = time(.24)
+        put(x, 0, np.sin(TAU*(f*t + 9*np.exp(-t/.02)*t)) * np.exp(-t/.055) * edge(t, .002, .08), .70)
+        put(x, 0, np.sin(TAU*f*2.02*t) * np.exp(-t/.03) * edge(t, .002, .08), .30)
+        put(x, .012, sweep(.20, 2600, 1100), .15)
+        put(x, at, timber(236, .2), .42)
+        put(x, at, timber(118, .25), .40)
+        save(f'arrow_{j}', x, -25, -9, .14, fade=.08)
+
+    # SPELL
+    #
+    # Glass-like tones climb, then a soft burst of air.
+
+    for j, notes in enumerate([['D5', 'F#5', 'A5', 'D6', 'F#6'], ['E5', 'G5', 'B5', 'E6', 'G6']], 1):
+        x = blank(1.35)
+        for i, note in enumerate(notes):
+            f = hz(note)
+            put(x, .055*i, strike(.95, [(f, .34, .26), (f*1.004, .22, .22), (f*2.0, .09, .12), (f*3.01, .03, .06)], .012), .75+.06*i)
+        put(x, .02, sweep(.42, 500, 3200), .16)
+        put(x, .30, rub(.75, 160, 900, .03, .68), .24)
+        t = time(.6)
+        put(x, .29, np.sin(TAU*(72*t + 6*(1-np.exp(-t/.08)))) * np.exp(-t/.16) * edge(t, .02, .25), .75)
+        save(f'spell_{j}', x, -25, -9, .32, fade=.3)
+
+    # ROAR
+    #
+    # A large throat: a low, rough voice with two moving resonances and a lot of breath. It swells in, so nobody jumps.
+
+    for j, (f0, s) in enumerate([(66, 1.75), (54, 2.05)], 1):
+        t = time(s)
+        u = t/s
+        pitch = f0*(1+.42*np.sin(np.pi*np.minimum(1, u*1.25))**2-.24*u)
+        wob = np.cumsum(air(s, 9, 34))
+        wob = 1+.045*(wob-wob.mean())/max(1e-9, np.abs(wob-wob.mean()).max())*4
+        phase = TAU*np.cumsum(pitch*wob)/SR
+        y = np.zeros_like(t)
+        open_ = np.sin(np.pi*np.clip(u*1.12, 0, 1))
+        f1 = 260+330*open_
+        f2 = 780+520*open_
+        for k in range(1, 26):
+            g = pitch*k
+            y += np.sin(k*phase+rng.uniform(0, 6))/k**.55 * (.35*np.exp(-g/160)+np.exp(-((g-f1)/150)**2)+.42*np.exp(-((g-f2)/230)**2))
+        rough = .62+.38*np.sin(TAU*np.cumsum(27+9*open_)/SR)
+        breath = air(s, 260, 1500)
+        x = blank(s+.35)
+        put(x, 0, (y*rough + .55*breath*open_) * edge(t, .20, .75), 1)
+        save(f'roar_{j}', x, -23, -8, .34, fade=.4)
+
+    # A WIN
+    #
+    # Two horns, four notes, with a drum under the last one.
+
+    x = blank(2.7)
+    for at, notes, s, a in [
+        (0, ['D4', 'A3'], .24, .55), (.19, ['D4', 'A3'], .24, .55), (.38, ['F#4', 'D4'], .34, .70), (.68, ['A4', 'F#4', 'D4', 'D3'], 1.75, .85)
+    ]:
+        for note in notes:
+            put(x, at+rng.uniform(0, .008), horn(note, s), a/len(notes)**.5)
+    put(x, .68, drum(74, .9), .55)
+    for i, note in enumerate(['D5', 'F#5', 'A5']):
+        put(x, .74+.07*i, pluck(note, 1.8), .22)
+    save('win', x, -24, -8, .40, fade=.5)
+
+    # A LEVEL OF THE GUILD HALL
+    #
+    # Two blows of a mallet set the stone, then three notes up.
+
+    x = blank(2.4)
+    for at, f in [(0, 146), (.21, 128)]:
+        put(x, at, timber(f), .62)
+        put(x, at+.004, strike(.25, [(910, .16, .05), (1580, .08, .03)]), .8)
+    for i, note in enumerate(['G4', 'B4', 'D5']):
+        put(x, .44+.15*i, pluck(note, 1.7), .52)
+    for note in ['G3', 'D4']:
+        put(x, .74, horn(note, 1.35), .26)
+    save('level', x, -24, -8, .32, fade=.45)
+
+    # A NEW RANK
+    #
+    # The longest one: horns over a low drum, a bell on top.
+
+    x = blank(5.0)
+    for at, notes, s, a in [
+        (0, ['A3', 'D3'], .40, .55), (.36, ['D4', 'A3'], .40, .62), (.72, ['F#4', 'D4', 'A3'], .75, .72),
+        (1.44, ['G4', 'D4', 'B3', 'G2'], .75, .78), (2.16, ['A4', 'F#4', 'D4', 'D3'], 2.6, .90)
+    ]:
+        for note in notes:
+            put(x, at+rng.uniform(0, .010), horn(note, s), a/len(notes)**.5)
+    for at, a in [(0, .30), (.72, .36), (1.44, .42), (2.02, .24), (2.16, .60)]:
+        put(x, at, drum(66, .9), a)
+    for i, note in enumerate(['D5', 'A5', 'D6', 'F#6']):
+        put(x, 2.20+.09*i, pluck(note, 2.3), .24)
+    save('rank', x, -23, -7, .46, fade=1.1)
 
 
 # ------------------------------------------------------------
@@ -698,10 +835,9 @@ def beds():
 
     save('fire_loop', x, -28, -12, loop=True)
 
-    # NIGHT
+    # THE VALLEY
     #
-    # A slow wind across the hideout, very occasional insects,
-    # and one distant two-part owl call.
+    # A light wind in the trees and a few birds far apart from one another.
 
     x = blank(24, 2)
     t = time(24)
@@ -718,52 +854,28 @@ def beds():
         put(
             x, 0,
             wind * (
-                air(24, 70, 410, True)
-                + .18*air(24, 420, 1660, True)
+                air(24, 90, 480, True)
+                + .20*air(24, 480, 1900, True)
             ),
-            .45, pan
+            .42, pan
         )
 
-    for at, f, pan, count in [
-        (3.16, 3480, -.61, 3),
-        (4.03, 3450, -.61, 2),
-        (17.3, 3090,  .72, 4),
-        (22.1, 3470, -.61, 2)
+    # at, where, and a phrase: how long each note is, where it starts and where it ends
+    for at, pan, a, phrase in [
+        (2.1,  -.62, .075, [(.11, 2650, 3050), (.09, 3300, 2900), (.16, 2700, 2450)]),
+        (6.8,   .55, .050, [(.07, 3500, 3800)]*4),
+        (10.9, -.30, .060, [(.20, 2150, 2380), (.24, 2380, 1950)]),
+        (14.6,  .72, .065, [(.10, 2900, 3250), (.10, 2900, 3250), (.18, 3350, 2700)]),
+        (18.9, -.70, .045, [(.06, 3700, 3500)]*5),
+        (21.7,  .20, .055, [(.22, 2300, 2050), (.20, 2050, 2250)])
     ]:
-        t = time(.137)
+        for s, f, g in phrase:
+            t = time(s)
+            y = np.sin(TAU*(f*t+(g-f)*t*t/(2*s))) * (.82+.18*np.sin(TAU*28*t))
+            put(x, at, y*edge(t, .025, s*.55), a, pan, True)
+            at += s+.055
 
-        for i in range(count):
-            y = (
-                np.sin(TAU*(f*t+170*t*t))
-                * (.57+.43*np.sin(TAU*39*t))
-            )
-
-            put(
-                x, at+.201*i,
-                y*edge(t, .026, .055),
-                .043, pan
-            )
-
-    for at, s, f in [
-        (10.2,  .37, 405),
-        (10.82, 1.13, 371)
-    ]:
-        t = time(s)
-
-        phase = TAU*(
-            f*t + 2*np.sin(np.pi*t/s) - 8*t*t
-        )
-
-        put(
-            x, at,
-            (
-                np.sin(phase)
-                + .12*np.sin(2*phase)
-            ) * edge(t, .12, s*.67),
-            .18, -.38
-        )
-
-    save('night_loop', x, -33, -16, loop=True)
+    save('night_loop', x, -34, -16, loop=True)
 
 
 # ------------------------------------------------------------
@@ -781,69 +893,90 @@ def hz(note):
     )
 
 
-def body(f):
-    """How strongly a guitar's wooden box answers a frequency."""
-    return (
-        .72
-        + .85*np.exp(-((f-104)/26)**2)
-        + .62*np.exp(-((f-212)/48)**2)
-        + .30*np.exp(-((f-410)/120)**2)
-    ) / (1+(f/3600)**2)
-
-
 def pluck(note, s, soft=.5):
     """
-    A steel-strung guitar, played with the flesh of the thumb or a finger.
+    A small harp: gut strings, played with the flesh of the finger.
 
     Where the string is plucked decides which harmonics are missing.
-    Each harmonic fades twice: quickly while the string moves up and down
-    against the bridge, slowly while it moves from side to side.
-    High harmonics fade first, and a stiff string stretches them a little.
+    Each harmonic fades twice, first quickly and then slowly, the high ones first.
     """
-    f = hz(note) * rng.uniform(.9994, 1.0006)
+    f = hz(note) * rng.uniform(.9995, 1.0005)
     t = time(s)
     y = np.zeros_like(t)
 
-    point = rng.uniform(.145, .205)
+    point = rng.uniform(.30, .42)
     side = rng.uniform(.0002, .0005)
 
-    for k in range(1, 23):
-        g = f*k*np.sqrt(1+.00009*k*k)
+    for k in range(1, 15):
+        g = f*k
 
-        if g > min(6800, .42*SR):
+        if g > min(6200, .42*SR):
             break
 
-        a = (
-            np.sin(np.pi*point*k)
-            / k**(1.12+.55*soft)
-            * body(g)
-        )
+        a = np.sin(np.pi*point*k) / k**(1.55+.75*soft) / (1+(g/3000)**2)
 
-        decay = (
-            1.55*(196/f)**.42
-            / (1+.13*(k-1)+.0045*(k-1)**2)
-        )
+        # A little more wood in the low strings.
+        a *= 1+.35*np.exp(-((g-190)/90)**2)
 
+        decay = 1.75*(196/f)**.38 / (1+.22*(k-1)+.012*(k-1)**2)
         a0 = rng.uniform(-.3, .3)
 
         y += a*(
-            .62*np.sin(TAU*g*t+a0)*np.exp(-t/(.42*decay))
-            + .50*np.sin(TAU*g*(1+side)*t+a0)*np.exp(-t/(1.7*decay))
+            .50*np.sin(TAU*g*t+a0)*np.exp(-t/(.40*decay))
+            + .58*np.sin(TAU*g*(1+side)*t+a0)*np.exp(-t/(1.5*decay))
         )
 
-    # The finger leaving the string, and the top of the guitar moving with it.
-    y[:frames(.04)] += .030*rub(
-        .04, 700, 3400, .002, .036
-    )
+    # The finger leaving the string.
+    y[:frames(.03)] += .012*rub(.03, 600, 2600, .002, .026)
 
-    y[:frames(.14)] += .055*timber(118, .14)
+    return y*edge(t, .005, min(.45, .4*s))
 
-    return y*edge(t, .0035, min(.45, .4*s))
+
+def flute(note, s):
+    """A wooden flute: nearly a pure tone, a soft start, breath, and a slow vibrato that comes in late."""
+    f = hz(note) * rng.uniform(.9985, 1.0015)
+    t = time(s)
+    drift = rng.uniform(0, TAU)
+    late = rise((t-.22)/.5)
+    phase = TAU*f*t + late*.105*np.sin(TAU*4.9*t+drift) - .35*np.exp(-t/.045)
+
+    y = np.sin(phase) + .20*np.sin(2*phase+.4) + .075*np.sin(3*phase+.9)
+    y += .055*air(s, .8*f, 3.2*f) + .05*rub(s, 1200, 3600, .008, .9*s)*np.exp(-t/.05)
+    y *= 1+late*.07*np.sin(TAU*4.9*t+drift+1.1)
+
+    return y*edge(t, min(.075, .3*s), min(.30, .45*s))
+
+
+def horn(note, s):
+    """A soft brass horn, played some way off: brighter while it is louder."""
+    f = hz(note) * rng.uniform(.998, 1.002)
+    t = time(s)
+    loud = rise(t/.075) * (.72+.28*np.exp(-t/.30)) * rise((s-t)/min(.40, .55*s))
+    phase = TAU*f*t + .05*np.sin(TAU*5.1*t+rng.uniform(0, 6))*rise((t-.3)/.4) - .5*np.exp(-t/.03)
+    y = np.zeros_like(t)
+
+    for k in range(1, 13):
+        if f*k > .4*SR:
+            break
+
+        y += np.sin(k*phase+.2*k) / k**.55 * np.exp(-(k-1)*(.92-.50*loud)) / (1+(f*k/2600)**2)
+
+    return .8*y*loud*edge(t, .02, .03)
+
+
+def drum(f, s=.8):
+    """A wide drum with a felt mallet."""
+    t = time(s)
+    y = np.sin(TAU*(f*t + .55*f*.035*(1-np.exp(-t/.035)))) * np.exp(-t/(.21*s/.8))
+    y += .30*np.sin(TAU*1.59*f*t) * np.exp(-t/.09)
+    y += .13*rub(s, 120, 900, .002, .1)*np.exp(-t/.03)
+
+    return y*edge(t, .006, .2)
 
 
 def sustain(note, s, pipe=False):
     """
-    Quiet bowed strings and a breathier distant pipe.
+    Quiet bowed strings and a breathier pipe.
 
     Independent pitch drift, vibrato and changing air pressure
     keep simultaneous players slightly apart.

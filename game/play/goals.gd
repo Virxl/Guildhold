@@ -64,7 +64,7 @@ func _now(track: String) -> float:
 		"three": return raid.stars.count(Raid.STARS)
 		"bags": return game.road.reduce(func(sum: int, e: Dictionary) -> int: return sum + int(e.bags), 0)
 		"gang": return 0.0 if game.crew == 0 else float(_best_member().x)
-		"moves": return r.renewals
+		"moves": return r.renewals + r.rank
 	return 0.0
 ## The level and the number of whoever in the gang is best.
 func _best_member() -> Vector2i:
@@ -76,7 +76,7 @@ func _best_member() -> Vector2i:
 # ---- the steps
 
 ## Not while the first steps are on: they end when you have bought something for a raid.
-func open() -> bool: return game.road.size() > 0 or game.rules.renewals > 0 or (game.feature("raid") as Raid).lv.max() > 0
+func open() -> bool: return game.road.size() > 0 or game.rules.begun_again() or (game.feature("raid") as Raid).lv.max() > 0
 ## Some tracks wait until they mean something.
 func shown(t: Dictionary) -> bool:
 	match t.id:
@@ -84,7 +84,7 @@ func shown(t: Dictionary) -> bool:
 		"three", "bags": return game.road.size() > 0
 		"luck": return (game.feature("clicks") as Clicks).open("luck")
 		"gang": return game.crew >= Raid.FROM_CREW
-		"moves": return game.rules.renewals > 0 or game.rules.can_renew()
+		"moves": return game.rules.begun_again() or game.can_prestige()
 	return true
 
 
@@ -158,7 +158,7 @@ func eta(g: Dictionary) -> float:
 			var c: Crew = game.feature("crew"); var i := _best_member().y; var sum := 0.0
 			for h in c.hours[i]: sum += h
 			return maxf(0.0, pow((g.goal - 1.0) / Crew.CLIMB, 2.0) - sum) / c.speed(i) * 3600.0
-		"moves": return float(num.move_seconds) * left if not r.can_renew() else 30.0
+		"moves": return float(num.move_seconds) * left if not game.can_prestige() else 30.0
 	return INF
 func _wait(cost: float) -> float: return maxf(0.0, cost - game.rules.bank) / maxf(game.rules.rate(), 1e-9)
 func _raid_eta() -> float:
@@ -215,20 +215,20 @@ func rate_factor(_k: int) -> float: return 1.0 + _income / 100.0
 
 # ---- in words
 
-## 1500 is "1,500". Cash is "$1.5 K", without zeros that say nothing.
+## 1500 is "1,500". Gold is "1.5 K gold", without zeros that say nothing.
 static func count(x: float) -> String:
 	if x >= 1.0e6: return short(x)
 	var s := "%d" % int(x); return s if s.length() < 4 else s.left(-3) + "," + s.right(3)
 static func short(x: float) -> String:
 	var s := Game.fmt(x).split(" "); if s[0].contains(".") and not s[0].contains("e"): s[0] = s[0].rstrip("0").trim_suffix(".")
 	return " ".join(s)
-static func cash(x: float) -> String: return "$" + short(x)
+static func cash(x: float) -> String: return short(x) + " gold"
 func number(t: Dictionary, x: float) -> String: return cash(x) if t.has("cash") else count(x)
 func says(t: Dictionary, g: float) -> String: return t.one if g == 1.0 and t.has("one") else t.says % number(t, g)
 func progress(g: Dictionary) -> String: return "%d%%" % int(g.share * 100.0) if g.t.has("cash") else ui.count % [number(g.t, g.now), number(g.t, g.goal)]
 
 
-## "$12 K", "+1% income for good" or "$12 K, +1% income"
+## "12 K gold", "+1% income for good" or "12 K gold, +1% income"
 func reward_text(p: Dictionary) -> String:
 	var out: Array[String] = []; var bars: Array = (game.feature("raid") as Raid).words.bars; var tr: Array = p.train
 	var same: bool = tr[0] == tr[1] and tr[1] == tr[2]; var one := int(p.cash > 0.0) + int(p.income > 0) + (int(tr[0] > 0) if same else tr.filter(func(x: int) -> bool: return x > 0).size()) == 1

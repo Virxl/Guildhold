@@ -1,5 +1,5 @@
 class_name Person extends Node2D
-## One small outlaw. The parts are drawn once; only their positions move.
+## One small member of the guild. The parts are drawn once; only their positions move.
 
 enum Job {WALK, HAMMER, HAUL, REST, GREET}
 var job := Job.REST
@@ -18,9 +18,13 @@ var flame: Sprite2D
 
 
 class Part extends Art:
+	const STEEL: Array[Color] = [Color("aab6c8"), Color("8f9db4"), Color("c2ccd9"), Color("a2a7b4")]
+	const GOLD := Color("e6b84f"); const EDGE := Color("1a1c2c"); const LEATHER := Color("6d472c")
 	var kind := "": set = _kind
 	func _kind(k: String) -> void: if k != kind: kind = k; queue_redraw()
-	var c := Color.WHITE; var look := {}; var clasp := Pal.EMBER; var masked := false; var fine := false        # fine is for pictures; in the yard a face is a few pixels wide
+	var c := Color.WHITE; var look := {}; var clasp := Pal.EMBER; var masked := false; var fine := false        # fine is for pictures; in the town a face is a few pixels wide
+	var pull := 0.0: set = _pull        # how far the bow is drawn, or how bright the staff is, 0 to 1
+	func _pull(x: float) -> void: if absf(x - pull) > 0.01 or (x == 0.0 and pull != 0.0): pull = x; queue_redraw()
 	func _init(k := "", col := Color.WHITE) -> void: kind = k; c = col
 	# true shapes instead of soft-edged ones, so a face is as sharp close up as from far away
 	func dot(x: float, y: float, r: float, col: Color) -> void:
@@ -28,48 +32,110 @@ class Part extends Art:
 		for i in 20: v.append(Vector2(x, y) + Vector2.from_angle(i * TAU / 20) * r)
 		draw_colored_polygon(v, col)
 	func line(x1: float, y1: float, x2: float, y2: float, col: Color, w := 2.0) -> void: draw_line(Vector2(x1, y1), Vector2(x2, y2), col, w)
+	func role() -> int: return Person.role_of(look)
+	func steel() -> Color: return STEEL[int(look.get("tint", 0)) % 4]
 	func _draw() -> void:
 		match kind:
 			"body": _figure()
-			"leg": poly([-1.5, 0, 1.5, 0, 1.35, 3.0, -1.35, 3.0], Color("3f4757")); poly([-1.6, 2.4, 1.6, 2.4, 1.5, 4.5, 3.4, 5.4, 3.4, 6.3, -1.2, 6.3, -1.7, 6.3], Color("4a2c1c")); line(-1.6, 2.6, 1.6, 2.6, Color("7a4e30"), 0.7); dot(-2.1, 5.4, 0.45, Color("d8b46a"))
-			"arm": _sleeve(); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
-			"hammer": _sleeve(); line(-1, 7, 7.5, 7.5, Pal.WOOD_L, 1.6); box(6, 4.6, 3, 6, Pal.STONE_L)
-			"gun": _sleeve(); poly([-0.9, 6.6, 1.3, 6.6, 1.1, 9.4, -0.9, 9.4], Color("5a3520")); box(-0.9, 8.6, 1.9, 6.4, Color("33302f")); box(-0.9, 8.6, 0.6, 6.4, Color("8d8781")); box(-1.3, 9.0, 2.7, 2.2, Color("4a4544")); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
-			"rifle": line(-3.4, 12.0, -0.6, 3.0, Color("6a4028"), 2.2); line(-1.4, 5.6, 4.4, -13.0, Color("3a3536"), 1.4)
-			"match": _sleeve(); line(0.6, 7.6, 3.4, 10.4, Color("e8d6ae"), 0.7); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
-			"hat":        # their own hat, waved in the air
-				_sleeve(); draw_set_transform(Vector2(0.4, 6.4), PI, Vector2.ONE * 0.92)
-				if look.get("bare", 0) == 3: _stetson(Color("9a7146"), Color("bd9462"), Color("4b2d1c"), 1.12)
-				else: _stetson(Color("35292a"), Color("4d3c3b"), clasp.lerp(Color("c9a35e"), 0.6), 1.0)
-				draw_set_transform(Vector2.ZERO); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
-			"keg": barrel(0, 5, 0.92, Color("9a4a34")); box(-3.6, -2.6, 7.2, 4.0, Color("ead3a2")); sign_text("TNT", 0, 1.0, 6.4, 3.8, Color("7a1f14"))
+			"leg": _leg()
+			"arm", "hat", "match": _sleeve(); _hand()
+			"hammer": _sleeve(); line(-1, 7, 7.5, 7.5, Pal.WOOD_L, 1.6); box(6, 4.6, 3, 6, Pal.STONE_L); _hand()
+			"sword", "gun": _sleeve(); _sword(); _hand()
+			"bow": _sleeve(); _bow(); _hand()
+			"staff": _staff(); _sleeve(); _hand()
+			"shield": _shield()
+			"rifle": line(-1.4, 9.6, 3.4, -15.0, Pal.WOOD_L, 1.1); poly([2.5, -14.6, 4.4, -14.2, 4.4, -19.4], Color("dbe4ee"))
+			"keg": barrel(0, 5, 0.92, Color("8a5a38"))
 			"crate": crate(-6, -1, 12, 9, Color("a87a50"))
-			"sack": poly([-5.4, -2, -6.2, -5.4, -4.2, -9.0, -1.4, -10.2, -2.2, -12.4, 2.2, -12.4, 1.4, -10.2, 4.2, -9.0, 6.2, -5.4, 5.4, -2], Color("cdb488")); poly([1.4, -10.2, 4.2, -9.0, 6.2, -5.4, 5.4, -2, 1.6, -2, 2.6, -6], Color("a88e62")); line(-1.7, -10.3, 1.7, -10.3, Color("6b4a2c"), 0.8); line(-1.6, -7.6, 1.4, -7.6, Color("5d4a2a"), 0.7); line(-1.6, -5.9, 1.4, -5.9, Color("5d4a2a"), 0.7); line(-1.6, -4.2, 1.4, -4.2, Color("5d4a2a"), 0.7); line(-0.1, -8.6, -0.1, -3.2, Color("5d4a2a"), 0.6)
+			"sack": poly([-5.4, -2, -6.2, -5.4, -4.2, -9.0, -1.4, -10.2, -2.2, -12.4, 2.2, -12.4, 1.4, -10.2, 4.2, -9.0, 6.2, -5.4, 5.4, -2], Color("cdb488")); poly([1.4, -10.2, 4.2, -9.0, 6.2, -5.4, 5.4, -2, 1.6, -2, 2.6, -6], Color("a88e62")); line(-1.7, -10.3, 1.7, -10.3, Color("6b4a2c"), 0.8); dot(0, -5.6, 1.7, GOLD)
 			"lantern": line(-1.0, 0.9, 0, 0, Pal.WOOD_L, 0.45); line(0, 0, 1.0, 0.9, Pal.WOOD_L, 0.45); poly([-1.9, 2.1, -0.9, 0.8, 0.9, 0.8, 1.9, 2.1], Color("3d3a48")); box(-1.6, 2.1, 3.2, 3.9, c.lerp(Color("7a4a24"), 0.25)); poly([-0.95, 5.8, -0.75, 4.1, 0.0, 2.6, 0.75, 4.1, 0.95, 5.8], c.lightened(0.55)); line(-1.6, 2.1, -1.6, 6.0, Color("3d3a48"), 0.4); line(1.6, 2.1, 1.6, 6.0, Color("3d3a48"), 0.4); box(-2.0, 5.9, 4.0, 0.75, Color("3d3a48"))
 
 
-	func _sleeve() -> void: poly([-1.5, -0.4, 1.5, -0.4, 1.35, 6.4, -1.35, 6.4], c.darkened(0.16)); poly([-1.5, -0.4, -0.5, -0.4, -0.5, 6.4, -1.35, 6.4], c.darkened(0.04)); box(-1.5, 5.7, 3.0, 0.9, Color("5b4536"))
+	func _leg() -> void:
+		var knight := role() == 2; var boot := steel().darkened(0.12) if knight else Color("5a3a26"); var hose := Color("4a5268") if knight else [Color("5a5140"), Color("4b4a63"), Color("4a5268"), Color("5b4e44")][role()] as Color
+		poly([-1.5, 0, 1.5, 0, 1.35, 3.0, -1.35, 3.0], hose); poly([-1.6, 2.2, 1.6, 2.2, 1.5, 4.5, 3.4, 5.4, 3.4, 6.3, -1.2, 6.3, -1.7, 6.3], boot); line(-1.6, 2.5, 1.6, 2.5, boot.lightened(0.25), 0.7)
+	func _hand() -> void: dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)] if role() != 2 else steel().lightened(0.12))
+	## Arms: cloth with a leather guard, a wide sleeve, or steel.
+	func _sleeve() -> void:
+		match role():
+			1: poly([-1.5, -0.4, 1.5, -0.4, 2.5, 6.6, -2.4, 6.6], c.darkened(0.14)); poly([-1.5, -0.4, -0.5, -0.4, -0.9, 6.6, -2.4, 6.6], c.lightened(0.04)); poly([-2.3, 5.7, 2.4, 5.7, 2.5, 6.7, -2.4, 6.7], GOLD)
+			2: var m := steel(); poly([-1.5, -0.4, 1.5, -0.4, 1.35, 6.6, -1.35, 6.6], m.darkened(0.16)); poly([-1.5, -0.4, -0.4, -0.4, -0.4, 6.6, -1.35, 6.6], m.lightened(0.10)); line(-1.4, 3.3, 1.4, 3.3, m.darkened(0.42), 0.5); oval(0.0, 0.2, 2.5, 2.1, EDGE); oval(0.0, 0.1, 2.15, 1.75, m); oval(-0.5, -0.4, 1.2, 0.8, m.lightened(0.34))
+			_: var u := _tunic(); poly([-1.5, -0.4, 1.5, -0.4, 1.35, 6.4, -1.35, 6.4], u.darkened(0.18)); poly([-1.5, -0.4, -0.5, -0.4, -0.5, 6.4, -1.35, 6.4], u); box(-1.5, 3.8, 3.0, 2.6, LEATHER); box(-1.5, 3.8, 1.0, 2.6, LEATHER.lightened(0.16))
+	func _tunic() -> Color: return [Color("b99a63"), Color("8f7a52"), Color("7d8560"), Color("a37f5a")][int(look.get("tint", 0)) % 4]
+
+
+	# what they hold lies across the hand: with the arm forward it stands upright
+	func _sword() -> void:
+		poly([1.6, 6.5, 14.4, 6.8, 16.6, 7.5, 14.4, 8.2, 1.6, 8.5], Color("dfe7f0")); poly([1.6, 7.5, 16.6, 7.5, 14.4, 8.2, 1.6, 8.5], Color("a3b0c4")); line(-2.6, 7.5, 1.4, 7.5, LEATHER, 1.2); poly([0.9, 4.7, 2.0, 4.7, 2.0, 10.3, 0.9, 10.3], GOLD); dot(-2.9, 7.5, 0.95, GOLD)
+	func _bow() -> void:
+		var v := PackedVector2Array(); var bend := 1.0 + 0.35 * pull
+		for i in 15: var u := i / 7.0 - 1.0; v.append(Vector2(u * (10.0 - 1.2 * pull), 7.6 + 0.9 * (1.0 - absf(u)) - 3.4 * bend * u * u))
+		draw_polyline(v, Color("4a2c1c"), 1.7); draw_polyline(v, Color("b97c45"), 0.8); line(-1.5, 7.9, 1.5, 7.9, GOLD, 2.0)
+		var nock := Vector2(0, v[0].y - 6.2 * pull); draw_polyline(PackedVector2Array([v[0], nock, v[14]]), Color("f1ead6"), 0.4)
+		if pull > 0.05: line(0, nock.y, 0, nock.y + 13.0, Color("d8b480"), 0.7); poly([-0.9, nock.y + 12.6, 0.9, nock.y + 12.6, 0, nock.y + 15.2], Color("dfe7f0")); poly([-0.9, nock.y, 0.9, nock.y, 0.7, nock.y + 2.4, -0.7, nock.y + 2.4], Color("e8e2d2"))
+	func _staff() -> void:
+		var gem := clasp.lerp(Color.WHITE, 0.25)
+		if pull > 0.02: for q: Array in [[9.0, 0.10], [6.0, 0.18], [4.2, 0.30]]: oval(15.6, 7.5, q[0] * (0.5 + 0.5 * pull), q[0] * (0.5 + 0.5 * pull), Color(clasp, q[1] * pull))
+		line(-14.4, 7.5, 13.0, 7.5, Color("4a2c1c"), 1.7); line(-14.2, 7.2, 13.0, 7.2, Color("9a6b40"), 0.7); poly([11.0, 6.3, 14.0, 4.6, 17.0, 4.4, 15.2, 5.5, 13.6, 6.8, 13.6, 8.2, 15.2, 9.5, 17.0, 10.6, 14.0, 10.4, 11.0, 8.7], GOLD); dot(15.6, 7.5, 2.0, gem.darkened(0.25)); dot(15.8, 7.3, 1.6, gem); dot(16.2, 6.9, 0.6, Color.WHITE)
+	func _shield() -> void:
+		var m := steel(); poly([-5.6, -6.6, 0, -7.6, 5.6, -6.6, 5.4, 1.2, 3.4, 5.0, 0, 8.2, -3.4, 5.0, -5.4, 1.2], EDGE); poly([-5.1, -6.2, 0, -7.1, 5.1, -6.2, 4.9, 1.1, 3.0, 4.7, 0, 7.6, -3.0, 4.7, -4.9, 1.1], m.lightened(0.18)); poly([-4.0, -5.3, 0, -6.0, 4.0, -5.3, 3.8, 0.8, 2.4, 3.9, 0, 6.2, -2.4, 3.9, -3.8, 0.8], c.lightened(0.06)); poly([0, -6.0, 4.0, -5.3, 3.8, 0.8, 2.4, 3.9, 0, 6.2], c.darkened(0.16))
+		match int(look.get("tint", 0)) % 3:
+			0: poly([-0.8, -5.8, 0.8, -5.8, 0.8, 5.4, 0, 6.2, -0.8, 5.4], GOLD); poly([-3.9, -2.6, 3.9, -2.6, 3.9, -1.0, -3.9, -1.0], GOLD)
+			1: poly([-3.8, -0.4, 0, -3.8, 3.8, -0.4, 3.5, 1.9, 0, -1.5, -3.5, 1.9], GOLD)
+			_: poly([0, -4.2, 1.0, -1.5, 3.1, -1.2, 1.5, 0.3, 2.0, 2.7, 0, 1.4, -2.0, 2.7, -1.5, 0.3, -3.1, -1.2, -1.0, -1.5], GOLD)
 
 
 	## Three-quarter view, facing right. Drawn so that it still holds up ten times this size.
 	func _figure() -> void:
-		var edge := Color("20140f"); var skin := Pal.SKINS[look.get("skin", 1)]; var shade := skin.darkened(0.20); var hair := Pal.HAIRS[look.get("tint", 1)]; var h: int = look.get("hair", 1); var hat: int = look.get("hat", 0); var beard: int = look.get("beard", 0); var dark := c.darkened(0.30)
-		poly([-6.7, -4.0, -6.1, -14.2, -4.0, -19.2, 3.9, -19.2, 5.8, -14.6, 6.9, -4.0], edge)
-		_head(true); draw_set_transform(Vector2.ZERO)
-		# shirt and gun belt
-		poly([-2, -18.6, 3.8, -18.4, 5.0, -4.6, -0.4, -4.6], Color("d9c7a4")); poly([3.0, -18.4, 3.8, -18.4, 5.0, -4.6, 3.6, -4.6], Color("b8a27c")); line(2.0, -15.4, 2.2, -10.4, Color("a8926c"), 0.45); for y: float in [-14.2, -12.2]: dot(2.05, y, 0.32, Color("6d5840"))
-		poly([-0.6, -8.4, 4.9, -8.6, 5.0, -4.6, -0.4, -4.6], Color("4d5566")); poly([-1.6, -9.6, 4.7, -9.2, 4.8, -7.7, -1.6, -8.1], Color("4b2d1c")); box(1.7, -9.55, 1.8, 1.8, Color("e0b45c")); box(2.2, -9.1, 0.8, 0.9, Color("4b2d1c"))
-		# the open coat
-		poly([3.0, -18.7, 5.2, -14.4, 6.2, -4.5, 4.7, -4.5, 4.1, -12], dark)
-		poly([-6.0, -4.5, -5.5, -14, -3.6, -18.7, 0.2, -18.7, 0.9, -13, -0.5, -4.5], c); poly([-6.0, -4.5, -5.5, -14, -3.6, -18.7, -2.6, -18.7, -4.2, -13.5, -4.6, -4.5], c.lightened(0.17)); poly([-0.9, -16, 0.9, -13, -0.5, -4.5, -1.6, -4.5], c.darkened(0.16)); poly([0.2, -18.7, 1.3, -14.6, 0.2, -13.2, -0.9, -17.6], c.lightened(0.12))
-		line(-3.0, -13, -3.3, -4.9, c.darkened(0.20), 0.5); line(-5.9, -5.0, -0.5, -5.0, c.lightened(0.10), 0.6)
-		# holster
-		poly([-3.5, -9.4, -1.0, -9.2, -0.9, -5.0, -1.8, -3.9, -3.0, -4.3], Color("5a3520")); line(-3.4, -8.2, -1.0, -8.0, Color("8a5a36"), 0.5); poly([-3.3, -11.6, -1.9, -11.7, -1.5, -9.2, -2.8, -9.2], Color("2a201c")); line(-3.0, -11.2, -2.4, -9.6, Color("8a5a36"), 0.7)
-		# neck and scarf
-		poly([-1.1, -20.2, 1.7, -20.2, 1.9, -17.4, -1.4, -17.4], shade); var scarf := clasp.lerp(Color("9a3b2a"), 0.45).darkened(0.08); poly([-3.4, -19.3, 3.6, -19.3, 3.3, -17.4, 1.6, -16.4, 0.9, -14.4, -0.4, -16.4, -2.6, -17.2], scarf); poly([-3.4, -19.3, -0.6, -19.3, -0.4, -16.4, -2.6, -17.2], scarf.lightened(0.14))
-		if fine: draw_polyline(PackedVector2Array([Vector2(-6.0, -4.6), Vector2(-5.5, -14), Vector2(-3.6, -18.7)]), Color(clasp.lerp(Color("ffd69a"), 0.5), 0.45), 0.5, true); dot(-5.3, -13.0, 1.25, shade); dot(-5.5, -13.2, 1.0, skin)
-		else: draw_polyline(PackedVector2Array([Vector2(-6.1, -4.6), Vector2(-5.6, -14), Vector2(-3.7, -18.8)]), Color("f2b274", 0.85), 0.65, true)
+		match role():
+			1: _mage()
+			2: _knight()
+			3: _towner()
+			_: _ranger()
+		if not fine: draw_polyline(PackedVector2Array([Vector2(-6.1, -5.0), Vector2(-5.5, -14), Vector2(-3.7, -18.8)]), Color(1.0, 0.97, 0.86, 0.42), 0.5, true)
 		_head(false); draw_set_transform(Vector2.ZERO)
+	func _neck() -> void: poly([-1.1, -20.2, 1.7, -20.2, 1.9, -17.4, -1.4, -17.4], (Pal.SKINS[look.get("skin", 1)] as Color).darkened(0.20))
+
+
+	func _ranger() -> void:
+		var u := _tunic(); var dark := c.darkened(0.34)
+		poly([-7.2, -2.4, -6.3, -14.2, -4.0, -19.4, 4.0, -19.4, 5.8, -14.6, 6.4, -3.4], EDGE); poly([-6.7, -2.8, -5.9, -14.2, -3.8, -19.0, 0, -19.0, 2, -3.4], dark)
+		# arrows behind the shoulder
+		line(-6.6, -19.6, -3.6, -9.0, EDGE, 3.8); line(-6.6, -19.6, -3.6, -9.0, LEATHER, 2.9); for q: Array in [[-7.9, -23.2, Color("f0e8d6")], [-6.6, -24.0, Color("d8573f")], [-5.6, -22.8, Color("f0e8d6")]]: line(q[0], q[1], q[0] + 1.3, q[1] + 4.6, Color("caa36a"), 0.5); poly([q[0] - 0.8, q[1], q[0] + 0.7, q[1] - 0.4, q[0] + 1.4, q[1] + 2.0, q[0] - 0.1, q[1] + 2.4], q[2])
+		_head(true); draw_set_transform(Vector2.ZERO)
+		poly([-3.4, -4.6, -3.8, -14, -2.6, -18.7, 3.8, -18.7, 5.1, -14, 5.7, -4.6], u); poly([3.2, -18.7, 3.8, -18.7, 5.1, -14, 5.7, -4.6, 4.1, -4.6, 3.7, -13], u.darkened(0.2)); line(1.3, -8.0, 1.6, -4.6, u.darkened(0.28), 0.6); line(-3.3, -5.0, 5.6, -5.0, u.darkened(0.25), 0.8)
+		line(-2.2, -17.6, 4.7, -10.0, LEATHER, 1.4); poly([-3.8, -10.0, 5.4, -10.0, 5.5, -8.1, -3.8, -8.1], LEATHER.darkened(0.12)); box(0.9, -10.2, 2.2, 2.3, GOLD); box(1.5, -9.6, 1.0, 1.1, LEATHER.darkened(0.3)); poly([3.0, -8.4, 5.3, -8.4, 5.4, -5.8, 3.2, -5.8], LEATHER.lightened(0.10))
+		# the cloak over the near shoulder
+		poly([-6.7, -2.8, -5.9, -14.2, -3.8, -19.0, 0.6, -19.0, -1.0, -14.6, -3.0, -3.2], c); poly([-6.7, -2.8, -5.9, -14.2, -3.8, -19.0, -2.6, -19.0, -4.4, -13.6, -5.2, -3.0], c.lightened(0.16)); line(-3.1, -12.6, -4.0, -3.4, c.darkened(0.22), 0.5)
+		_neck(); poly([-4.0, -19.2, -1.6, -20.0, 3.0, -19.8, 4.5, -18.6, 3.0, -16.9, 0.6, -16.0, -2.4, -16.8], c.lightened(0.05)); poly([0.6, -16.0, 3.0, -16.9, 4.5, -18.6, 3.0, -18.4, 1.0, -17.2], c.darkened(0.2)); dot(1.2, -16.6, 0.95, GOLD)
+
+
+	func _mage() -> void:
+		var dark := c.darkened(0.26)
+		poly([-7.3, -0.6, -5.7, -14.0, -4.0, -19.4, 4.0, -19.4, 5.6, -14.0, 7.4, -0.6], EDGE); _head(true); draw_set_transform(Vector2.ZERO)
+		poly([-6.8, -1.0, -5.3, -14.0, -3.7, -19.0, 3.8, -19.0, 5.2, -14.0, 6.9, -1.0], c); poly([-6.8, -1.0, -5.3, -14.0, -3.7, -19.0, -2.5, -19.0, -3.8, -13.0, -4.8, -1.0], c.lightened(0.16)); poly([3.0, -19.0, 3.8, -19.0, 5.2, -14.0, 6.9, -1.0, 4.7, -1.0, 3.9, -12.0], dark)
+		# the front panel, a sash and a hem of gold
+		poly([0.1, -18.6, 2.6, -18.6, 3.5, -1.0, -0.6, -1.0], c.lerp(Color("f1e6cc"), 0.72)); line(0.1, -18.6, -0.6, -1.0, GOLD, 0.6); line(2.6, -18.6, 3.5, -1.0, GOLD, 0.6); poly([-6.7, -2.4, 6.7, -2.4, 6.9, -1.0, -6.8, -1.0], GOLD); line(-2.9, -11.0, -3.7, -2.6, c.darkened(0.2), 0.5)
+		poly([-5.0, -11.0, 5.3, -10.6, 5.4, -8.7, -5.1, -9.1], GOLD.darkened(0.22)); line(-5.0, -10.8, 5.3, -10.4, GOLD, 0.7); dot(1.5, -9.8, 1.3, GOLD); dot(1.5, -9.8, 0.8, clasp)
+		_neck(); poly([-4.6, -18.6, -1.6, -20.0, 2.8, -19.8, 4.6, -18.4, 3.4, -16.6, 1.4, -15.6, -2.6, -16.6], dark); line(-4.3, -17.8, -2.6, -16.6, GOLD, 0.6); line(-2.6, -16.6, 1.4, -15.6, GOLD, 0.6); line(1.4, -15.6, 3.5, -16.7, GOLD, 0.6)
+
+
+	## Somebody from the road or the town: a plain coat over a shirt, and nothing to fight with.
+	func _towner() -> void:
+		var u := _tunic(); poly([-6.2, -4.0, -5.7, -14.2, -4.0, -19.4, 4.0, -19.4, 5.6, -14.4, 6.2, -4.0], EDGE); _head(true); draw_set_transform(Vector2.ZERO)
+		poly([-5.8, -4.4, -5.3, -14.2, -3.7, -19.0, 3.8, -19.0, 5.2, -14.2, 5.8, -4.4], c); poly([-5.8, -4.4, -5.3, -14.2, -3.7, -19.0, -2.4, -19.0, -3.8, -13.6, -4.2, -4.4], c.lightened(0.16)); poly([3.6, -19.0, 3.8, -19.0, 5.2, -14.2, 5.8, -4.4, 4.4, -4.4, 4.0, -13.0], c.darkened(0.24)); poly([0.0, -18.8, 2.8, -18.8, 3.0, -4.4, 0.4, -4.4], Color("ece0c4")); poly([-5.1, -9.8, 5.4, -9.8, 5.5, -7.9, -5.1, -7.9], LEATHER); box(0.9, -10.0, 1.9, 2.3, GOLD); line(-5.6, -4.9, 5.7, -4.9, u, 0.9)
+		_neck(); poly([-3.6, -19.2, 3.8, -19.2, 3.0, -17.0, 1.4, -16.4, -2.4, -17.0], clasp.lerp(Color("e8dcc0"), 0.55))
+
+
+	func _knight() -> void:
+		var m := steel()
+		poly([-7.4, -2.0, -6.5, -14.2, -4.0, -19.4, 4.0, -19.4, 5.9, -14.6, 6.3, -4.0], EDGE); poly([-6.9, -2.4, -6.0, -14.2, -3.8, -19.0, 0, -19.0, 0, -2.8], c.darkened(0.16)); poly([-6.9, -2.4, -6.0, -14.2, -5.0, -16.4, -5.0, -2.6], c.lightened(0.08))
+		_head(true); draw_set_transform(Vector2.ZERO)
+		poly([-3.8, -10.0, 5.2, -10.0, 5.9, -4.2, -4.0, -4.2], c); poly([3.4, -10.0, 5.2, -10.0, 5.9, -4.2, 4.0, -4.2], c.darkened(0.25)); line(-4.0, -4.6, 5.8, -4.6, GOLD, 0.8); line(0.9, -9.0, 1.1, -5.0, c.darkened(0.22), 0.5)
+		# the breastplate
+		poly([-4.0, -9.4, -4.6, -14.0, -3.4, -18.8, 3.8, -18.8, 5.3, -14.0, 5.0, -9.4], m); poly([-4.0, -9.4, -4.6, -14.0, -3.4, -18.8, -1.6, -18.8, -2.6, -14.0, -2.2, -9.4], m.lightened(0.30)); poly([3.4, -18.8, 3.8, -18.8, 5.3, -14.0, 5.0, -9.4, 2.9, -9.4, 3.6, -14.0], m.darkened(0.26)); line(1.2, -17.6, 1.4, -10.0, m.darkened(0.22), 0.5); line(-3.9, -12.0, 5.0, -12.0, m.darkened(0.22), 0.5)
+		poly([-4.2, -10.2, 5.2, -10.2, 5.2, -8.5, -4.2, -8.5], LEATHER.darkened(0.15)); box(0.4, -10.4, 2.1, 2.1, GOLD)
+		oval(-4.3, -16.8, 2.9, 2.5, EDGE); oval(-4.3, -16.9, 2.5, 2.1, m); oval(-4.9, -17.5, 1.4, 1.0, m.lightened(0.36)); poly([-2.6, -19.6, 3.2, -19.6, 3.6, -17.7, 0.6, -16.9, -2.8, -17.7], m.darkened(0.12)); line(-2.7, -17.8, 0.6, -17.0, GOLD, 0.6); line(0.6, -17.0, 3.5, -17.8, GOLD, 0.6)
 
 
 	func oval(x: float, y: float, rx: float, ry: float, col: Color) -> void:
@@ -84,27 +150,42 @@ class Part extends Art:
 		draw_colored_polygon(v, col)
 
 
+	## The strip between two arcs, for everything that goes round a face.
+	func ring_(out: Vector2, inner: Vector2, from: float, to: float, col: Color, y_in := 0.0, y_out := 0.0) -> void:
+		var v := PackedVector2Array()
+		for i in 25: v.append(Vector2(0, y_out) + Vector2.from_angle(lerpf(from, to, i / 24.0) * TAU) * out)
+		for i in 25: v.append(Vector2(0, y_in) + Vector2.from_angle(lerpf(to, from, i / 24.0) * TAU) * inner)
+		draw_colored_polygon(v, col)
+
+
+	## What is on the head: the number that is saved means something for each class, so that a class always looks like itself.
+	const HEADS: Array = [["bare", "hood", "cap", "hood2", "band"], ["bare", "wizard", "hood", "wizard2", "circlet"], ["bare", "helm", "plume", "wings", "circlet"], ["bare", "hood", "straw", "flat", "band"]]
+	func headgear() -> String: return HEADS[role()][clampi(int(look.get("hat", 0)), 0, 4)]
+
+
 	## The head by itself: round, looking at you and a little to the right. Two dots and a line, nothing else. Its middle is 0, 0 and it is about ten wide.
 	func _head(behind: bool) -> void:
-		var skin := Pal.SKINS[look.get("skin", 1)]; var hair := Pal.HAIRS[look.get("tint", 1)]; var h: int = look.get("hair", 1); var hat: int = look.get("hat", 0); var beard: int = look.get("beard", 0); var edge := Color("20140f"); var low := hair.darkened(0.16)
+		var skin := Pal.SKINS[look.get("skin", 1)]; var hair := Pal.HAIRS[look.get("tint", 1)]; var h: int = look.get("hair", 1); var beard: int = look.get("beard", 0); var low := hair.darkened(0.16); var on := headgear(); var hooded := on.begins_with("hood"); var free := on in ["bare", "band", "circlet"]; var m := steel()
 		draw_set_transform(Vector2(0.3, -23.0), 0.0, Vector2.ONE * 0.96)
 		if behind:
-			oval(0, 0, 5.4, 5.3, edge)
-			if h == 3: oval(-0.2, 1.6, 6.3, 6.6, edge); oval(-0.2, 1.5, 5.9, 6.2, low)
-			elif h == 5 and hat in [0, 4]: oval(-2.3, -5.2, 2.5, 2.3, edge); oval(-2.3, -5.2, 2.1, 1.9, low)
-			elif h == 6: oval(0, 0.6, 5.9, 5.5, edge); oval(0, 0.5, 5.5, 5.1, low)
+			if hooded:
+				poly([-6.7, 0.6, -7.7, -3.6, -9.3, -8.9, -4.6, -7.9, 0.4, -7.0], EDGE); oval(0, 0, 6.9, 7.0, EDGE); poly([-6.3, 0.6, -7.2, -3.8, -8.5, -8.2, -4.4, -7.3, 0.4, -6.5], c); oval(0, 0, 6.5, 6.6, c); oval(0.4, 0.3, 5.6, 5.7, c.darkened(0.55)); return
+			if on == "plume": poly([1.6, -5.4, 0.8, -9.6, -3.4, -10.6, -7.6, -8.0, -8.6, -2.6, -7.6, 1.4, -6.0, -3.0, -3.6, -5.0], EDGE); poly([1.2, -5.4, 0.4, -9.1, -3.4, -10.1, -7.1, -7.7, -8.1, -2.6, -7.5, -0.4, -6.0, -3.6, -3.6, -5.2], c.lightened(0.10)); poly([-1.0, -9.3, -3.4, -10.1, -7.1, -7.7, -8.1, -2.6, -6.4, -6.4], c.lightened(0.28))
+			if on == "wings": for x: float in [-1.0, 1.0]: poly([x * 4.6, -1.0, x * 8.4, -4.4, x * 9.0, -9.6, x * 6.6, -7.2, x * 4.4, -4.6], EDGE); poly([x * 4.8, -1.6, x * 8.0, -4.6, x * 8.6, -8.5, x * 6.6, -6.6, x * 4.6, -4.2], Color("f2ead8"))
+			oval(0, 0, 5.4, 5.3, EDGE)
+			if h == 3: oval(-0.2, 1.6, 6.3, 6.6, EDGE); oval(-0.2, 1.5, 5.9, 6.2, low)
+			elif h == 5 and free: oval(-2.3, -5.2, 2.5, 2.3, EDGE); oval(-2.3, -5.2, 2.1, 1.9, low)
+			elif h == 6: oval(0, 0.6, 5.9, 5.5, EDGE); oval(0, 0.5, 5.5, 5.1, low)
 			return
 		oval(0, 0, 4.9, 4.8, skin)
 		# the face: two dots and a line, like a stickman
 		if beard > 0: band(4.95, 5.0 if beard == 1 else 6.9, 0.045, 0.455, [-3.7, 2.2, -2.2, 3.3, 0.5, 3.75, 3.1, 3.3, 4.2, 2.2], hair)
 		var ink := Color("120c0c"); for x: float in [-1.2, 2.3]: oval(x, 0.1, 0.62, 0.62, ink)
 		line(-0.6, 2.3, 1.7, 2.3, ink, 0.46)
-		if masked:        # the scarf pulled up over the nose for a job
-			var cloth := clasp.lerp(Color("9a3b2a"), 0.45).darkened(0.08); band(5.1, 5.3, 0.0, 0.5, [-4.9, 0.7, -2.0, 1.5, 0.8, 1.15, 3.4, 1.4, 4.9, 0.7], cloth); band(5.1, 5.3, 0.30, 0.49, [-4.9, 0.8, -2.8, 1.5], cloth.lightened(0.14))
 		# hair
 		if h > 0:
-			if hat > 0 or h in [1, 4, 5]: band(5.15, 5.2, 0.53, 1.0, [4.5, -1.3, 3.0, -2.5, 0.4, -2.75, -2.2, -1.9, -4.0, -0.2], hair)
-			if hat == 0:
+			if not free or h in [1, 4, 5]: band(5.15, 5.2, 0.53, 1.0, [4.5, -1.3, 3.0, -2.5, 0.4, -2.75, -2.2, -1.9, -4.0, -0.2], hair)
+			if free:
 				match h:
 					2:
 						for i in 9: var v := Vector2.from_angle(lerpf(0.47, 1.03, i / 8.0) * TAU) * Vector2(4.7, 4.6); dot(v.x, v.y, 1.75, hair)
@@ -112,93 +193,115 @@ class Part extends Art:
 					3: band(5.3, 5.3, 0.46, 1.03, [4.5, 0.2, 3.7, -1.4, 1.9, -2.9, 0.9, -4.0, -0.5, -2.7, -3.0, -1.4, -4.1, 0.6], hair)
 					6: band(5.35, 5.3, 0.42, 1.08, [4.4, 1.6, 4.2, -0.8, 2.8, -2.0, 0.6, -2.4, -2.2, -2.0, -3.8, -0.8, -4.1, 1.6], hair)
 			if h == 4: for i in 4: oval(-4.6 - 0.25 * i, 2.6 + 2.1 * i, 1.35 - 0.12 * i, 1.35, hair if i % 2 == 0 else low)
-			elif h == 2 and hat in [1, 2, 3]: for x: float in [-4.6, 4.6]: dot(x, -0.6, 1.3, hair)
-		# something on the head
-		match hat:
-			1: _stetson(Color("35292a"), Color("4d3c3b"), clasp.lerp(Color("c9a35e"), 0.6), 1.0)
-			2: band(5.0, 5.6, 0.5, 1.0, [], Color("3b2a22"), -2.4); band(5.0, 5.6, 0.53, 0.72, [-1.4, -6.0, -3.4, -3.0], Color("5a4234"), -2.4); poly([-5.0, -2.5, -4.9, -3.9, 4.9, -3.9, 5.0, -2.5], Color("1f1512")); oval(0.1, -2.3, 6.9, 1.0, Color("3b2a22"))
-			3: _stetson(Color("9a7146"), Color("bd9462"), Color("4b2d1c"), 1.12)
-			4: var cloth := clasp.lerp(Color("8a5a4a"), 0.72); oval(-5.4, -0.9, 1.5, 0.95, cloth.darkened(0.2)); poly([-5.6, -0.8, -7.0, 2.6, -5.6, 2.9, -4.7, -0.4], cloth.darkened(0.12)); band(5.35, 5.4, 0.51, 1.0, [4.4, -1.9, 1.5, -3.0, -2.0, -2.7, -4.5, -0.6], cloth); band(4.6, 4.7, 0.62, 0.78, [0.0, -3.7, -2.4, -3.1], cloth.lightened(0.14))
-
-
-	## A wide hat with a pinched crown and the brim turned up at the sides.
-	func _stetson(col: Color, light: Color, ribbon: Color, wide: float) -> void:
-		var w := 8.6 * wide; poly([-4.5, -2.4, -4.3, -5.8, -3.5, -8.7, -1.5, -9.4, 0.2, -8.5, 1.9, -9.4, 3.8, -8.7, 4.5, -5.8, 4.7, -2.4], col); poly([-4.5, -2.4, -4.3, -5.8, -3.5, -8.7, -1.5, -9.4, -2.2, -5.6, -2.3, -2.4], light); poly([-4.5, -2.6, -4.45, -4.2, 4.65, -4.2, 4.7, -2.6], ribbon)
-		var v := PackedVector2Array()
-		for i in 17: var u := i / 8.0 - 1.0; v.append(Vector2(u * w, -1.7 - 2.5 * pow(absf(u), 2.6)))
-		for i in 17: var u := 1.0 - i / 8.0; v.append(Vector2(u * w * 0.97, -3.2 - 1.6 * pow(absf(u), 2.6)))
-		draw_colored_polygon(v, col.darkened(0.22)); draw_polyline(v.slice(17), light, 0.45, true)
+			elif h == 2 and not free and not hooded: for x: float in [-4.6, 4.6]: dot(x, -0.6, 1.3, hair)
+		match on:
+			"hood", "hood2":
+				var trim := GOLD if on == "hood2" or role() == 1 else c.lightened(0.24); ring_(Vector2(6.5, 6.6), Vector2(4.75, 4.6), 0.36, 1.14, c, 0.5); ring_(Vector2(6.5, 6.6), Vector2(5.5, 5.4), 0.42, 0.70, c.lightened(0.17)); ring_(Vector2(5.35, 5.2), Vector2(4.7, 4.55), 0.38, 1.12, trim, 0.5, 0.45)
+			"cap":
+				var felt := c.darkened(0.10); poly([-2.6, -5.0, -7.2, -11.2, -4.4, -11.6, -0.6, -5.6], EDGE); poly([-2.6, -5.2, -6.6, -10.8, -4.6, -11.0, -1.2, -5.8], Color("e9574a") if role() == 0 and c.r < 0.5 else Color("f4ecd8")); line(-2.0, -5.0, -5.5, -10.6, Color(0, 0, 0, 0.3), 0.4)
+				poly([-5.6, -2.4, -5.0, -6.2, -1.6, -8.4, 2.4, -6.6, 5.4, -3.2], felt); poly([-5.6, -2.4, -5.0, -6.2, -1.6, -8.4, -2.4, -5.0, -2.8, -2.4], felt.lightened(0.18)); poly([-6.6, -1.4, -5.9, -3.9, 0, -4.4, 5.4, -3.9, 10.0, -1.8, 4.6, -2.2, -1.0, -2.4], felt.darkened(0.26)); line(-5.9, -3.8, 5.0, -3.9, felt.lightened(0.10), 0.5)
+			"straw": oval(0.2, -2.6, 8.4, 1.9, EDGE); band(4.7, 5.6, 0.5, 1.0, [], Color("dcb867"), -2.6); band(4.7, 5.6, 0.5, 0.70, [-2.2, -2.8], Color("efd28c"), -2.6); poly([-4.8, -2.7, -4.6, -4.4, 4.6, -4.4, 4.8, -2.7], c); oval(0.2, -2.6, 8.0, 1.5, Color("e6c679"))
+			"flat": poly([-6.2, -2.4, -7.0, -5.6, -3.0, -7.9, 3.0, -7.4, 6.0, -4.8, 5.0, -2.4], EDGE); poly([-5.7, -2.8, -6.5, -5.5, -2.9, -7.4, 2.9, -6.9, 5.5, -4.7, 4.7, -2.8], c.darkened(0.12)); poly([-5.7, -2.8, -6.5, -5.5, -2.9, -7.4, -1.0, -7.2, -3.0, -4.8, -3.2, -2.8], c.lightened(0.10)); poly([-5.4, -1.7, -5.2, -3.3, 4.9, -3.3, 5.1, -1.7], c.darkened(0.34))
+			"band": ring_(Vector2(5.35, 5.5), Vector2(4.9, 3.6), 0.53, 0.97, c, -0.2, -0.1) if h == 0 else ring_(Vector2(5.5, 4.4), Vector2(5.3, 3.0), 0.52, 0.98, c, -0.4, -0.4); poly([-5.0, -1.4, -8.4, 1.2, -7.4, 2.4, -4.8, 0.0], c.darkened(0.2)); poly([-5.0, -1.6, -8.8, -1.0, -8.6, 0.6, -4.8, -0.2], c)
+			"circlet": ring_(Vector2(5.45, 3.5), Vector2(5.3, 2.5), 0.52, 0.98, GOLD, -0.4, -0.5); poly([-0.8, -3.7, 0.5, -5.8, 1.8, -3.7], GOLD); oval(0.5, -3.4, 0.95, 1.05, GOLD.darkened(0.35)); oval(0.5, -3.4, 0.7, 0.8, clasp)
+			"wizard", "wizard2":
+				var felt := c.darkened(0.12); var bent := on == "wizard2"; var cone: Array = [-4.7, -3.0, -3.6, -7.6, -3.4, -10.4, -7.6, -9.4, -4.4, -12.8, -0.4, -12.2, 2.6, -8.4, 5.1, -3.0] if bent else [-4.7, -3.0, -3.0, -8.0, -1.2, -12.9, 0.6, -13.0, 3.2, -8.0, 5.1, -3.0]
+				oval(0.2, -2.5, 9.0, 2.0, EDGE); poly(cone, felt); poly([-4.7, -3.0, -3.0, -8.0, -1.4, -12.4, -1.0, -8.0, -1.6, -3.0] if not bent else [-4.7, -3.0, -3.6, -7.6, -3.4, -10.4, -7.6, -9.4, -4.4, -12.8, -2.0, -8.0, -1.8, -3.0], felt.lightened(0.17)); poly([-4.7, -2.8, -4.3, -4.9, 4.4, -4.9, 5.1, -2.8], GOLD if bent else clasp.lerp(GOLD, 0.4)); oval(0.2, -2.8, 8.6, 1.5, felt.lightened(0.05)); poly([-4.9, -2.9, 5.2, -2.9, 4.6, -4.4, -4.5, -4.4], GOLD if bent else clasp.lerp(GOLD, 0.4)); if bent: box(0.6, -4.8, 1.9, 2.1, felt.darkened(0.3)); box(1.0, -4.4, 1.1, 1.3, GOLD)
+			"helm", "plume", "wings":
+				ring_(Vector2(5.8, 6.1), Vector2(4.6, 3.0), 0.44, 1.06, EDGE, -0.2); ring_(Vector2(5.45, 5.75), Vector2(4.7, 3.0), 0.44, 1.06, m, -0.5); ring_(Vector2(5.45, 5.75), Vector2(3.6, 4.0), 0.50, 0.74, m.lightened(0.32)); ring_(Vector2(5.45, 3.9), Vector2(4.75, 3.0), 0.46, 1.04, GOLD if on != "helm" else m.darkened(0.26), -0.5, -0.5); for x: float in [-1.0, 1.0]: poly([x * 5.5, -0.8, x * 5.2, 2.6, x * 3.7, 3.4, x * 4.5, -0.8], m.darkened(0.10) if x > 0.0 else m.lightened(0.08))
+				poly([-0.1, -5.9, 1.1, -5.9, 1.3, -3.4, -0.3, -3.4], m.darkened(0.2) if on != "wings" else GOLD)
+		if masked:        # a scarf over the nose, for whoever asks for it
+			var cloth := c.darkened(0.2); band(5.1, 5.3, 0.0, 0.5, [-4.9, 0.7, -2.0, 1.5, 0.8, 1.15, 3.4, 1.4, 4.9, 0.7], cloth)
 
 
 ## The version with every detail, for a picture.
 func fine() -> Person:
 	for q in find_children("*", "", true, false): if q is Part: (q as Part).fine = true
-	lamp.scale = Vector2.ONE; return self
+	return self
 
 
-## What a person looks like. Yours is chosen when you begin; the others have always looked the same.
+## What a person looks like. Yours is chosen when you begin; the others have always looked the same. role is the class: 0 Ranger, 1 Mage, 2 Knight, and 3 for people who are not in the guild.
 static func look_of(i: int) -> Dictionary:
-	var all := [[1, 1, 1, 3, 0], [0, 4, 5, 1, 0], [4, 2, 0, 3, 1], [1, 6, 6, 2, 2], [3, 5, 0, 4, 0], [2, 1, 2, 1, 2], [5, 3, 0, 3, 0], [1, 5, 4, 0, 0], [3, 0, 0, 1, 1], [0, 3, 7, 3, 0], [4, 1, 6, 2, 2], [2, 4, 1, 1, 0]]
-	var a: Array = all[i] if i < 12 else [int(Pal.hash1(i * 1.9) * 6.9), int(Pal.hash1(i * 2.7) * 6.9), int(Pal.hash1(i * 4.3) * 7.9), int(Pal.hash1(i * 6.1) * 4.9), int(Pal.hash1(i * 8.3) * 2.0)]
-	return {skin = a[0], hair = a[1], tint = a[2], hat = a[3], beard = a[4]}
+	var all := [[1, 1, 1, 1, 0, 0], [0, 4, 5, 4, 0, 1], [4, 2, 0, 1, 1, 2], [1, 1, 6, 2, 2, 0], [3, 5, 0, 1, 0, 1], [2, 1, 2, 1, 2, 0], [5, 3, 0, 0, 0, 2], [1, 5, 4, 0, 0, 1], [3, 0, 0, 4, 1, 0], [0, 3, 7, 3, 0, 0], [4, 1, 6, 2, 2, 2], [2, 4, 1, 3, 0, 1]]
+	var a: Array = all[i] if i < 12 else [int(Pal.hash1(i * 1.9) * 6.9), int(Pal.hash1(i * 2.7) * 6.9), int(Pal.hash1(i * 4.3) * 7.9), int(Pal.hash1(i * 6.1) * 4.9), int(Pal.hash1(i * 8.3) * 2.0), int(Pal.hash1(i * 9.7) * 2.99)]
+	return {skin = a[0], hair = a[1], tint = a[2], hat = a[3], beard = a[4], role = a[5]}
+## The class somebody is dressed as. A look from before the classes had clothes has none: its hat decides.
+static func role_of(look: Dictionary) -> int: return clampi(int(look.role), 0, 3) if look.has("role") else [0, 0, 2, 1, 0][clampi(int(look.get("hat", 0)), 0, 4)]
+const ARMS := ["bow", "staff", "sword", "arm"]        # what each class fights with
 
 
 func setup(name_: String, col: Color, fire_col: Color, i: int, look := {}) -> Person:
 	if look.is_empty(): look = look_of(i)
-	add_child(Pal.shadow(Vector2(0, 0.6), 21, 5.5)); col = col.lerp(Color.from_hsv(0, 0, col.get_luminance()), 0.14); who = name_; cloak = col; t = i * 1.37; speed = 21.0 + Pal.hash1(i * 3.0) * 11
-	for x in [-2.0, 2.0]: var l := Part.new("leg", col); l.position = Vector2(x, -5.6); add_child(l); legs.append(l)
+	add_child(Pal.shadow(Vector2(0, 0.6), 21, 5.5)); col = Color.from_hsv(col.h, minf(1.0, col.s * 1.18), minf(1.0, col.v * 1.10)); who = name_; cloak = col; t = i * 1.37; speed = 21.0 + Pal.hash1(i * 3.0) * 11
+	for x in [-2.0, 2.0]: var l := Part.new("leg", col); l.look = look; l.position = Vector2(x, -5.6); add_child(l); legs.append(l)
 	body = Part.new("body", col); (body as Part).look = look; (body as Part).clasp = fire_col; add_child(body)
-	arm = Part.new("arm", col); (arm as Part).look = look; arm.position = Vector2(2.5, -15.5); add_child(arm)
+	arm = Part.new("arm", col); (arm as Part).look = look; (arm as Part).clasp = fire_col; arm.position = Vector2(2.5, -15.5); add_child(arm)
 	load_ = Part.new("crate"); load_.position = Vector2(7.4, -7.4); load_.visible = false; add_child(load_)
-	lamp = Part.new("lantern", Color("ffc46b")); lamp.position = Vector2(-6.2, -13); lamp.scale = Vector2.ONE * 1.25; add_child(lamp)
+	lamp = Part.new("lantern", Color("ffc46b")); lamp.position = Vector2(-6.2, -13); lamp.scale = Vector2.ONE * 1.25; lamp.visible = false; add_child(lamp)
 	lamp.add_child(Pal.glow(Vector2(0, 4), 15, Color("ffb454"), 0.42))
 	flame = Pal.fire(Vector2(0, -26), 11, 17, fire_col); flame.visible = false; add_child(flame); flame.add_child(Pal.glow(Vector2(0, -2), 6, fire_col, 0.0))
 	scale = Vector2.ONE * 1.32
 	return self
 
 
-## One frame of a raid: what somebody does with their arms and legs. sit is for the saddle.
+## One frame of a fight or a walk: what somebody does with their arms and legs. sit is for the saddle.
+## "strike", "shoot" and "cast" are one blow each, again every `every` seconds (it lands at HIT of that); with once they wait for swing(). "block" holds the shield up.
+const HIT := 0.5
+var every := 1.1
+var once := false
 var arm2: Part
-var kick := 0.0            # a shot throws the arm back
+var guard: Part            # the shield
+var kick := 0.0            # throws the arm back a moment
+var beat := 0.0
+var doing := ""
+func swing() -> void: beat = 0.0
 func pose(k: String, d: float, sit := false) -> void:
-	t += d; kick = move_toward(kick, 0.0, d * 3.2); var w := 0.0; var a := 0.1 * sin(t); var y := 0.35 * sin(t * 1.6); var lean := 0.0; var long := 1.0; var spread := 0.0
+	t += d; kick = move_toward(kick, 0.0, d * 3.2); var held := (arm as Part).kind; var w := 0.0; var a := 0.1 * sin(t) + float({sword = -0.72, bow = -1.15, staff = -1.46}.get(held, 0.0)); var y := 0.35 * sin(t * 1.6); var lean := 0.0; var long := 0.80 if held == "staff" else 1.0; var spread := 0.0; var pull := 0.0; var up := 0.0; var a2 := 99.0
+	if k != doing: doing = k; beat = 0.0
+	beat += d; if not once and beat > every: beat = fmod(beat, every)
+	var u := minf(beat / maxf(every, 0.01), 1.0)
 	match k:
-		"run", "haul": w = sin(t * 15.0) * 0.85; y = -absf(cos(t * 15.0)) * 1.5; a = -w * 0.8 if k == "run" else -0.85; lean = 0.12
+		"run", "haul": w = sin(t * 15.0) * 0.85; y = -absf(cos(t * 15.0)) * 1.5; a = -0.85 if k == "haul" else (-w * 0.8 if held in ["arm", "hammer"] else a - w * 0.2); lean = 0.12
 		"climb": w = sin(t * 11.0) * 0.5; a = -2.7 + w * 0.5; lean = 0.04
 		"reins": a = -1.12 + 0.12 * sin(t * 14.0); lean = 0.10
+		"strike":
+			var back := smoothstep(0.0, 0.34, u) * (1.0 - smoothstep(0.40, HIT, u)); var hit := smoothstep(0.40, HIT, u) * (1.0 - smoothstep(0.66, 1.0, u)); a = -0.9 - 1.9 * back + 0.40 * hit; lean = -0.06 * back + 0.20 * hit; y = 0.9 * hit; spread = 0.15 + 0.35 * hit; long = 1.0 + 0.14 * hit
+		"shoot": pull = smoothstep(0.04, 0.40, u) if u < HIT else 0.0; a = -1.5 - (0.22 * (1.0 - smoothstep(HIT, 0.72, u)) if u >= HIT else 0.0) - kick * 0.4; lean = -0.03 - 0.03 * pull; spread = 0.22; a2 = -1.45 if u < HIT else lerpf(-1.9, -1.0, smoothstep(HIT, 0.9, u))
+		"cast": var lift := smoothstep(0.0, 0.40, u) * (1.0 - smoothstep(0.42, HIT, u)); var out := smoothstep(0.42, HIT, u) * (1.0 - smoothstep(0.62, 1.0, u)); pull = maxf(smoothstep(0.05, 0.45, u) * (1.0 - smoothstep(HIT, 0.95, u)), 0.25); a = -1.30 - 0.75 * lift + 0.35 * out; long = 0.9 + 0.35 * lift + 0.2 * out; y = -1.2 * lift + 0.5 * out; lean = 0.10 * out - 0.04 * lift; spread = 0.12 + 0.2 * out; a2 = -0.9 - 1.3 * lift - 0.6 * out
+		"block": up = 1.0; a = -0.35 + 0.05 * sin(t * 2.0); y = 1.5 + 0.8 * kick; spread = 0.45; lean = 0.05 - 0.22 * kick
 		"aim": a = -2.85 + kick; long = 1.12
 		"flee": w = sin(t * 17.0) * 0.9; y = -absf(cos(t * 17.0)) * 1.5; a = -2.42 + 0.16 * sin(t * 17.0); long = 1.28; lean = 0.10
 		"up": a = -2.42 + 0.07 * sin(t * 9.0); long = 1.28
-		"cheer": a = -2.55 + 0.42 * sin(t * 10.0); long = 1.2
-		"hat": a = -2.30 + 0.32 * sin(t * 7.0); long = 1.4
+		"cheer", "hat": a = -2.55 + 0.42 * sin(t * 10.0); long = 1.2; y = -absf(sin(t * 5.0)) * 1.4
 		"give": a = -1.7; long = 1.1
 		"kneel": y = 3.2; spread = 1.0; a = -0.9; lean = 0.14
 		"duck": y = 4.0; spread = 1.05; a = -2.5; lean = 0.20
-	var both := k in ["up", "duck", "flee"]
+	var both := k in ["up", "duck", "flee"] or a2 < 50.0
 	if both and arm2 == null: arm2 = Part.new("arm", cloak); arm2.look = (arm as Part).look; add_child(arm2); move_child(arm2, body.get_index())
-	if arm2: arm2.visible = both; arm2.rotation = -a; arm2.scale.y = long; arm2.position = Vector2(-2.5, -15.5 + y)
+	if arm2: arm2.visible = both; arm2.rotation = a2 if a2 < 50.0 else -a; arm2.scale.y = 1.0 if a2 < 50.0 else long; arm2.position = Vector2(-2.5 if a2 > 50.0 else 0.4, -15.5 + y)
+	if guard: guard.position = Vector2(-4.6, -9.4 + y).lerp(Vector2(7.6, -13.0 + y), up) + Vector2(-2.6 * kick * up, 0); guard.rotation = -0.10 * (1.0 - up); guard.scale = Vector2(lerpf(0.86, 1.06, up), lerpf(0.90, 1.12, up))
+	(arm as Part).pull = pull
 	body.position.y = y; arm.position.y = -15.5 + y; arm.rotation = a; arm.scale.y = long; legs[0].visible = not sit; legs[0].rotation = w + spread; legs[1].rotation = -0.5 if sit else -w - spread; rotation = lean * signf(scale.x)
-## What is in their hand: "arm" for nothing, or "gun", "match", "hat". A hat that is waved is not on the head.
+## What is in their hands: "arm" for nothing, "sword", "bow", "staff", or "shield", which is a sword in one hand and a shield on the other arm.
 func hold(k: String) -> void:
-	(arm as Part).kind = k; var look: Dictionary = (body as Part).look
-	if (k == "hat") != look.has("bare"):
-		look = look.duplicate(); (body as Part).look = look
-		if k == "hat": look.bare = look.get("hat", 0); look.hat = 0
-		else: look.hat = look.bare; look.erase("bare")
-		body.queue_redraw()
+	var with := k == "shield"; (arm as Part).kind = "sword" if with else k; (arm as Part).pull = 0.0
+	if with and guard == null: guard = Part.new("shield", cloak); guard.look = (arm as Part).look; add_child(guard); guard.position = Vector2(-4.6, -9.4); guard.scale = Vector2(0.86, 0.90)
+	if guard: guard.visible = with
+## The weapon of their class in hand, standing ready.
+func armed() -> Person: var r := role_of((body as Part).look); hold("shield" if r == 2 else ARMS[r]); pose("stand", 0.0); return self
 
 
-## Scarves up for a job, and down again.
+## A scarf over the nose, and down again.
 func mask(on: bool) -> void:
 	if (body as Part).masked != on: (body as Part).masked = on; body.queue_redraw()
 
 
-## What they carry: a crate or a keg held in front, or a sack over the shoulder.
+## What they carry: a crate or a barrel held in front, or a sack over the shoulder.
 func carry(what: String) -> void: (load_ as Part).kind = what; load_.position = Vector2(7.4, -7.4) if what != "sack" else Vector2(-6.4, -7.6); load_.rotation = 0.0 if what != "sack" else -0.16; load_.show_behind_parent = what == "sack"
 
 
 func set_job(j: Job) -> void:
-	job = j; load_.visible = j == Job.HAUL; lamp.visible = j != Job.HAUL
+	job = j; load_.visible = j == Job.HAUL
 	(arm as Part).kind = "hammer" if j == Job.HAMMER else "arm"; arm.queue_redraw()
 
 

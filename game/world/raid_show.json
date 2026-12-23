@@ -1,6 +1,6 @@
 {
-	"parts": ["Getting in", "Opening the safe", "Getting away"],
-	"hands_up": "Hands up!",
-	"get_down": "Get down!",
-	"bags": "Click the money bags"
+	"parts": ["On the way", "The fight", "Victory"],
+	"hands_up": "Attack!",
+	"get_down": "Get back!",
+	"bags": "Click the bags of gold"
 }

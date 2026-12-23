@@ -1,14 +1,16 @@
 class_name PageBits
 ## The pieces the pages and the floating panels are laid out with: a grid of cards that slide to their places, bars, medals and settings.
 
-const BOARD := Color("2a1c15")
-const EDGE := Color("55413a")
-const GOLD := Color("ecc88f")
-const DEEP := Color("150e0b")
+const BOARD := Pal.CARD
+const EDGE := Pal.LINE
+const GOLD := Pal.GOLD_L
+const DEEP := Pal.DEEP
 
 
-static func board(px := 16, py := 14, bg := BOARD, edge := EDGE) -> StyleBoxFlat: return Kit.flat(bg, 5, edge, px, py)
-static func box(inner: Control, px := 16, py := 14) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", board(px, py)); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(inner); return p
+static func board(px := 16, py := 14, bg := BOARD, edge := EDGE) -> StyleBoxFlat: return Kit.flat(bg, 8, edge, px, py)
+## The same as a plate with soft light on it.
+static func lit(px := 16, py := 14, bg := BOARD, edge := EDGE) -> Kit.Plate: var s := Kit.Plate.new(); s.bg = bg; s.frame = edge; s.shade = 0; s.radius = 8; s.up = Color(0.60, 0.74, 1.0, 0.09); return s.pad(px, py)
+static func box(inner: Control, px := 16, py := 14) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", lit(px, py)); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(inner); return p
 static func down() -> Control: var c := Kit.gap(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; return c
 static func centred(l: Label) -> Label: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
 ## Clicks go through everything in here to the card it lies on.
@@ -22,7 +24,7 @@ static func fill(b: Button, inner: Control, x := 16, y := 14) -> void: var m := 
 ## The line at the foot of a card that can be chosen: a small plate that says what a click does, or a tick on the one you have.
 static func mark(word: String, on := false, warm := false) -> Control:
 	var h := Kit.row(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; if on: h.add_child(Kit.Tick.new())
-	h.add_child(Kit.text(word, 14, Color("231605") if warm else Pal.CREAM, "bold")); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.flat(Color("f3ad55"), 4, Color("7c5220"), 10, 6) if warm else Kit.flat(Color(1, 1, 1, 0.0) if on else Color("48352a"), 4, Color.TRANSPARENT if on else Color("7d6452"), 10, 6)); p.add_child(h); return p
+	h.add_child(Kit.text(word, 14, Pal.ON if warm else Pal.CREAM, "bold")); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.body("go").pad(10, 6) if warm else Kit.body("quiet").pad(10, 6) if on else Kit.body("soft").pad(10, 6)); p.add_child(h); return p
 
 
 ## Cards in columns, all of one size. When their order changes they slide to their new places.
@@ -48,8 +50,8 @@ class Tiles extends Control:
 
 ## A bar with rounded ends that runs to its new value.
 class Meter extends Control:
-	var v := 0.0; var now_ := 0.0; var c := Color("c9a56a"); var motion := true
-	func _init(h := 8.0, col := Color("c9a56a")) -> void: custom_minimum_size = Vector2(0, h); c = col; mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER; set_process(false)
+	var v := 0.0; var now_ := 0.0; var c := Pal.GOLD; var motion := true
+	func _init(h := 8.0, col := Pal.GOLD) -> void: custom_minimum_size = Vector2(0, h); c = col; mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER; set_process(false)
 	func put(x: float, at_once := false) -> void:
 		x = clampf(x, 0.0, 1.0); if x == v and not at_once: return
 		v = x; if at_once or not motion or v < now_: now_ = v
@@ -60,17 +62,17 @@ class Meter extends Control:
 	func _notification(what: int) -> void: if what == NOTIFICATION_PROCESS: queue_redraw()
 	func _draw() -> void: PageBits.bar(self, Rect2(Vector2.ZERO, size), now_, c)
 static func bar(on: CanvasItem, r: Rect2, v: float, c: Color) -> void:
-	var rad := int(r.size.y / 2.0); on.draw_style_box(Kit.flat(DEEP, rad, Color("6f5643")), r)
+	var rad := int(r.size.y / 2.0); on.draw_style_box(Kit.flat(DEEP, rad, Pal.LINE), r)
 	if v > 0.0: on.draw_style_box(Kit.flat(c, rad), Rect2(r.position + Vector2(1, 1), Vector2(maxf(r.size.y - 2.0, (r.size.x - 2.0) * v), r.size.y - 2.0)))
 
 
 ## One choice out of a few, side by side in one frame.
 class Choice extends PanelContainer:
 	func _init(names: Array, on: int, act: Callable) -> void:
-		add_theme_stylebox_override("panel", Kit.flat(PageBits.DEEP, 5, Color("6f5643"), 3, 3)); size_flags_vertical = SIZE_SHRINK_CENTER; var h := Kit.row(2); add_child(h)
+		add_theme_stylebox_override("panel", Kit.flat(PageBits.DEEP, 8, Pal.LINE, 3, 3)); size_flags_vertical = SIZE_SHRINK_CENTER; var h := Kit.row(2); add_child(h)
 		for i in names.size():
 			var b := Kit.button(names[i], "soft" if i == on else "quiet", 14); b.custom_minimum_size = Vector2(58, 32); h.add_child(b); b.pressed.connect(func() -> void: act.call(i))
-			for s in ["normal", "hover", "pressed"]: var z := Kit.flat(Color("5a4232") if i == on else Color(1, 1, 1, 0.07 if s == "hover" else 0.0), 4, Color("c9a56a") if i == on else Color.TRANSPARENT, 12, 4); b.add_theme_stylebox_override(s, z)
+			for s in ["normal", "hover", "pressed"]: var z := Kit.flat(Pal.HOVER if i == on else Color(0.75, 0.84, 1.0, 0.10 if s == "hover" else 0.0), 6, Pal.GOLD if i == on else Color.TRANSPARENT, 12, 4); b.add_theme_stylebox_override(s, z)
 
 
 ## A round dark plate with a sign on it.
@@ -84,7 +86,7 @@ class Medal extends Control:
 		c = col; queue_redraw(); if get_child_count() > 0: (get_child(0) as RaidBits.Sign).tint(col)
 	func _draw() -> void:
 		var m := size / 2; var r := size.x / 2 - 1.0
-		if plate: draw_circle(m, r, PageBits.DEEP, true, -1, true); draw_circle(m + Vector2(0, r * 0.12), r * 0.86, Color("33231b"), true, -1, true); draw_arc(m, r, 0, TAU, 48, c.lerp(Color("6f5643"), 0.55), 1.6, true)
+		if plate: draw_circle(m, r, PageBits.DEEP, true, -1, true); draw_circle(m + Vector2(0, r * 0.12), r * 0.86, Pal.CARD, true, -1, true); draw_arc(m, r, 0, TAU, 48, c.lerp(Pal.LINE, 0.45), 1.6, true)
 		if get_child_count() > 0: return
 		if kind.begins_with("e:"): Kit.emblem(self, kind.trim_prefix("e:"), m, size.x / (54.0 if plate else 32.0), c)
 		else: PageBits.glyph(self, kind, m, size.x / (54.0 if plate else 34.0), c)
@@ -92,7 +94,7 @@ class Medal extends Control:
 
 ## Small signs, drawn in a box 32 wide and 32 high.
 static func glyph(on: CanvasItem, kind: String, m: Vector2, k: float, c: Color) -> void:
-	on.draw_set_transform(m, 0.0, Vector2(k, k)); var d := Color("2a1b12"); var c2 := c.darkened(0.32)
+	on.draw_set_transform(m, 0.0, Vector2(k, k)); var d := Pal.INK; var c2 := c.darkened(0.32)
 	var p := func(a: Array) -> PackedVector2Array:
 		var v := PackedVector2Array(); for i in range(0, a.size(), 2): v.append(Vector2(a[i], a[i + 1]))
 		return v
@@ -104,38 +106,44 @@ static func glyph(on: CanvasItem, kind: String, m: Vector2, k: float, c: Color) 
 		"open": shop.call(Vector2.ZERO, 1.0)
 		"level": for i in 3: on.draw_polyline(p.call([-10, 10.5 - i * 8, 0, 1.5 - i * 8, 10, 10.5 - i * 8]), c if i == 2 else c.darkened(0.18 * (2 - i)), 3.8, true)
 		"upgrades": on.draw_line(Vector2(-10, 12), Vector2(3, -3), c2, 4.4, true); on.draw_colored_polygon(p.call([-7, -6, 1, -13.5, 6.5, -12, 13, -4.5, 9.5, -1, 5.5, -3.5, 0.5, 2]), c)
-		"jobs": on.draw_circle(Vector2.ZERO, 13, c, true, -1, true); on.draw_arc(Vector2.ZERO, 10, 0, TAU, 40, c2, 1.5, true); on.draw_string(Kit.sans(true), Vector2(-14, 6.6), "$", HORIZONTAL_ALIGNMENT_CENTER, 28, 18, d)
+		"jobs":        # a scroll with a seal
+			on.draw_rect(Rect2(-8, -11, 16, 22), c); for y: float in [-11.5, 11.5]: on.draw_line(Vector2(-9.5, y), Vector2(9.5, y), d, 7.4, true); on.draw_line(Vector2(-10.5, y), Vector2(10.5, y), c, 4.6, true)
+			for y: float in [-5.0, -1.2]: on.draw_line(Vector2(-4.8, y), Vector2(4.8, y), d, 1.7, true)
+			on.draw_circle(Vector2(0, 4.0), 2.6, d, true, -1, true)
 		"clicks":
 			Hud.hand(on, Vector2(0, 2.5), 1.35, c)
 			for a: float in [-2.5, -1.95, -1.4]: on.draw_line(Vector2(-2.2, -7) + Vector2.from_angle(a) * 4.6, Vector2(-2.2, -7) + Vector2.from_angle(a) * 8.6, c, 1.8, true)
-		"crowbar": on.draw_polyline(p.call([-11, 13, 5.5, -7, 8, -10.5, 11.5, -10.5, 13, -7.5, 11.5, -4]), c2, 6.0, true); on.draw_polyline(p.call([-11, 13, 5.5, -7, 8, -10.5, 11.5, -10.5, 13, -7.5, 11.5, -4]), c, 3.8, true); on.draw_line(Vector2(-13.5, 11), Vector2(-8.5, 15), c, 3.0, true)
-		"luck": on.draw_set_transform(Vector2.ZERO); Kit.emblem(on, "horseshoe", m, k * 1.08, c)
-		"cash": on.draw_rect(Rect2(-11, -11, 26, 15), c2); on.draw_rect(Rect2(-15, -6.5, 26, 15.5), c); on.draw_rect(Rect2(-13, -4.5, 22, 11.5), c2, false, 1.2); on.draw_circle(Vector2(-2, 1.2), 3.8, d, true, -1, true)
+		"crowbar":        # a key-like pick on a ring
+			on.draw_arc(Vector2(-7.4, 7.4), 5.0, 0, TAU, 28, c, 3.0, true); on.draw_line(Vector2(-3.8, 3.8), Vector2(11, -11), c, 3.2, true); for q: Array in [[11, -11, 14.4, -7.6], [6.6, -6.6, 10.2, -3.0]]: on.draw_line(Vector2(q[0], q[1]), Vector2(q[2], q[3]), c, 3.2, true)
+		"luck":        # four leaves
+			on.draw_polyline(p.call([0, 1, 2.4, 8, 6.4, 14]), c2, 2.4, true); for i in 4: var a := i * PI / 2 + PI / 4; var q := Vector2(0, -1.5) + Vector2.from_angle(a) * 7.4; on.draw_circle(q + Vector2.from_angle(a + PI / 2) * 2.5, 4.4, c, true, -1, true); on.draw_circle(q - Vector2.from_angle(a + PI / 2) * 2.5, 4.4, c, true, -1, true); on.draw_line(Vector2(0, -1.5), q, c, 6.0, true)
+			on.draw_circle(Vector2(0, -1.5), 1.5, d, true, -1, true)
+		"cash":        # coins
+			for q: Vector2 in [Vector2(-7, 6.5), Vector2(8, 6.5), Vector2(0, -5.5)]: on.draw_circle(q, 9.4, d, true, -1, true); on.draw_circle(q, 8.0, c, true, -1, true); on.draw_arc(q, 5.4, 0, TAU, 28, c2, 1.5, true)
 		"stars": on.draw_colored_polygon(Kit.star(Vector2(0, 1), 14.5), c)
 		"three": for o: Vector2 in [Vector2(0, -6.5), Vector2(-8.6, 6.5), Vector2(8.6, 6.5)]: on.draw_colored_polygon(Kit.star(o, 8.2), c)
 		"bags":
-			on.draw_colored_polygon(p.call([-4, -6, 4, -6, 9.5, 0, 12, 7, 9.5, 12, 4, 13.5, -4, 13.5, -9.5, 12, -12, 7, -9.5, 0]), c); on.draw_colored_polygon(p.call([-3.6, -7, 3.6, -7, 6.5, -13, 2, -11.4, -2, -13, -6.5, -12]), c2); on.draw_line(Vector2(-4.4, -6.6), Vector2(4.4, -6.6), d, 1.8, true); on.draw_string(Kit.sans(true), Vector2(-14, 9.6), "$", HORIZONTAL_ALIGNMENT_CENTER, 28, 15, d)
-		"gang": on.draw_circle(Vector2(0, -1.4), 5.2, c, true, -1, true); on.draw_colored_polygon(p.call([-12, 13.5, -10.5, 8.4, -6, 5.6, 6, 5.6, 10.5, 8.4, 12, 13.5]), c); on.draw_rect(Rect2(-10.5, -6.6, 21, 2.8), c2); on.draw_colored_polygon(p.call([-5.6, -6, -4.6, -13, 0, -11.6, 4.6, -13, 5.6, -6]), c2)
-		"moves":
-			on.draw_colored_polygon(p.call([-14, 1, -14.5, -8, -9, -12, 0, -10.6, 9, -12, 14.5, -8, 14, 1]), c); on.draw_line(Vector2(-4.6, -11), Vector2(-4.6, 1), c2, 1.4); on.draw_line(Vector2(4.6, -11), Vector2(4.6, 1), c2, 1.4); on.draw_rect(Rect2(-13, 1.6, 26, 4), c2)
-			for x: float in [-8, 8]: on.draw_circle(Vector2(x, 9), 5.4, d, true, -1, true); on.draw_arc(Vector2(x, 9), 4.4, 0, TAU, 28, c, 1.9, true); on.draw_circle(Vector2(x, 9), 1.3, c, true, -1, true)
-		"small": shop.call(Vector2(-7.6, 5.4), 0.62); shop.call(Vector2(7.6, 5.4), 0.62); shop.call(Vector2(0, -7.0), 0.62)
-		"best": shop.call(Vector2(0, 4.6), 0.86); on.draw_colored_polygon(Kit.star(Vector2(0, -10), 7.4), c)
-		"tag": on.draw_colored_polygon(p.call([-13, -2, -2, -13, 11, -13, 13, -11, 13, 2, 2, 13]), c); on.draw_circle(Vector2(7.6, -7.6), 2.4, d, true, -1, true); on.draw_set_transform(m, PI / 4, Vector2(k, k)); on.draw_string(Kit.sans(true), Vector2(-14, 6), "$", HORIZONTAL_ALIGNMENT_CENTER, 26, 16, d)
+			on.draw_colored_polygon(p.call([-4, -6, 4, -6, 9.5, 0, 12, 7, 9.5, 12, 4, 13.5, -4, 13.5, -9.5, 12, -12, 7, -9.5, 0]), c); on.draw_colored_polygon(p.call([-3.6, -7, 3.6, -7, 6.5, -13, 2, -11.4, -2, -13, -6.5, -12]), c2); on.draw_line(Vector2(-4.4, -6.6), Vector2(4.4, -6.6), d, 1.8, true); on.draw_circle(Vector2(0, 4.4), 4.0, c2, true, -1, true)
+		"gang":        # somebody, and two behind
+			for x: float in [-9.4, 9.4]: on.draw_circle(Vector2(x, -3.0), 3.8, c2, true, -1, true); on.draw_colored_polygon(p.call([x - 6.2, 9.4, x - 4.6, 4.2, x - 1.8, 2.4, x + 1.8, 2.4, x + 4.6, 4.2, x + 6.2, 9.4]), c2)
+			on.draw_circle(Vector2(0, -5.6), 5.8, c, true, -1, true); on.draw_colored_polygon(p.call([-10.4, 13, -8.4, 5.6, -4, 2.4, 4, 2.4, 8.4, 5.6, 10.4, 13]), c)
+		"moves":        # the shield of a rank
+			on.draw_colored_polygon(p.call([0, -14, 5, -11.4, 11.5, -10.4, 11.5, 0, 8.6, 7.4, 0, 14, -8.6, 7.4, -11.5, 0, -11.5, -10.4, -5, -11.4]), c); for y: float in [-3.5, 3.0]: on.draw_polyline(p.call([-6, y + 4, 0, y - 0.6, 6, y + 4]), d, 2.8, true)
 	on.draw_set_transform(Vector2.ZERO)
 
 
-## The hideout at sunrise, and the gang glad to see you.
+## The valley on a clear afternoon, and the guild glad to see you.
 class Homecoming extends Control:
 	func _init(g: Game, z: Vector2) -> void:
 		custom_minimum_size = z; clip_contents = true; mouse_filter = MOUSE_FILTER_IGNORE; var all := g.members(); var who: Array = range(1, mini(g.crew, 6) + 1); var mid: int = who.size() / 2; who.insert(mid, 0); var step := minf(62.0, (z.x - 120.0) / who.size())
 		for i in who.size():
 			var m: Dictionary = all[who[i]]; var h := z.y - 8.0; var k := 2.35 + (0.22 if who[i] == 0 else 0.0); var p := Person.Portrait.new(Vector2(84, h), k, Vector2(42, h - 8.0)); add_child(p); p.show_person(Person.new().setup(m.name, m.cloak, m.flame, who[i], m.get("look", {}))); p.who.lamp.visible = false; p.size = Vector2(84, h); p.position = Vector2(z.x / 2 + (i - (who.size() - 1) / 2.0) * step - 42.0, 4.0 + (3.0 if who[i] == 0 else 0.0)); if i > mid: p.flip_h = true
 	func _draw() -> void:
-		var z := size; var g := z.y - 24.0; var a := Color("5a3150"); var b := Color("f2a860"); draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(z.x, 0), Vector2(z.x, g), Vector2(0, g)]), PackedColorArray([a, a, b, b])); var sun := Vector2(z.x * 0.5, g - 26.0)
-		draw_texture_rect(Pal.glow_tex(), Rect2(sun - Vector2(250, 170), Vector2(500, 340)), false, Color(1.0, 0.86, 0.55, 0.62)); draw_circle(sun, 36, Color("ffe3a4"), true, -1, true)
-		for layer in 2:
-			var v := PackedVector2Array([Vector2(0, g)]); var x := -20.0; var i := 0; var c := Color("a75f49") if layer == 0 else Color("74402f")
-			while x < z.x + 60.0: var h := (30.0 + 44.0 * Pal.hash1(i * 2.3 + layer * 9.0 + 1.0)) * (1.0 - layer * 0.42); var w := 60.0 + 70.0 * Pal.hash1(i * 4.7 + layer * 5.0); v.append_array([Vector2(x, g - h * 0.25), Vector2(x + w * 0.14, g - h), Vector2(x + w * 0.60, g - h), Vector2(x + w * 0.74, g - h * 0.25)]); x += w; i += 1
-			v.append(Vector2(z.x + 80.0, g)); draw_colored_polygon(v, c)
-		draw_rect(Rect2(0, g, z.x, z.y - g), Color("9a683f")); draw_rect(Rect2(0, g, z.x, 2), Color("c98a55"))
+		var z := size; var g := z.y - 24.0; var a := Color("3f86cf"); var b := Color("cfe9f2"); draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(z.x, 0), Vector2(z.x, g), Vector2(0, g)]), PackedColorArray([a, a, b, b])); var sun := Vector2(z.x * 0.80, 34.0)
+		draw_texture_rect(Pal.glow_tex(), Rect2(sun - Vector2(130, 110), Vector2(260, 220)), false, Color(1.0, 0.96, 0.78, 0.75)); draw_circle(sun, 15, Color("fff6d6"), true, -1, true)
+		for i in 3: var m := Vector2(z.x * [0.14, 0.45, 0.93][i], 26.0 + 14.0 * i); for q: Array in [[0, 0, 11], [13, 3, 8], [-13, 3, 8]]: draw_circle(m + Vector2(q[0], q[1]), q[2], Color(1, 1, 1, 0.55), true, -1, true)
+		for layer in 3:        # mountains, then two rows of green hills
+			var v := PackedVector2Array([Vector2(0, g)]); var x := 0.0; var c: Color = [Color("8fb3d6"), Color("7cb27e"), Color("559a5c")][layer]; var top: float = [64.0, 38.0, 20.0][layer]
+			while x <= z.x + 12.0: var h := absf(fposmod(x / 88.0 + 0.3, 2.0) - 1.0) * 0.8 + 0.25 * sin(x * 0.051) if layer == 0 else 0.62 + 0.38 * sin(x * (0.013 + 0.006 * layer) + layer * 2.0); v.append(Vector2(x, g - top * maxf(h, 0.03))); x += 8.0
+			v.append(Vector2(z.x + 12.0, g)); draw_colored_polygon(v, c)
+		draw_rect(Rect2(0, g, z.x, z.y - g), Color("6fb05c")); draw_rect(Rect2(0, g, z.x, 2), Color("a9d977"))

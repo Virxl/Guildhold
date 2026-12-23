@@ -1,7 +1,7 @@
 {
 	"about": "The words on the page Upgrades. perks: what a perk gives, in as few words as possible; the first number is now, the full sentence is in perks.json and shows as a tooltip.",
 	"title": "Upgrades",
-	"heads": {"clicks": "Clicks", "gear": "Raid gear", "business": "Businesses", "perks": "Experience"},
+	"heads": {"clicks": "Clicks", "gear": "Raid gear", "business": "Businesses", "perks": "Perks"},
 	"buy": "Buy",
 	"modes": [
 		{"id": "next", "name": "Next bonus", "tip": "Buys up to the next bonus, or as many levels as you can pay for"},
@@ -21,14 +21,13 @@
 	"ready": "Ready",
 	"max": "Highest level",
 	"strength": "%d of %d",
-	"gear_later": "Opens with a gang of %d",
+	"gear_later": "Opens with a guild of %d",
 	"spend": "%d to spend",
-	"spend_none": "%d left. Each move earns %d.",
-	"exp": "%d exp",
+	"spend_none": "%d left. Each prestige earns %d.",
+	"exp": "%d points",
 	"perk_level": "%d of %d",
-	"perk_after": "After %d moves",
+	"perk_after": "After %d prestiges",
 	"perk_spend": "Spend %d more",
-	"move": {"title": "Move the hideout", "line": "Start again with +%d%% income for good and %d experience.", "line_big": "Start again with %s times the income for good and %d experience.", "go": "Take a look"},
 	"pop": {"rate": "+%s a second", "click": "+%s a click", "gear": "+%d %s", "perk": "Level %d", "times": "×%s!", "open": "%s open!", "ready": "%s ready!"},
 	"tip": {
 		"level": "Level %d",
@@ -45,10 +44,10 @@
 		"short": "You need %s more",
 		"gear_need": "The next raid needs %d",
 		"gear_done": "That is enough for the next raid.",
-		"perk": "Costs %d experience. You have %d."
+		"perk": "Costs %d prestige points. You have %d."
 	},
 	"perks": {
-		"fresh": "%s min", "first": "+%s%% cash", "start": "%s hours", "quick": "%s%% faster", "night": "+%s%% cash", "long": "+%s%% a click", "room": "Room for %s",
-		"full": "+%s%% strength", "keep": "%s%% kept", "wide": "+%s%% each", "deep": "+%s%% cash", "built": "%s kept", "second": "%s plans"
+		"fresh": "%s min", "first": "+%s%% gold", "start": "%s min of gold", "quick": "%s%% faster", "night": "+%s%% gold", "long": "+%s%% a click", "room": "Room for %s",
+		"full": "+%s%% strength", "keep": "%s%% kept", "wide": "+%s%% each", "deep": "+%s%% gold", "built": "%s kept", "second": "%s%% cheaper"
 	}
 }

@@ -7,7 +7,7 @@ func val(k: String, or_: String) -> String:
 	return or_
 func clear(z: Vector2i) -> void:
 	for c in get_children(): c.queue_free()
-	var w := get_window(); w.size = z; var b := ColorRect.new(); b.color = Color("271a13"); b.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(b); root_ = Control.new(); add_child(root_); await get_tree().process_frame
+	var w := get_window(); w.size = z; var b := ColorRect.new(); b.color = Color("1a2138"); b.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(b); root_ = Control.new(); add_child(root_); await get_tree().process_frame
 func one(k: String, at: Vector2, z: Vector2, dim := false, name_ := true) -> Thumb:
 	var t := Thumb.new(k, z); t.radius = 6; t.put(dim); t.position = at; root_.add_child(t); t.size = z
 	if name_: var l := Kit.text(k, 12, Pal.MUTED); l.position = at + Vector2(2, z.y - 1); root_.add_child(l)
@@ -19,7 +19,7 @@ func snap(n: String) -> void: await RenderingServer.frame_post_draw; get_viewpor
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); DirAccess.make_dir_recursive_absolute("res://shots"); var K := float(val("scale", "1")); get_window().content_scale_factor = K; var tag := "" if K == 1.0 else "_%s" % K; var all := Thumb.kinds()
 	for dim: bool in [false, true]: if ("sheet" in a and not dim) or ("locked" in a and dim):
-		await clear(Vector2i(Vector2(8 * 160 + 10, 5 * 108 + 6) * K)); for i in all.size(): one(all[i], Vector2(10 + (i % 8) * 160, 8 + int(i / 8.0) * 108), Vector2(150, 84), dim)
+		await clear(Vector2i(Vector2(8 * 160 + 10, 6 * 108 + 6) * K)); for i in all.size(): one(all[i], Vector2(10 + (i % 8) * 160, 8 + int(i / 8.0) * 108), Vector2(150, 84), dim)
 		await settle(); await snap("t_%s%s" % ["locked" if dim else "sheet", tag])
 	if "sizes" in a:
 		await clear(Vector2i(Vector2(1330, 1010) * K)); for i in all.size(): one(all[i], Vector2(8 + (i % 18) * 73, 8 + int(i / 18.0) * 84), Vector2(64, 64))

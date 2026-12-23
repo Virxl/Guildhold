@@ -78,7 +78,8 @@ func progress(i: int) -> float:
 func bonus(i: int, c: int) -> float: return GAIN * level(i, c)
 ## The work they are doing now, at a station or practising.
 func work_of(i: int) -> int: return kind_of[at[i]] if at[i] >= 0 else int(words.people[i].trade)
-func speed(i: int) -> float: return PACE[ease_of(i, work_of(i))] * (1.0 if at[i] >= 0 else PRACTICE)
+func speed(i: int) -> float: return PACE[ease_of(i, work_of(i))] * (1.0 if at[i] >= 0 else PRACTICE) * _hall()
+func _hall() -> float: var h: Hall = game.feature("hall"); return h.learn_factor() if h else 1.0        # none yet while the features load
 ## Seconds until the next level at the work they are doing now.
 func to_next(i: int) -> float: var c := work_of(i); return maxf(0.0, pow(level(i, c) / CLIMB, 2.0) - hours[i][c]) / speed(i) * 3600.0
 func word_for(l: int) -> String:

@@ -1,5 +1,5 @@
 class_name Vista extends World
-## The full window: a hideout in three steps up a hillside, this week's target by the road, a wall of dust, and the towns you have helped on the horizon.
+## The full window: a guild town in three steps up a green hillside, the next boss by the road, a bank of mist, and the towns you have helped on the horizon.
 ## Measured in units of a 1280 by 720 picture. Sky and land run on past every edge, so any window shape is filled.
 
 const X0 := -420.0
@@ -43,7 +43,7 @@ func setup(_width: float) -> void:
 	yard_back = Node2D.new(); add_child(yard_back); yard_front = Node2D.new(); add_child(yard_front)
 	add_child(Pal.shadow(Vector2(tower_x, base + 2), 330, 24, 0.75)); tower = Tower.new(); tower.position = Vector2(tower_x, base); tower.scale = Vector2.ONE * ts; tower.unit = 0.56; add_child(tower)
 	folk = Node2D.new(); add_child(folk); fx = Node2D.new(); add_child(fx)
-	flies = _motes(16, 7.0, Vector2(560, 60), Vector2(3, 10), 0.9, 1.7, [Color(0.85, 1.0, 0.55, 0), Color(0.85, 1.0, 0.55, 0.75), Color(0.85, 1.0, 0.55, 0)]); flies.position = Vector2(420, 560); flies.spread = 180; flies.gravity = Vector2(0, -0.6); fx.add_child(flies)
+	flies = _motes(16, 7.0, Vector2(560, 60), Vector2(3, 10), 0.9, 1.7, [Color(1.0, 1.0, 0.85, 0), Color(1.0, 1.0, 0.85, 0.7), Color(1.0, 1.0, 0.85, 0)]); flies.position = Vector2(420, 560); flies.spread = 180; flies.gravity = Vector2(0, -0.6); fx.add_child(flies)
 	beckon = Pal.glow(slot(0) + Vector2(0, -14), 58, Pal.EMBER, 0.0); fx.add_child(beckon)
 	plot = Plot.new(); plot.visible = false; var sites := Node2D.new(); add_child(sites); move_child(sites, tower.get_index()); sites.add_child(plot); banner = Banner.new(); banner.position = Vector2(1066, ground - 1); banner.visible = false; var signs := Node2D.new(); add_child(signs); move_child(signs, folk.get_index()); signs.add_child(banner); nudge = Nudge.new(); nudge.visible = false; fx.add_child(nudge); bubble = Bubble.new(); bubble.visible = false; fx.add_child(bubble)
 	near = Near.new(); add_child(near)
@@ -96,10 +96,10 @@ func onto(p: Vector2) -> Vector2: return frame.position + (p - lens.position) * 
 func set_front(v: float) -> void: front = v; (dark.material as ShaderMaterial).set_shader_parameter("front", v - X0 - cam)
 func set_lit(v: float) -> void:
 	lit = v; var m := sky.material as ShaderMaterial; m.set_shader_parameter("lit", v); m.set_shader_parameter("fire_x", tower_x)
-	for t: Town in [town, town2]: t.modulate = Color(0.84, 0.70, 0.68).lerp(Color(1.10, 0.98, 0.88), v)
-	town2.modulate = town2.modulate.darkened(0.20)
-	yard_front.modulate = Color(1.02, 0.98, 0.95).lerp(Color(1.14, 1.04, 0.95), v); yard_back.modulate = Color(0.98, 0.90, 0.88).lerp(Color(1.08, 0.98, 0.92), v); hill.modulate = Color.WHITE.lerp(Color(1.14, 1.02, 0.95), v)
-	if far.has_node("Hills"): (far.get_node("Hills") as Node2D).modulate = Color.WHITE.lerp(Color(1.10, 0.96, 0.92), v)
+	for t: Town in [town, town2]: t.modulate = Color(0.94, 0.97, 1.0).lerp(Color(1.08, 1.02, 0.94), v)
+	town2.modulate = town2.modulate.lerp(Color(0.70, 0.82, 0.96), 0.55)
+	yard_front.modulate = Color.WHITE.lerp(Color(1.06, 1.02, 0.96), v); yard_back.modulate = Color(0.98, 0.99, 1.0).lerp(Color(1.05, 1.02, 0.96), v); hill.modulate = Color.WHITE.lerp(Color(1.06, 1.01, 0.94), v)
+	if far.has_node("Hills"): (far.get_node("Hills") as Node2D).modulate = Color.WHITE.lerp(Color(1.05, 1.0, 0.94), v)
 	for c in glowlight.get_children(): if c.has_meta("fire"): c.modulate.a = 0.34 * v
 
 
@@ -153,12 +153,13 @@ func go_dark() -> void:
 ## The great fire already burning, for the title.
 func show_lit(on: bool, w: Dictionary, n: int, stage: int) -> void:
 	shown = [w.silhouette, stage, n]; tower.show_state(w.silhouette, 1.0 if on else 0.0, stage, false, n);
-	(sky.material as ShaderMaterial).set_shader_parameter("moon", Vector2(1150, 366) if on else Vector2(560, 372)); slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE        # leave room for the name
+	(sky.material as ShaderMaterial).set_shader_parameter("moon", Vector2(1130, 210) if on else Vector2(40, 250)); slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE        # leave room for the name
 	set_front(W + 260.0 if on else front0); set_lit(1.0 if on else 0.0); town.set_lit(24 if on else 0)
 
 
 func set_yard(owned: int, instant := false) -> void:
-	super(owned, instant); yard_back.move_child(yard_back.get_child(0), 0) if yard_back.get_child_count() > 0 else null
+	super(owned, instant)
+	for k in range(7, mini(14, stations.size())): yard_back.move_child(stations[k], -1)        # the middle step stands before the top one
 	for k in trees.size(): trees[k].visible = k >= owned and k != plot_k
 	if playing: return
 	for i in people.size():
@@ -187,9 +188,16 @@ func _scenery(land: int, n: int) -> void:
 	land_n = n; (sky.material as ShaderMaterial).set_shader_parameter("land", float(land)); hill.land = land; hill.plant(); hill.queue_redraw()
 	town.warm = 3 if n >= 12 else 0; town.setup(400, n, land); town2.setup(470, n + 50, land); _hills(land, n); _yard_trees(land, n)
 	for c in glowlight.get_children(): c.queue_free()
-	var g := Pal.glow(Vector2(tower_x, ground), 560, Color("ff9147"), 0.0); g.scale.y *= 0.42; g.set_meta("fire", true); glowlight.add_child(g)
-	for x: float in Hill.LAMPS: glowlight.add_child(Pal.glow(Vector2(x + 9, ground - 49), 62, Pal.EMBER, 0.46)); var pool := Pal.glow(Vector2(x + 9, ground + 8), 86, Pal.EMBER, 0.26); pool.scale.y *= 0.24; glowlight.add_child(pool)
+	var g := Pal.glow(Vector2(tower_x, ground), 560, Color("ffb45e"), 0.0); g.scale.y *= 0.42; g.set_meta("fire", true); glowlight.add_child(g)
+	for x: float in Hill.LAMPS: glowlight.add_child(Pal.glow(Vector2(x + 9, ground - 49), 52, Pal.EMBER, 0.30)); var pool := Pal.glow(Vector2(x + 9, ground + 8), 70, Pal.EMBER, 0.10); pool.scale.y *= 0.24; glowlight.add_child(pool)
 	slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## What each land is painted with, far to near: two ranges (light, shade, haze), three hills, trees (light, dark).
+const LANDS := [
+	["d6e6f4", "9ebcdc", "c6dcec", "a3c4e0", "6e98c4", "b4d3de", "9cc9ae", "93c678", "7cb954", "b2d873", "3f8544"],
+	["dcd9e6", "aab0cc", "ddd3cc", "bcb6cc", "8b8fb4", "d8c8b4", "d3c496", "dcbd72", "cf9f4c", "f2ae4a", "a9542c"],
+	["ffffff", "a4bfdf", "d6e4f1", "dce9f5", "7f9fc6", "cbdcea", "b4cbdd", "d3e2ee", "e6eff7", "5c9a86", "2b5a5a"]]
 
 
 func _hills(land: int, n: int) -> void:
@@ -197,38 +205,64 @@ func _hills(land: int, n: int) -> void:
 	mists.clear(); var root := Node2D.new(); root.name = "Hills"; far.add_child(root)
 	var z := FastNoiseLite.new(); z.seed = 11 + n * 7; z.noise_type = FastNoiseLite.TYPE_SIMPLEX; z.frequency = 0.0042; z.fractal_octaves = 5; z.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	var s := FastNoiseLite.new(); s.seed = 40 + n * 3; s.frequency = 0.0032; s.fractal_octaves = 3
-	var haze := [Color("b06a52"), Color("b65f3e"), Color("8f6272")][land] as Color; var tall := [104.0, 138.0, 205.0][land] as float
-	# far off: flat-topped rock on the plains and in the desert, real peaks in the mountains
-	var mesa := func(x: float, seed_: float, foot: float, h: float, wide: float) -> float: var q := z.get_noise_1d(x * wide + seed_) * 0.5 + s.get_noise_1d(x * wide * 0.9 + seed_ * 2.0); return foot - h * (0.10 + 0.52 * smoothstep(0.02, 0.09, q) + 0.38 * smoothstep(0.20, 0.25, q)) + 2.0 * z.get_noise_1d(x * 9.0)
-	var a := Relief.new(); var b := Relief.new(); var warm := haze.lerp(Color("f0a070"), 0.45)
-	if land == 2:
-		a.peaks(func(x: float) -> float: return 414.0 - tall * (0.50 + 0.62 * z.get_noise_1d(x * 0.62 + 900.0)), X0, X1, 470, warm.lightened(0.12), haze.lerp(warm, 0.3), warm, 414.0 - tall * 0.62, s); root.add_child(a.done()); _mist(root, 372, 110, warm.lightened(0.2), 0.45, 4)
-		b.peaks(func(x: float) -> float: return 446.0 - tall * 0.74 * (0.40 + 0.70 * z.get_noise_1d(x * 1.0)), X0, X1, 500, haze.lightened(0.06), haze.darkened(0.30), haze, 446.0 - tall * 0.60, s); root.add_child(b.done()); _mist(root, 404, 100, haze.lightened(0.22), 0.55, -6)
-	else:
-		a.strata = 0.10; a.peaks(func(x: float) -> float: return mesa.call(x, 900.0, 452.0, tall * 0.92, 0.55), X0, X1, 476, warm.lightened(0.10), haze.lerp(warm, 0.35), warm.lightened(0.08), 0.0, s, 4.0); root.add_child(a.done()); _mist(root, 384, 100, warm.lightened(0.25), 0.40, 4)
-		b.strata = 0.20; b.peaks(func(x: float) -> float: return mesa.call(x, 300.0, 474.0, tall, 0.85), X0, X1, 500, haze.lightened(0.10), haze.darkened(0.30), haze.darkened(0.05), 0.0, s, 4.0); root.add_child(b.done()); _mist(root, 412, 92, haze.lightened(0.28), 0.45, -6)
-	# the ridge the lit road runs along
-	var ridge := func(x: float) -> float: return 446.0 + 17.0 * s.get_noise_1d(x * 1.5 + 300.0) - 12.0 * sin(x * 0.0052 + n)
-	var c := Relief.new(); c.land(ridge, X0, X1, 540, haze.darkened(0.46), haze.darkened(0.36), Color(haze.lightened(0.35), 0.55))
-	for i in 150:
-		var x := X0 + i * 15.6 + 10.0 * Pal.hash1(i * 3.1 + n)
-		if land == 2: c.pine(Vector2(x, ridge.call(x) + 2), 9.0 + 8.0 * Pal.hash1(i * 7.7 + n), haze.darkened(0.46), haze.darkened(0.60))
-		elif i % 3 == 0: c.shrub(Vector2(x, ridge.call(x) + 1), 2.0 + 2.4 * Pal.hash1(i * 7.7 + n), haze.darkened(0.52))
-		elif i % 7 == 1: c.cactus(Vector2(x, ridge.call(x) + 2), 9.0 + 7.0 * Pal.hash1(i * 7.7 + n), haze.darkened(0.52), haze.darkened(0.60))
-	root.add_child(c.done()); beacons = Node2D.new(); root.add_child(beacons); beacons.set_meta("ridge", ridge); _mist(root, 446, 84, haze.lightened(0.10), 0.50, 7)
-	# the near scrub, or forest in the mountains
+	var c: Array[Color] = []; for q: String in LANDS[land]: c.append(Color(q))
+	var tall := [104.0, 84.0, 170.0][land] as float; var white := Color(1, 1, 1)
+	var a := Relief.new(); a.peaks(func(x: float) -> float: return 416.0 - tall * (0.42 + 0.70 * z.get_noise_1d(x * 0.62 + 900.0)), X0, X1, 474, c[0], c[1], c[2], (416.0 - tall * [0.86, 1.3, 0.42][land]) as float, s); root.add_child(a.done()); _mist(root, 372, 104, c[2].lerp(white, 0.5), 0.55, 4)
+	var b := Relief.new(); b.peaks(func(x: float) -> float: return 442.0 - tall * 0.66 * (0.36 + 0.72 * z.get_noise_1d(x)), X0, X1, 500, c[3], c[4], c[5], (442.0 - tall * [1.5, 1.5, 0.42][land]) as float, s); root.add_child(b.done())
+	# a pale hill with the castle on it
+	var crest := func(x: float) -> float: return 440.0 + 9.0 * s.get_noise_1d(x * 1.3 + 90.0) - 27.0 * exp(-pow((x - 636.0) / 74.0, 2.0))
+	var d := Relief.new(); d.land(crest, X0, X1, 520, c[6], c[6].lerp(c[7], 0.5), Color(1, 1, 1, 0.35)); _castle(d, Vector2(636, 415), 1.0)
+	for i in 110: var x := X0 + i * 21.0 + 12.0 * Pal.hash1(i * 2.7 + n); if absf(x - 636.0) > 44.0: d.shrub(Vector2(x, crest.call(x) + 1.0), 2.4 + 2.6 * Pal.hash1(i * 7.7 + n), c[6].darkened(0.14))
+	root.add_child(d.done()); _mist(root, 414, 70, c[5].lerp(white, 0.5), 0.45, -6)
+	# the ridge the towns you helped stand on
+	var ridge := func(x: float) -> float: return 452.0 + 12.0 * s.get_noise_1d(x * 1.5 + 300.0) - 8.0 * sin(x * 0.0052 + n)
+	var e := Relief.new(); e.land(ridge, X0, X1, 540, c[7].lightened(0.10), c[7].darkened(0.06), Color(1, 1, 0.9, 0.45))
+	for i in 34: var x := X0 + i * 70.0 + 40.0 * Pal.hash1(i * 3.3 + n); e.field(ridge, x, x + 46.0, 8.0 + 7.0 * Pal.hash1(i * 1.7), 17.0 + 8.0 * Pal.hash1(i * 1.7), [c[7].lightened(0.24), c[7].darkened(0.10), Color("e9d27c") if land == 0 else c[7].lightened(0.14)][i % 3])
+	for i in 130:
+		var x := X0 + i * 18.0 + 11.0 * Pal.hash1(i * 3.1 + n); if Pal.hash1(floorf(i / 3.0) * 1.7 + n) < 0.35: continue
+		if land == 2: e.pine(Vector2(x, ridge.call(x) + 2), 10.0 + 8.0 * Pal.hash1(i * 7.7 + n), c[9].lerp(c[7], 0.35), c[10].lerp(c[7], 0.35))
+		else: e.shrub(Vector2(x, ridge.call(x) + 1), 2.8 + 3.0 * Pal.hash1(i * 7.7 + n), c[10].lerp(c[7], 0.45))
+	root.add_child(e.done()); beacons = Node2D.new(); root.add_child(beacons); beacons.set_meta("ridge", ridge); _mist(root, 452, 70, c[7].lerp(white, 0.6), 0.34, 7)
+	# two near hills with fields, trees, and the river between them
 	for r in 2:
-		var y0 := [492.0, 540.0][r] as float; var edge := func(x: float) -> float: return y0 + 16.0 * s.get_noise_1d(x * 2.0 + 700.0 * (r + 1)) + 0.016 * absf(x - 640.0)
-		var col := haze.darkened([0.52, 0.64][r])
-		var f := Relief.new(); f.land(edge, X0, X1, 640, col, col.darkened(0.2)); var h := [24.0, 40.0][r] as float; var gap_ := [12.0, 17.0][r] as float
+		var y0 := [496.0, 542.0][r] as float; var edge := func(x: float) -> float: return y0 + 14.0 * s.get_noise_1d(x * 2.0 + 700.0 * (r + 1)) + 0.012 * absf(x - 640.0)
+		var col := c[8].lightened(0.06) if r == 0 else c[8].darkened(0.10); var f := Relief.new(); f.land(edge, X0, X1, 640, col.lightened(0.10), col.darkened(0.16), Color(1, 1, 0.85, 0.5))
+		for i in 22: var x := X0 + i * 108.0 + 60.0 * Pal.hash1(i * 4.3 + r + n); f.field(edge, x, x + 80.0, 9.0 + 10.0 * Pal.hash1(i * 2.9), 26.0 + 10.0 * Pal.hash1(i * 2.9), [col.lightened(0.20), col.darkened(0.12), Color("e6c65c").lerp(col, 0.2) if land == 0 else col.lightened(0.12)][i % 3], 26.0)
+		if r == 1: _river(f, [[930, 548, 5], [860, 556, 8], [742, 562, 11], [690, 572, 14], [712, 586, 18], [668, 602, 24], [640, 640, 34]], Color("8fd0f2") if land < 2 else Color("bfe2f4"), col)
+		var h := [22.0, 40.0][r] as float; var gap_ := [15.0, 25.0][r] as float
 		for i in int((X1 - X0) / gap_):
-			var x := X0 + (i + Pal.hash1(i * 5.3 + r + n) * 0.9) * gap_; var kind := Pal.hash1(i * 1.9 + r)
-			if land < 2:
-				if kind > 0.86: f.cactus(Vector2(x, edge.call(x) + 4), h * (0.7 + 0.7 * Pal.hash1(i * 9.1 + r * 3 + n)), col.lightened(0.10), col.darkened(0.14))
-				elif kind < 0.42: f.shrub(Vector2(x, edge.call(x) + 2), h * (0.12 + 0.14 * Pal.hash1(i * 9.1 + n)), col.lightened(0.06 * kind))
-			else: f.pine(Vector2(x, edge.call(x) + 5), h * (0.62 + 0.72 * Pal.hash1(i * 9.1 + r * 3 + n)), col.lightened(0.12), col.darkened(0.12))
-		root.add_child(f.done()); if r == 0: _mist(root, 486, 80, haze, 0.42, -5)
+			var x := X0 + (i + Pal.hash1(i * 5.3 + r + n) * 0.9) * gap_; var kind := Pal.hash1(i * 1.9 + r); var big := 0.7 + 0.6 * Pal.hash1(i * 9.1 + r * 3 + n); var at := Vector2(x, edge.call(x) + 4); var l := c[9].lerp(col, 0.30 - 0.2 * r); var k := c[10].lerp(col, 0.30 - 0.2 * r)
+			if Pal.hash1(floorf(i / 4.0) * 2.3 + r * 5.0 + n) < 0.40: continue
+			if land == 2: f.pine(at, h * 1.15 * big, l, k)
+			elif land == 1 and kind > 0.90: _ruin(f, at, h * 0.8 * big, col)
+			elif kind > 0.86: f.cactus(at, h * 1.2 * big, l.darkened(0.12), k)
+			elif kind > 0.25: f.tree(at, h * big, l.lerp(Color("f7d05a"), 0.35 * kind if land == 1 else 0.0), k)
+			else: f.shrub(at - Vector2(0, 2), h * 0.2 * big, l.lerp(k, 0.4))
+		root.add_child(f.done()); if r == 0: _mist(root, 492, 66, c[8].lerp(white, 0.55), 0.26, -5)
 	set_lit(lit); set_road(road_n)
+
+
+## A castle far away: pale as the air between, its left sides in the sun.
+func _castle(f: Relief, at: Vector2, k: float) -> void:
+	var l := Color("e6edf6"); var d := Color("a9bcd8"); var rl := Color("7fa6d6"); var rd := Color("5a82b8")
+	for q: Array in [[-7, 11, 52, 15], [10, 9, 40, 13], [-22, 8, 30, 12], [25, 8, 28, 12], [-33, 7, 17, 10], [37, 7, 16, 10]]:
+		var x: float = at.x + q[0] * k; var w: float = q[1] * k * 0.5; var y: float = at.y - q[2] * k; var h: float = q[3] * k; f.quad(Vector2(x - w, at.y + 4), Vector2(x, at.y + 4), Vector2(x, y), Vector2(x - w, y), l, l, l, l); f.quad(Vector2(x, at.y + 4), Vector2(x + w, at.y + 4), Vector2(x + w, y), Vector2(x, y), d, d, d, d)
+		f.flat(Vector2(x - w * 1.3, y), Vector2(x, y), Vector2(x, y - h), rl); f.flat(Vector2(x, y), Vector2(x + w * 1.3, y), Vector2(x, y - h), rd); f.quad(Vector2(x - 0.9, y + 5), Vector2(x + 0.9, y + 5), Vector2(x + 0.9, y + 9), Vector2(x - 0.9, y + 9), rd, rd, rd, rd)
+	for q: Array in [[-33, 37, 11], [-18, 22, 21]]: var a: Vector2 = at + Vector2(q[0], -q[2]) * k; var b: Vector2 = at + Vector2(q[1], 4) * k; f.quad(a, Vector2(b.x, a.y), b, Vector2(a.x, b.y), l, d.lerp(l, 0.35), d.lerp(l, 0.35), l); for i in int((b.x - a.x) / 4.0): var x := a.x + i * 4.0; f.quad(Vector2(x, a.y - 2), Vector2(x + 2, a.y - 2), Vector2(x + 2, a.y), Vector2(x, a.y), l, l, l, l)
+
+
+func _river(f: Relief, p: Array, col: Color, bank: Color) -> void:
+	var m: Array[Vector3] = []; for i in p.size() - 1:
+		for j in 6: var u := j / 6.0; u = u * u * (3.0 - 2.0 * u); m.append(Vector3(lerpf(p[i][0], p[i + 1][0], u), lerpf(p[i][1], p[i + 1][1], j / 6.0), lerpf(p[i][2], p[i + 1][2], j / 6.0)))
+	for i in m.size() - 1:
+		var a := m[i]; var b := m[i + 1]; for q: Array in [[1.25, bank.darkened(0.22)], [1.0, col], [0.45, col.lightened(0.45)]]: var w: float = q[0]; f.quad(Vector2(a.x - a.z * w, a.y), Vector2(a.x + a.z * w, a.y), Vector2(b.x + b.z * w, b.y), Vector2(b.x - b.z * w, b.y), q[1], q[1], q[1], q[1])
+
+
+## Two columns and what is left of their arch.
+func _ruin(f: Relief, at: Vector2, h: float, _col: Color) -> void:
+	var l := Color("efe2c4"); var d := Color("b7a482")
+	for q: Array in [[-0.42, 1.0], [0.0, 0.92], [0.42, 0.55]]: var x: float = at.x + q[0] * h; var y: float = at.y - q[1] * h; var w := h * 0.075; f.quad(Vector2(x - w, y), Vector2(x, y), Vector2(x, at.y), Vector2(x - w, at.y), l, l, l, l); f.quad(Vector2(x, y), Vector2(x + w, y), Vector2(x + w, at.y), Vector2(x, at.y), d, d, d, d)
+	f.quad(at + Vector2(-0.56, -1.12) * h, at + Vector2(0.10, -1.04) * h, at + Vector2(0.12, -0.90) * h, at + Vector2(-0.54, -0.98) * h, l, d, d, l)
 
 
 func _mist(root: Node2D, y: float, h: float, c: Color, a: float, speed: float) -> void:
@@ -246,22 +280,32 @@ func set_road(count: int) -> void:
 	var ridge: Callable = beacons.get_meta("ridge"); var shown := mini(count, 24)
 	for i in shown:
 		var u := float(i) / 24.0; var x := 716.0 - 1080.0 * (1.0 - pow(1.0 - u, 1.6)) if i > 0 else 716.0; var y: float = ridge.call(x); var h := lerpf(17.0, 9.0, u); var k := Relief.new()
-		var wall := Color("3a1f1c"); k.quad(Vector2(-h * 0.8, 2), Vector2(h * 0.1, 2), Vector2(h * 0.1, -h * 0.5), Vector2(-h * 0.8, -h * 0.5), wall, wall, wall, wall); k.quad(Vector2(0, 2), Vector2(h * 0.8, 2), Vector2(h * 0.8, -h * 0.8), Vector2(0, -h * 0.8), wall, wall, wall, wall); k.flat(Vector2(-h * 0.9, -h * 0.5), Vector2(h * 0.1, -h * 0.5), Vector2(-h * 0.35, -h * 0.95), wall)
-		for q: Vector2 in [Vector2(-0.45, -0.34), Vector2(0.28, -0.56), Vector2(0.56, -0.56), Vector2(0.42, -0.2)]: var m := q * h; var e := h * 0.09; k.quad(m - Vector2(e, e), m + Vector2(e, -e), m + Vector2(e, e), m + Vector2(-e, e), Pal.EMBER, Pal.EMBER, Pal.EMBER, Pal.EMBER)
-		k.done(); k.position = Vector2(x, y); marks.append(k.position); beacons.add_child(k); beacons.add_child(Pal.glow(Vector2(x, y - h * 0.4), lerpf(26, 14, u), Color("ffb454"), 0.55))
+		var wall := Color("fff0d2"); var tile := Color("4a7db5"); k.quad(Vector2(-h * 0.8, 2), Vector2(h * 0.1, 2), Vector2(h * 0.1, -h * 0.5), Vector2(-h * 0.8, -h * 0.5), wall, wall, wall, wall); k.quad(Vector2(0, 2), Vector2(h * 0.8, 2), Vector2(h * 0.8, -h * 0.8), Vector2(0, -h * 0.8), wall, wall, wall, wall); k.flat(Vector2(-h * 0.9, -h * 0.5), Vector2(h * 0.1, -h * 0.5), Vector2(-h * 0.35, -h * 0.95), tile); k.quad(Vector2(-h * 0.12, -h * 0.76), Vector2(h * 0.92, -h * 0.76), Vector2(h * 0.74, -h * 1.12), Vector2(h * 0.06, -h * 1.12), tile, tile.darkened(0.2), tile.darkened(0.1), tile.lightened(0.2))
+		for q: Vector2 in [Vector2(-0.45, -0.34), Vector2(0.28, -0.56), Vector2(0.56, -0.56), Vector2(0.42, -0.2)]: var m := q * h; var e := h * 0.09; k.quad(m - Vector2(e, e), m + Vector2(e, -e), m + Vector2(e, e), m + Vector2(-e, e), Color("e8963a"), Color("e8963a"), Color("e8963a"), Color("e8963a"))
+		k.done(); k.position = Vector2(x, y); marks.append(k.position); beacons.add_child(k); beacons.add_child(Pal.glow(Vector2(x, y - h * 0.4), lerpf(26, 14, u), Color("ffd27a"), 0.32))
 
 
 func _yard_trees(land: int, n: int) -> void:
 	for t in trees: t.queue_free()
 	trees.clear()
 	for k in 20:
-		var r := Relief.new(); var col := [Color("6b6a42"), Color("5d6b45"), Color("4f5a4c")][land] as Color; var c := [2, 3, 2][step_of(k)] as int
+		var r := Relief.new(); var l := Color(LANDS[land][9]); var d := Color(LANDS[land][10]); var c := [2, 3, 2][step_of(k)] as int; var tall_ := [0.72, 1.0, 1.06][step_of(k)] as float
 		for i in c:
-			var at := Vector2(-22 + i * 24 + 12 * Pal.hash1(k * 3.3 + i + n), 3); var big := Pal.hash1(k * 5.1 + i * 7.0 + n)
-			if land == 2: r.pine(at, (44.0 + 34.0 * big) * [0.72, 1.0, 1.06][step_of(k)], col, col.darkened(0.36))
-			elif (k + i) % 3 == 0: r.cactus(at, (36.0 + 30.0 * big) * [0.8, 1.0, 1.1][step_of(k)], col.lightened(0.10), col.darkened(0.26))
-			else: r.shrub(at - Vector2(0, 2), 5.0 + 6.0 * big, col.darkened(0.1 + 0.15 * big))
+			var at := Vector2(-24 + i * 25 + 12 * Pal.hash1(k * 3.3 + i + n), 3); var big := Pal.hash1(k * 5.1 + i * 7.0 + n); var kind := (k * 2 + i) % 5
+			if land == 2: r.pine(at, (44.0 + 34.0 * big) * tall_, l, d)
+			elif kind == 3: r.shrub(at - Vector2(0, 3), 7.0 + 5.0 * big, l.lerp(d, 0.35)); r.shrub(at + Vector2(9, -2), 5.0 + 3.0 * big, l.lerp(d, 0.2))
+			elif kind == 4 and land == 1: _ruin(r, at, (30.0 + 14.0 * big) * tall_, l)
+			else: r.tree(at, (40.0 + 26.0 * big) * tall_, l.lerp(Color("f7d05a"), 0.5 * big) if land == 1 else l, d.lerp(l, 0.15 * big))
 		r.done(); r.position = slot(k); r.visible = k >= stations.size(); (yard_front if k < 7 else yard_back).add_child(r); (yard_front if k < 7 else yard_back).move_child(r, 0); trees.append(r)
+
+
+## While a boss only waits, all of it fits under the box of the next raid. In the fight it has its full size.
+const WAITS := 154.0
+func set_week(w: Dictionary, n: int, progress: float, stage: int) -> void:
+	super(w, n, progress, stage); if not playing: tower.scale = Vector2.ONE * minf(ts, WAITS / maxf(1.0, tower.top()))
+func play_raid(info: Dictionary, n: int, star: int) -> void:
+	if not playing: tower.scale = Vector2.ONE * ts
+	super(info, n, star)
 
 
 func _process(d: float) -> void:
@@ -274,85 +318,88 @@ func _process(d: float) -> void:
 	if beckon.modulate.a > 0.0 or beckon.has_meta("on"): beckon.modulate.a = move_toward(beckon.modulate.a, (0.42 + 0.20 * sin(Time.get_ticks_msec() * 0.004)) if beckon.get_meta("on", false) else 0.0, d * 1.5)
 
 
-## The near ground: three steps held by stone, stairs, the road, the tower's rock and lamp posts.
-class Hill extends Art:
+## The near ground: three green steps held by stone, stairs, the road, the ground of the boss and lamp posts.
+class Hill extends Build:
 	const LAMPS: Array[float] = [-170.0, 640.0, 1010.0, 1330.0]
+	const GRASS: Array[Color] = [Color("93c853"), Color("deb75c"), Color("f1f6fb")]
+	const DEEP: Array[Color] = [Color("3c7c3f"), Color("93622f"), Color("8ba5c4")]
+	const DIRT: Array[Color] = [Color("dcc18d"), Color("dbb47c"), Color("cfd6e2")]
+	const WALL: Array[Color] = [Color("bdb5a8"), Color("c8b18c"), Color("a9b4c8")]
 	var land := 0
 	var shrubs: Relief
 	## Bushes along the foot of each bank, all in one shape.
 	func plant() -> void:
 		if shrubs: shrubs.queue_free()
-		shrubs = Relief.new(); var col := [Color("6b6540"), Color("6a5f3a"), Color("54604a")][land] as Color
+		shrubs = Relief.new(); var col := GRASS[land].lerp(DEEP[land], 0.62)
 		for q: Array in [[524.0, 566.0, 5.0], [602.0, 650.0, 9.0]]:
 			var x := X0; var j := 0
-			while x < q[1]: shrubs.shrub(Vector2(x, q[0]), 5.0 + 7.0 * Pal.hash1(j * 2.9 + q[2]), col); x += 16.0 + 46.0 * Pal.hash1(j * 5.7 + q[2]); j += 1
+			while x < q[1]:
+				var h := Pal.hash1(j * 2.9 + q[2]); shrubs.shrub(Vector2(x, q[0]), 5.0 + 6.0 * h, col.lightened(0.12 * h))
+				if land == 0 and j % 3 == 0: for i in 5: var at := Vector2(x + 11.0 * (Pal.hash1(i * 3.0 + j) - 0.5), q[0] - 2.0 - 8.0 * Pal.hash1(i * 7.0 + j)); var fc := [Color("fff6e0"), Color("ff8fa3"), Color("ffd45e")][j % 9 / 3] as Color; shrubs.quad(at, at + Vector2(1.6, 0), at + Vector2(1.6, 1.6), at + Vector2(0, 1.6), fc, fc, fc, fc)
+				x += 16.0 + 46.0 * Pal.hash1(j * 5.7 + q[2]); j += 1
 		add_child(shrubs.done())
 
 
 	func _draw() -> void:
-		var top := [Color("a8794c"), Color("b0693f"), Color("8a6a52")][land] as Color; var low := [Color("5c3828"), Color("632f22"), Color("4a3430")][land] as Color
-		_step(448, 556, 628, top.darkened(0.20), low.darkened(0.05), 5.0); _step(526, 640, 706, top.darkened(0.10), low, 9.0)
-		# the bank of gravel under this week's target
-		poly([560, 612, 604, 590, 1030, 590, 1074, 612], Color("6a4636")); poly([560, 612, 604, 590, 800, 590, 780, 612], Color("845a42")); line(604, 590.6, 1030, 590.6, Color("b98560"), 1.6)
-		for i in 34: var x := 590.0 + i * 13.6; dot(x + 6 * Pal.hash1(i * 3.1), 596 + 11 * Pal.hash1(i * 7.7), 1.4 + 1.5 * Pal.hash1(i * 1.3), Color("9a6d50").darkened(0.35 * Pal.hash1(i * 5.9)))
+		var top := GRASS[land]; var low := DEEP[land]
+		_step(448, 556, 628, top.darkened(0.05), low, 5.0); _step(526, 640, 706, top, low.darkened(0.06), 9.0)
+		# trodden ground under the next boss
+		poly([560, 612, 604, 590, 1030, 590, 1074, 612], DIRT[land].darkened(0.20)); poly([560, 612, 604, 590, 800, 590, 780, 612], DIRT[land].darkened(0.08)); line(604, 590.6, 1030, 590.6, DIRT[land].lightened(0.35), 1.6)
+		for i in 34: var x := 590.0 + i * 13.6; dot(x + 6 * Pal.hash1(i * 3.1), 596 + 11 * Pal.hash1(i * 7.7), 1.4 + 1.5 * Pal.hash1(i * 1.3), WALL[land].darkened(0.30 * Pal.hash1(i * 5.9)))
 		_road(top, low)
 
 
 	func _step(y: float, x1: float, x2: float, c: Color, low: Color, s: float) -> void:
 		var v := PackedVector2Array(); var cols := PackedColorArray(); var x := X0
-		while x <= x1: v.append(Vector2(x, y - 1.6 * sin(x * 0.021 + s) - 1.2)); cols.append(c.lightened(0.05)); x += 20.0
-		for i in 9: var u := i / 8.0; v.append(Vector2(lerpf(x1, x2, u), y + 82.0 * u * u * (3.0 - 2.0 * u))); cols.append(c.lerp(low, u * 0.7))
-		v.append(Vector2(x2, y + 86)); cols.append(low); v.append(Vector2(X0, y + 86)); cols.append(low); draw_polygon(v, cols)
-		var lip := v.slice(0, v.size() - 3); var under := PackedVector2Array(); for q in lip: under.append(q + Vector2(0, 4.5))
-		draw_polyline(under, Color(0.03, 0.06, 0.11, 0.34), 6.0, true); draw_polyline(lip, c.lerp(Color("867973"), 0.55), 2.6, true)
-		_shade_band(y + 26, y + 80, x1 + 6)
-		# the wall that holds it
-		x = X0
+		while x <= x1: v.append(Vector2(x, y - 1.6 * sin(x * 0.021 + s) - 1.2)); cols.append(c); x += 20.0
+		for i in 9: var u := i / 8.0; v.append(Vector2(lerpf(x1, x2, u), y + 82.0 * u * u * (3.0 - 2.0 * u))); cols.append(c.lerp(low, u * 0.45))
+		var lip := v.duplicate(); v.append(Vector2(x2, y + 86)); cols.append(low); v.append(Vector2(X0, y + 86)); cols.append(low); draw_polygon(v, cols)
+		var wall_ := WALL[land]
+		# the wall that holds it, in the shade of the grass that hangs over
+		grad(X0, y + 9, x1 - 10 - X0, 18, wall_.darkened(0.42), wall_.darkened(0.34))
 		for r in 2:
 			x = X0 - r * 9; var i := 0
-			while x < x1 - 8 - r * 6: var w := 15.0 + 11.0 * Pal.hash1(i * 3.7 + s + r); box(x, y + 11 + r * 8.5, w - 1.4, 7.4, Color("695951").darkened(0.12 + 0.26 * Pal.hash1(i * 7.3 + r * 5.0 + s)).lightened(0.05 if r == 0 else 0.0)); x += w; i += 1
+			while x < x1 - 8 - r * 6: var w := 15.0 + 11.0 * Pal.hash1(i * 3.7 + s + r); box(x, y + 11 + r * 8.5, w - 1.2, 7.6, wall_.darkened(0.02 + 0.17 * Pal.hash1(i * 7.3 + r * 5.0 + s) + 0.07 * r)); box(x, y + 11 + r * 8.5, w - 1.2, 1.2, wall_.lightened(0.22)); x += w; i += 1
+		grad(X0, y + 9, x1 - 10 - X0, 8, Color(0.10, 0.12, 0.30, 0.42), Color(0.10, 0.12, 0.30, 0.0)); _shade_band(y + 27, y + 82, x1 + 6)
+		var under := PackedVector2Array(); for q in lip: under.append(q + Vector2(0, 5.5))
+		draw_polyline(under, c.darkened(0.20), 9.0, true); draw_polyline(lip, c.lightened(0.30), 3.0, true)
 		x = X0; var j := 0
-		while x < x1: _tuft(x, y - 1, 5.0 + 5.0 * Pal.hash1(j * 3.3 + s), c.lightened(0.10)); x += 9.0 + 25.0 * Pal.hash1(j * 9.9 + s); j += 1
-		x = X0; j = 0
-		while x < x1 - 10: _tuft(x, y + 13, 4.0 + 4.0 * Pal.hash1(j * 4.3 + s), c.darkened(0.12)); x += 14.0 + 44.0 * Pal.hash1(j * 6.9 + s); j += 1
-		# stones and a broken fence between the places to build
-		for r: Array in ([[112, 9], [300, 13], [482, 10]] if s < 6.0 else [[106, 12], [364, 9], [538, 14]]): _rocks(r[0], y + 1, r[1])
-		var fx0 := 386.0 if s < 6.0 else 190.0
-		for i in 5: var fx := fx0 + i * 17.0; line(fx, y + 1, fx + (i % 2) * 1.6, y - 13 + (i % 3) * 1.5, Color("4f4238"), 2.4)
-		line(fx0 - 4, y - 9, fx0 + 40, y - 10.5, Color("5d4e41"), 1.8); line(fx0 + 30, y - 5, fx0 + 72, y - 9, Color("4f4238"), 1.8); line(fx0 + 50, y - 10, fx0 + 66, y - 1, Color("4a3d34"), 1.6)
+		while x < x1: _tuft(x, y + 13, 4.0 + 4.0 * Pal.hash1(j * 4.3 + s), c.darkened(0.20)); _tuft(x + 7, y - 1, 3.0 + 4.0 * Pal.hash1(j * 3.3 + s), c.lightened(0.16)); x += 11.0 + 25.0 * Pal.hash1(j * 9.9 + s); j += 1
+		# a low fence between the places to build
+		var fx0 := 386.0 if s < 6.0 else 190.0; for i in 5: box(fx0 + i * 15.0, y - 12, 2.6, 13, Color("a87a50")); box(fx0 + i * 15.0, y - 12, 1.0, 13, Color("d9ae7c"))
+		line(fx0 - 2, y - 9, fx0 + 64, y - 9, Color("c4945f"), 1.8); line(fx0 - 2, y - 4.4, fx0 + 64, y - 4.4, Color("a87a50"), 1.8)
 		# stairs down
-		for i in 8: var sx := x1 - 34 + i * 6.6; box(sx, y + 1 + i * 9.4, 24, 3.4, Color("9e8b82").darkened(0.05 * i)); box(sx, y + 4.4 + i * 9.4, 24, 6.4, Color("554740"))
+		for i in 8: var sx := x1 - 34 + i * 6.6; box(sx, y + 1 + i * 9.4, 26, 3.6, wall_.lightened(0.34).darkened(0.02 * i)); box(sx, y + 4.6 + i * 9.4, 26, 6.2, wall_.darkened(0.26))
 
 
-	func _shade_band(y0: float, y1: float, x1: float) -> void: draw_polygon(PackedVector2Array([Vector2(X0, y0), Vector2(x1, y0), Vector2(x1 + 40, y1), Vector2(X0, y1)]), PackedColorArray([Color(0.03, 0.06, 0.12, 0.0), Color(0.03, 0.06, 0.12, 0.0), Color(0.03, 0.06, 0.12, 0.36), Color(0.03, 0.06, 0.12, 0.36)]))
-	func _rocks(x: float, y: float, h: float) -> void:
-		poly([x - h, y, x - h * 0.7, y - h * 0.7, x, y - h, x + h * 0.5, y - h * 0.5, x + h * 0.7, y], Color("6c5c54")); poly([x - h, y, x - h * 0.7, y - h * 0.7, x, y - h, x - h * 0.2, y - h * 0.35], Color("917f76")); poly([x + h * 0.4, y, x + h * 0.7, y - h * 0.45, x + h * 1.2, y - h * 0.4, x + h * 1.5, y], Color("60514a"))
+	func _shade_band(y0: float, y1: float, x1: float) -> void: var a := Color(0.05, 0.16, 0.26, 0.0); var b := Color(0.05, 0.16, 0.26, 0.26); draw_polygon(PackedVector2Array([Vector2(X0, y0), Vector2(x1, y0), Vector2(x1 + 40, y1), Vector2(X0, y1)]), PackedColorArray([a, a, b, b]))
 	func _tuft(x: float, y: float, h: float, c: Color) -> void: line(x, y + 1, x - 2.4, y - h, c, 1.2); line(x + 1.5, y + 1, x + 2, y - h * 1.15, c, 1.2); line(x + 3, y + 1, x + 6, y - h * 0.8, c, 1.2)
 
 
 	func _road(top: Color, low: Color) -> void:
-		var y := 602.0; var ground_ := PackedVector2Array([Vector2(X0, y), Vector2(X1, y), Vector2(X1, 760), Vector2(X0, 760)]); draw_polygon(ground_, PackedColorArray([low.lightened(0.10), low.lightened(0.10), Color("17100d"), Color("17100d")]))
-		box(X0, y, X1 - X0, 25, top.lightened(0.06)); box(X0, y, X1 - X0, 1.8, top.lightened(0.34)); var x := X0; var i := 0
-		for q: Array in [[7.0, 3.2], [17.0, 3.8]]: box(X0, y + q[0], X1 - X0, q[1], top.darkened(0.20)); box(X0, y + q[0] + q[1], X1 - X0, 0.9, top.lightened(0.20))
+		var y := 602.0; var d := DIRT[land]; grad(X0, y, X1 - X0, 60, top.darkened(0.06), low.lerp(top, 0.25)); grad(X0, y + 60, X1 - X0, 98, low.lerp(top, 0.25), low.darkened(0.55))
+		grad(X0, y, X1 - X0, 25, d.lightened(0.10), d.darkened(0.06)); box(X0, y, X1 - X0, 1.8, d.lightened(0.45)); var x := X0; var i := 0
+		for q: Array in [[7.0, 3.2], [17.0, 3.8]]: box(X0, y + q[0], X1 - X0, q[1], d.darkened(0.13)); box(X0, y + q[0] + q[1], X1 - X0, 0.9, d.lightened(0.30))
 		while x < X1:
-			var r := Pal.hash1(i * 5.1); draw_line(Vector2(x, y + 3 + 20 * r), Vector2(x + 7 + 16 * Pal.hash1(i * 2.3), y + 3 + 20 * r), top.darkened(0.12) if i % 2 == 0 else top.lightened(0.14), 1.1, true)
-			if i % 4 == 0: dot(x, y + 4 + 18 * Pal.hash1(i * 8.3), 1.3 + r, top.darkened(0.30))
+			var r := Pal.hash1(i * 5.1); draw_line(Vector2(x, y + 3 + 20 * r), Vector2(x + 7 + 16 * Pal.hash1(i * 2.3), y + 3 + 20 * r), d.darkened(0.10) if i % 2 == 0 else d.lightened(0.24), 1.1, true)
+			if i % 4 == 0: dot(x, y + 4 + 18 * Pal.hash1(i * 8.3), 1.3 + r, WALL[land].darkened(0.12))
 			x += 9.0 + 14.0 * Pal.hash1(i * 6.1); i += 1
 		x = X0; i = 0
-		while x < X1: _tuft(x, y + 28, 7.0 + 8.0 * Pal.hash1(i * 3.3), top.darkened(0.30)); x += 7.0 + 26.0 * Pal.hash1(i * 9.9); i += 1
+		while x < X1: _tuft(x, y + 28, 6.0 + 6.0 * Pal.hash1(i * 3.3), top.lightened(0.06) if i % 2 == 0 else top.darkened(0.16)); x += 7.0 + 22.0 * Pal.hash1(i * 9.9); i += 1
 		x = X0; i = 0
-		while x < X1:
-			var fc := [Color("e8b45a"), Color("d97a4a"), Color("ead3a2")][int(Pal.hash1(i * 1.7) * 2.99)] as Color
-			for j in 1 + int(4.0 * Pal.hash1(i * 6.1)): var q := Vector2(x + 26.0 * Pal.hash1(i * 3.9 + j * 5.0), y + 36 + 34 * Pal.hash1(i * 2.7 + j * 3.0)); line(q.x, q.y, q.x - 1, q.y + 5, top.darkened(0.35), 0.9); dot(q.x, q.y, 0.9 + 0.7 * Pal.hash1(i + j * 2.2), fc.darkened(0.15))
-			x += 40.0 + 190.0 * Pal.hash1(i * 4.4); i += 1
-		for lx: float in LAMPS: line(lx, y + 2, lx, y - 58, Color("302b28"), 3.0); line(lx, y - 56, lx + 10, y - 56, Color("302b28"), 2.2); box(lx + 5.5, y - 53, 7, 9, Pal.EMBER.lightened(0.2)); box(lx + 4.5, y - 55, 9, 2.4, Color("302b28")); box(lx + 4.5, y - 44.4, 9, 2, Color("302b28"))
+		while x < X1 and land < 2:
+			var fc := [Color("fff6e0"), Color("ff8fa3"), Color("ffd45e"), Color("9fb8ff")][int(Pal.hash1(i * 1.7) * 3.99)] as Color
+			for j in 2 + int(4.0 * Pal.hash1(i * 6.1)): var q := Vector2(x + 26.0 * Pal.hash1(i * 3.9 + j * 5.0), y + 32 + 30 * Pal.hash1(i * 2.7 + j * 3.0)); line(q.x, q.y, q.x - 1, q.y + 5, low, 0.9); dot(q.x, q.y, 1.3 + 0.8 * Pal.hash1(i + j * 2.2), fc)
+			x += 40.0 + 130.0 * Pal.hash1(i * 4.4); i += 1
+		var iron := Color("343b52")
+		for lx: float in LAMPS: line(lx, y + 2, lx, y - 58, iron, 3.0); line(lx, y - 56, lx + 10, y - 56, iron, 2.2); box(lx + 5.5, y - 53, 7, 9, Color("ffe49a")); box(lx + 4.5, y - 55, 9, 2.4, iron); box(lx + 4.5, y - 44.4, 9, 2, iron)
 
 
-## Dark shapes close to the eye, to give the picture depth.
+## Dark leaves and grass close to the eye, to give the picture depth.
 class Near extends Relief:
 	var right := Relief.new()        # out of the way when a raid comes past the town
 	func _init() -> void:
-		var c0 := Color("1c0e0d"); var c1 := Color("261311"); var c2 := Color("371d18"); var edge := func(x: float) -> float: return 700.0 - 46.0 * pow(clampf(absf(x - 640.0) / 700.0, 0.0, 1.6), 2.2) + 4.0 * sin(x * 0.03)
+		var c0 := Color("12302f"); var c1 := Color("1d4a38"); var c2 := Color("2f6b42"); var edge := func(x: float) -> float: return 700.0 - 46.0 * pow(clampf(absf(x - 640.0) / 700.0, 0.0, 1.6), 2.2) + 4.0 * sin(x * 0.03)
 		var back := func(x: float) -> float: return edge.call(x) - 15.0 - 6.0 * sin(x * 0.011 + 2.0)
 		land(back, X0, X1, 780, c2, c1)
 		for i in 90: var x := X0 + i * 26.0 + 20.0 * Pal.hash1(i * 7.3); var y: float = back.call(x) + 2; var h := 6.0 + 12.0 * Pal.hash1(i * 3.7); for j in 3: flat(Vector2(x + j * 3 - 1.2, y), Vector2(x + j * 3 + 1.2, y), Vector2(x + j * 5 - 4, y - h * (0.7 + 0.3 * (j % 2))), c2)
@@ -360,9 +407,9 @@ class Near extends Relief:
 		for i in 210:
 			if Pal.hash1(floorf(i / 4.0) * 3.1) < 0.42: continue
 			var x := X0 + i * 11.0 + 7.0 * Pal.hash1(i * 1.3); var y: float = edge.call(x) + 3; var h := 9.0 + 20.0 * Pal.hash1(i * 2.9); var l := 9.0 * (Pal.hash1(i * 4.1) - 0.45); flat(Vector2(x - 1.7, y), Vector2(x + 1.7, y), Vector2(x + l, y - h), c1)
-		for q: Array in [[-128, 300], [-230, 380]]: cactus(Vector2(q[0], 740), q[1], c1, c0)
+		for q: Array in [[-150, 420], [-290, 480]]: tree(Vector2(q[0], 740), q[1], c2, c0)
 		done()
-		for q: Array in [[1424, 330], [1540, 300]]: right.cactus(Vector2(q[0], 740), q[1], c1, c0)
+		for q: Array in [[1450, 400], [1580, 470]]: right.tree(Vector2(q[0], 740), q[1], c2, c0)
 		add_child(right.done())
 
 
@@ -370,15 +417,15 @@ class Near extends Relief:
 class Plot extends Art:
 	var ready_ := false
 	func _draw() -> void:
-		var rope := Color("c9b48a") if not ready_ else Color("f1ddb0"); poly([-29, -1, -24, -13, 25, -13, 30, -1], Color("4b4438", 0.75)); poly([-22, -3, -19, -11, 20, -11, 23, -3], Color("5c5242", 0.8))
+		var rope := Color("c9b48a") if not ready_ else Color("f1ddb0"); poly([-29, -1, -24, -13, 25, -13, 30, -1], Color("8a6a44", 0.85)); poly([-22, -3, -19, -11, 20, -11, 23, -3], Color("a9845a", 0.9))
 		for x: Array in [[-24, -13, 12], [25, -13, 12]]: line(x[0], x[1], x[0], x[1] - x[2], Pal.WOOD, 2.6); line(x[0] - 0.6, x[1], x[0] - 0.6, x[1] - x[2], Pal.WOOD_L, 1.0)
 		line(-24, -22, 0, -19, rope, 1.0); line(0, -19, 25, -22, rope, 1.0); line(-29, -12, -24, -22, rope, 1.0); line(30, -12, 25, -22, rope, 1.0)
 		for x in [-29, 30]: line(x, 0, x, -15, Pal.WOOD, 3.2); line(x - 0.8, 0, x - 0.8, -15, Pal.WOOD_L, 1.1)
 		line(-29, -12, 0, -8.5, rope, 1.1); line(0, -8.5, 30, -12, rope, 1.1)
-		line(0, 0, 0, -30, Pal.WOOD, 2.8); line(-0.8, 0, -0.8, -30, Pal.WOOD_L, 1.0); poly([-11, -40, 10, -41, 11, -28, -10, -27], Color("3a2c22")); poly([-9.8, -38.8, 9, -39.8, 9.8, -29.2, -9, -28.2], Color("a08058") if not ready_ else Color("c79f69")); line(-3.8, -34, 3.8, -34.2, Color("3a2c22"), 1.8); line(0, -37.8, 0, -30.4, Color("3a2c22"), 1.8)
+		line(0, 0, 0, -30, Pal.WOOD, 2.8); line(-0.8, 0, -0.8, -30, Pal.WOOD_L, 1.0); poly([-11, -40, 10, -41, 11, -28, -10, -27], Color("4a3222")); poly([-9.8, -38.8, 9, -39.8, 9.8, -29.2, -9, -28.2], Color("cfa877") if not ready_ else Color("f0c98e")); line(-3.8, -34, 3.8, -34.2, Color("4a3222"), 1.8); line(0, -37.8, 0, -30.4, Color("4a3222"), 1.8)
 
 
-## Five buzzards cross the sky now and then.
+## Five swallows cross the sky now and then.
 class Rooks extends Node2D:
 	var go := true; var t := 70.0
 	func _process(d: float) -> void:
@@ -390,7 +437,7 @@ class Rooks extends Node2D:
 		var u := (t - 95.0) / 46.0; var x := lerpf(-460.0, 1500.0, u); var y := 252.0 + 40.0 * sin(u * 5.0)
 		for i in 5:
 			var m := Vector2(x - i * 25.0 - 9.0 * sin(i * 2.1), y + 13.0 * sin(i * 1.9 + t * 0.35) + i * 3.0); var w := 5.5 + (i % 3) * 1.4; var f := sin(t * (7.0 + i * 0.6) + i * 1.7) * (1.0 if fmod(t * 0.4 + i * 0.37, 1.0) < 0.62 else 0.12)        # they glide between beats
-			draw_polyline(PackedVector2Array([m + Vector2(-w, -w * 0.62 * f), m + Vector2(-w * 0.45, -w * 0.45 * f - 1.0), m, m + Vector2(w * 0.45, -w * 0.45 * f - 1.0), m + Vector2(w, -w * 0.62 * f)]), Color("211713"), 1.7, true); draw_line(m + Vector2(-1.6, 0.3), m + Vector2(2.6, 0.2), Color("211713"), 2.0, true)
+			draw_polyline(PackedVector2Array([m + Vector2(-w, -w * 0.62 * f), m + Vector2(-w * 0.45, -w * 0.45 * f - 1.0), m, m + Vector2(w * 0.45, -w * 0.45 * f - 1.0), m + Vector2(w, -w * 0.62 * f)]), Color("34405e"), 1.7, true); draw_line(m + Vector2(-1.6, 0.3), m + Vector2(2.6, 0.2), Color("34405e"), 2.0, true)
 
 
 class Bubble extends Node2D:
@@ -399,7 +446,7 @@ class Bubble extends Node2D:
 		if visible and is_instance_valid(who): position = who.position - Vector2(-9, 53)
 	func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(-7, 5), Vector2(-1, 6), Vector2(-9, 12)]), Color("f4e9d2")); draw_style_box(Kit.flat(Color("f4e9d2"), 7), Rect2(-11, -8, 22, 15))
-		for i in 3: draw_circle(Vector2(-5 + i * 5, -0.5), 1.55, Color("594941"), true, -1, true)
+		for i in 3: draw_circle(Vector2(-5 + i * 5, -0.5), 1.55, Color("2a3350"), true, -1, true)
 
 
 class Nudge extends Node2D:
@@ -407,17 +454,17 @@ class Nudge extends Node2D:
 	func _process(d: float) -> void: if visible: t += d; offset = 3.0 * sin(t * 3.0); queue_redraw()
 	var offset := 0.0
 	func _draw() -> void:
-		var m := Vector2(0, offset); draw_circle(m, 11.5, Color("261b15", 0.85), true, -1, true); draw_arc(m, 11.5, 0, TAU, 28, Pal.EMBER, 1.6, true); draw_polyline(PackedVector2Array([m + Vector2(-4.6, 0.6), m + Vector2(0, -4.6), m + Vector2(4.6, 0.6)]), Pal.EMBER, 2.4, true); draw_line(m + Vector2(0, -3.6), m + Vector2(0, 5.4), Pal.EMBER, 2.4, true)
+		var m := Vector2(0, offset); draw_circle(m, 11.5, Color("141b30", 0.90), true, -1, true); draw_arc(m, 11.5, 0, TAU, 28, Pal.EMBER, 1.6, true); draw_polyline(PackedVector2Array([m + Vector2(-4.6, 0.6), m + Vector2(0, -4.6), m + Vector2(4.6, 0.6)]), Pal.EMBER, 2.4, true); draw_line(m + Vector2(0, -3.6), m + Vector2(0, 5.4), Pal.EMBER, 2.4, true)
 
 
-## Your gang's board: your mark burned into the wood like a cattle brand, and a scarf in your color on the post.
-class Banner extends Art:
+## The banner of your guild: its colour, its sign and a gold edge.
+class Banner extends Build:
 	var cloth := Color("b0483c"); var mark := "loaf"
-	func show_mark(c: Color, m: String) -> void: cloth = c; mark = m; visible = true; queue_redraw()
+	func show_mark(c: Color, m: String) -> void:
+		cloth = c; mark = m; visible = true; Build.dye(c); queue_redraw()
+		if is_inside_tree(): get_tree().call_group("cloth", "set_self_modulate", Build.guild)
 	func _draw() -> void:
-		var c := cloth.lerp(Color("716660"), 0.18); var wood := Color("a87447")
-		box(-2, -88, 4, 88, Pal.WOOD_D); box(-2, -88, 1.4, 88, Pal.WOOD_L); box(-5, -84, 46, 3.4, Pal.WOOD_D); box(-5, -84, 46, 1.1, Pal.WOOD_L)
-		line(10, -81, 10, -75, Color("2a1d18"), 1.2); line(32, -81, 32, -75, Color("2a1d18"), 1.2)
-		poly([4, -75, 38, -76, 38.6, -42, 3.6, -41], wood.darkened(0.42)); poly([5, -74, 37, -75, 37.4, -43, 4.8, -42], wood); line(5, -63.6, 37, -64.2, wood.darkened(0.24), 0.9); line(5, -53, 37, -53.4, wood.darkened(0.24), 0.9)
-		Kit.emblem(self, mark, Vector2(21, -58.6), 0.8, Color("3d2115"))
-		poly([-3.4, -72, 3.4, -72, 3, -67, -3, -67], c.lightened(0.08)); poly([-2.6, -68, 0.6, -68, -2, -52, -6.4, -54], c.darkened(0.18)); poly([-0.8, -68, 2.8, -68, 2.4, -55, -1, -57], c)
+		var c := cloth.lightened(0.10); c.s = minf(1.0, c.s * 1.25); var gold := Color("f0bd52")
+		box(-2, -92, 4, 92, Pal.WOOD_D); box(-2, -92, 1.4, 92, Pal.WOOD_L); dot(0, -94, 3, gold); box(-3, -87, 46, 3.0, Pal.WOOD_D); box(-3, -87, 46, 1.0, Pal.WOOD_L); dot(43, -85.6, 2, gold)
+		poly([4, -84, 38, -84, 38, -42, 21, -33, 4, -42], gold); fan([5.6, -84, 36.4, -84, 36.4, -43, 21, -34.8, 5.6, -43], [c.lightened(0.14), c, c.darkened(0.16), c.darkened(0.10), c.lightened(0.04)]); poly([28, -84, 36.4, -84, 36.4, -43, 28, -38.6], Color(0.10, 0.08, 0.30, 0.18))
+		dot(21, -61, 12.4, Color("fff3d8")); Kit.emblem(self, mark, Vector2(21, -61), 0.74, c.darkened(0.45))

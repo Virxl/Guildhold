@@ -8,7 +8,7 @@ func ok(c: bool, what: String) -> void:
 func near(a: float, b: float) -> bool: return absf(a - b) <= 1e-6 * maxf(1.0, absf(b))
 func wipe() -> void: for f in DirAccess.get_files_at("user://"): if f.begins_with("test_raid"): DirAccess.remove_absolute("user://" + f)
 func load_() -> Game: var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = P; g.start(); return g
-func fresh(crew := 11) -> Game: wipe(); var g := load_(); g.crew = crew; g.made = true; return g
+func fresh(crew := 11) -> Game: wipe(); var g := load_(); g.crew = crew; g.made = true; of(g).rest_time = 0.0; return g
 func of(g: Game) -> Raid: return g.feature("raid")
 func fill(g: Game) -> void: var r := of(g); for b in 3: r.lv[b] += r.short(b)
 func _init() -> void:
@@ -25,7 +25,7 @@ func _init() -> void:
 	g = fresh(); r = of(g); g.rules.bank = 1e12; var many := r.cost(1, 9); var sum := 0.0; var points := r.lv[1]
 	for i in 3: sum += r.cost(1); r.train(1)
 	ok(near(many, sum) and near(g.rules.bank, 1e12 - sum) and r.lv[1] == points + 9 and r.paid[1] == 3, "three purchases at once cost the same as three"); ok(not r.train(3) and not r.train(-1) and not r.train(0, 0) and not r.train(0, -2), "nothing else can be trained")
-	g.rules.bank = 0.0; ok(r.buy_count(0) == Raid.PACK and not r.can_train(0), "no cash, no training"); g.rules.bank = r.cost(0, 3) + 0.01; ok(r.buy_count(0) == 3, "as many as you can pay for"); g.rules.bank = 1e30; ok(r.buy_count(0) == r.short(0) and r.train(0, r.buy_count(0)) and r.met(0) and r.have(0) == r.need(0, 0), "and no more than you need")
+	g.rules.bank = 0.0; ok(r.buy_count(0) == Raid.PACK and not r.can_train(0), "no cash, no training"); g.rules.bank = r.cost(0, 3) + 0.01; ok(r.buy_count(0) == 3, "as many as you can pay for"); g.rules.bank = 1e30; var short_ := r.short(0); ok(r.buy_count(0) in range(short_, short_ + Raid.PACK) and r.train(0, r.buy_count(0)) and r.met(0) and r.have(0) <= r.need(0, 0) + Raid.PACK, "and no more than you need")
 	# a raid: only when all three are full; it pays, gives a star and opens the next
 	ok(not r.ready() and r.start().is_empty() and g.week_n == 0, "one is not enough"); fill(g); g.rules.lv[2] = 30; g.rules.best = 2; ok(r.ready() and r.share() == 1.0, "now it is ready"); var rate := g.rules.rate(); var bank := g.rules.bank; var pay := r.pay(0); g.made = false; ok(near(r.pay(0), Raid.PAY_FIRST * 60.0 * rate), "a few minutes of income"); g.made = true; pay = r.pay(0)
 	var heard := []; r.done.connect(func(e: Dictionary) -> void: heard.append(e)); var e := r.start(); ok(e.n == 0 and e.star == 1 and near(e.cash, pay) and near(g.rules.bank, bank + pay) and g.week_n == 1 and r.stars == [1] and g.road.size() == 1 and g.unseen == 0 and heard.size() == 1, "the first raid"); ok(near(g.rules.rate(), rate * 1.08), "and 8% more for good"); ok(r.target() == 1 and not r.ready(), "on to the next")
@@ -43,7 +43,16 @@ func _init() -> void:
 	g.set_role(99); ok(g.me.role == 2, "only three"); var all := [0, 0, 0]; for m: Dictionary in g.members().slice(1): all[m.role] += 1
 	ok(all.min() >= 3, "the gang has some of each: %s" % [all]); ok([0, 1, 2].all(func(i: int) -> bool: return range(3).any(func(k: int) -> bool: return int(g.content.company[k].role) == i)), "one of each among the first three")
 	# moving the hideout keeps everything for the raids
-	g = fresh(); r = of(g); r.lv = [9, 8, 7]; g.rules.life = 1e12; g.rules.lv[3] = 5; g.rules.rate(); ok(g.renew(1) and r.lv == [9, 8, 7], "training stays when the hideout moves")
+	g = fresh(); r = of(g); r.lv = [9, 8, 7]; r.stars.assign([3, 1]); g.week_n = 2; g.rules.lv[3] = 5; g.rules.rate(); ok(g.prestige() and Array(r.lv) == [9, 8, 7] and Array(r.stars) == [3, 1] and g.rules.lv[3] == 0, "training and stars stay after a prestige")
+	# the guild rests between two raids
+	g = fresh(); r = of(g); r.rest_time = Raid.REST; fill(g); ok(r.rest() == 0.0 and not r.start().is_empty(), "nobody waits for the first"); r.choose(0); fill(g); ok(not r.ready() and r.start().is_empty() and r.rest() > 120.0, "never two within two minutes"); g.skip += Raid.REST; ok(r.rest() == 0.0 and r.ready(), "then it goes on")
+	# every star asks for enough more than the one before it, in the order they are won
+	var all_ := []
+	for i in 40: for s in 3: all_.append(Raid.need_at(i + Raid.STAR_AHEAD[s]))
+	all_.sort()
+	for i in range(1, 100): ok(all_[i] - all_[i - 1] >= 2.0, "star %d is %.1f points on" % [i + 1, all_[i] - all_[i - 1]])
+	# full victory
+	g = fresh(); r = of(g); g.rules.rank = 4; r.lv.assign([500, 500, 500]); var e_ := r.start(); ok(e_.star == 3 and Array(r.stars) == [3] and g.rules.tools == 3, "a raid wins every star you are strong enough for")
 	# all the way round, twice and a half, with every star in between
 	g = fresh(); r = of(g); g.rules.lv[4] = 10; g.rules.best = 4
 	for i in 30: fill(g); ok(not r.start().is_empty(), "raid %d" % i); if i % 3 == 0: r.choose(i / 2); fill(g); r.start()

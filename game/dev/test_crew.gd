@@ -46,7 +46,7 @@ func _init() -> void:
 		sound(g, "after buying"); var had := g.rules.rate(); c.settle(1.0); ok(g.rules.rate() >= had * (1.0 - 1e-6), "nor does the button")
 	g = yard(12, 11); c = g.feature("crew"); c.settle(1.0)
 	# a rebuild takes the stations and never the people
-	var skill: Array = c._levels(); g.rules.life = 1e18; ok(g.renew(1) and c.posts().size() <= 1 and c._levels() == skill, "a rebuild keeps skill"); sound(g, "rebuilt")
+	var skill: Array = c._levels(); (g.feature("raid") as Raid).stars.assign([3, 1]); g.week_n = 2; ok(g.prestige() and c.posts().size() <= 1 and c._levels() == skill, "a rebuild keeps skill"); sound(g, "rebuilt")
 	g.rules.bank = 1e30; for k in 12: g.buy(k, 1)
 	ok(c.posts().size() == 11, "and they go back by themselves")
 	# more people than there are stations

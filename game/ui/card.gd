@@ -11,7 +11,7 @@ class Plaque extends Button:
 		if a == title and b == help and share == v and met == done: return
 		title = a; help = b; v = share; done = met; queue_redraw()
 	func _draw() -> void:
-		var m := Vector2(34, 35); draw_circle(m, 15.5, Color("1f1510"), true, -1, true); draw_arc(m, 15.5, 0, TAU, 40, Color("6f5643"), 2.4, true)
+		var m := Vector2(34, 35); draw_circle(m, 15.5, Pal.DEEP, true, -1, true); draw_arc(m, 15.5, 0, TAU, 40, Pal.LINE, 2.4, true)
 		if done: draw_arc(m, 15.5, 0, TAU, 40, Pal.GOOD, 2.6, true); draw_polyline(PackedVector2Array([m + Vector2(-6, 0.5), m + Vector2(-1.5, 5), m + Vector2(7, -5)]), Pal.GOOD, 2.6, true)
 		else:
 			if v > 0.0: draw_arc(m, 15.5, -PI / 2, -PI / 2 + TAU * v, 40, Pal.EMBER, 2.8, true)

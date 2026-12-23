@@ -485,83 +485,42 @@ func _test_jobs() -> void:
 
 func _test_renewal() -> void:
 	var r: GameRules = GameRules.new()
+	_check("Stars and ranks", [0, 3, 4, 7, 8, 11, 12, 16, 17, 35, 36, 9999].map(GameRules.rank_for) == [0, 0, 1, 1, 2, 2, 3, 3, 4, 7, 8, 8])
+	for i: int in range(1, GameRules.STARS_FOR.size()):
+		_check("Every rank asks for more stars", GameRules.STARS_FOR[i] > GameRules.STARS_FOR[i - 1])
 
-	r.life = 30000000.0
-	_check("One insight unit gives one insight", r.insight_total() == 1)
-	_check("One insight cannot renew", not r.can_renew())
-
-	r.life = 4800000000.0
-	_check("Below first threshold gives nine insight", r.insight_total() == 9)
-	_check("Nine insight cannot renew", not r.can_renew())
-
-	var before: Dictionary = r.to_dict()
-	_check("Early renewal is rejected", not r.renew(1))
-	_check("Failed renewal changes nothing", r.to_dict() == before)
-
-	r.life = 5100000000.0
-	_check("First eligible lifetime gives ten insight", r.insight_total() == 10)
-	_check("Ten insight permits first renewal", r.can_renew())
-
+	r.life = 1.0e30
 	r.lv[1] = 1
+	r.lv[2] = 30
 	r.tools = 1
+	r.insight = 10
+	r.renewals = 3
+	r.plan = 1
+	r.plan2 = 2
 	r.marks = 4.5
 	r.charges = 2.75
 	r.bank = 999999.0
+	r.rate()
+	var before: Dictionary = r.to_dict()
+	for wrong: int in [-1, 0, 9, 1000]:
+		_check("No such rank: %d" % wrong, not r.prestige(wrong) and r.to_dict() == before)
 
-	_check_float("Old production before renewal", r.rate(), 2.7)
-
-	before = r.to_dict()
-	_check("Invalid renewal plan rejected", not r.renew(4))
-	_check("Invalid renewal plan preserves state", r.to_dict() == before)
-
-	var old_life: float = r.life
-	_check("First renewal succeeds", r.renew(1))
-	_check("First renewal grants ten insight", r.insight == 10)
-	_check("Renewal counter advances", r.renewals == 1)
-	_check("Renewal selects requested plan", r.plan == 1)
-	_check_float("Head start uses two hours of old output", r.bank, 19440.0)
-	_check_float("Head start leaves lifetime output unchanged", r.life, old_life)
-	_check("Renewal resets highest station", r.best == 0)
-	_check("Renewal restores first station", r.lv[0] == 1)
-
-	var cleared: bool = true
-	for k: int in range(1, 20):
-		if r.lv[k] != 0:
-			cleared = false
-	_check("Renewal clears other stations", cleared)
-
-	_check("Renewal keeps tools", r.tools == 1)
-	_check_float("Renewal keeps marks", r.marks, 4.5)
-	_check_float("Renewal keeps charges", r.charges, 2.75)
-	_check_float("New insight and plan apply after head start", r.rate(), 4.05)
-	_check("Cannot renew again immediately", not r.can_renew())
-
-	r.life = 30000000.0 * pow(69.5, 1.0 / 0.45)
-	_check("Later threshold test gives 69 insight", r.insight_total() == 69)
-	_check("Sixty-nine is not worth a second rebuild", not r.can_renew())
-
-	r.life = 30000000.0 * pow(70.5, 1.0 / 0.45)
-	_check("Later threshold test gives 70 insight", r.insight_total() == 70)
-	_check("Seventy is", r.can_renew())
-
-	var old_hand: GameRules = GameRules.new()
-	old_hand.renewals = 40
-	old_hand.insight = 10000000000
-	old_hand.life = 30000000.0 * pow(12.4e9, 1.0 / 0.45)
-	_check("A mature yard waits for a quarter more", not old_hand.can_renew())
-	old_hand.life = 30000000.0 * pow(12.6e9, 1.0 / 0.45)
-	_check("and no longer for three times as much", old_hand.can_renew())
-
-	var prior_rate: float = r.rate()
-	old_life = r.life
-	_check("Second renewal succeeds", r.renew(3))
-	_check("Second renewal replaces previous plan", r.plan == 3)
-	_check("Second renewal updates insight", r.insight == 70)
-	_check("Second renewal counter", r.renewals == 2)
-	_check_float("Second head start includes old plan", r.bank, prior_rate * 7200.0)
-	_check_float("Second head start preserves life", r.life, old_life)
-	_check_float("Previous production plan expires", r.rate(), 2.43)
-	_check_float("New discount plan applies", r.price(0), 14.8)
+	_check("First prestige succeeds", r.prestige(1))
+	_check("Rank goes up", r.rank == 1)
+	_check_float("Gold starts again", r.bank, 0.0)
+	_check("Businesses start again", Array(r.lv) == [1] + range(19).map(func(_i: int) -> int: return 0) and r.best == 0)
+	_check_float("The total ever made stays", r.life, 1.0e30)
+	_check("Stars, marks, old moves and insight stay", r.tools == 1 and r.marks == 4.5 and r.charges == 2.75 and r.insight == 10 and r.renewals == 3)
+	_check("Old plans end", r.plan == 0 and r.plan2 == 0)
+	_check_float("Everything multiplies", r.rate(), 0.5 * 1.5 * 1.08 * GameRules.PRESTIGE_TIMES)
+	_check("Not the same rank twice", not r.prestige(1))
+	_check("Several ranks at once", r.prestige(8) and r.rank == 8)
+	_check_float("give all of their income", r.rate(), 0.5 * 1.5 * 1.08 * pow(GameRules.PRESTIGE_TIMES, 8))
+	_check("Nothing after the last", not r.prestige(9))
+	_check("Rank is saved", GameRules.new().from_dict(r.to_dict()).rank == 8)
+	for junk: Variant in [-5, 99, 1.0e30, "x", null, NAN, []]:
+		var o: GameRules = GameRules.new().from_dict({"rank": junk})
+		_check("A damaged rank is harmless: %s" % [junk], o.rank >= 0 and o.rank <= 8 and is_finite(o.rate()))
 
 
 func _test_tools() -> void:
@@ -819,7 +778,7 @@ func _test_numeric_limits() -> void:
 	_check("Huge production remains finite", _finite_nonnegative(r.rate()))
 	_check("Huge price remains finite", _finite_nonnegative(r.price(0)))
 	_check("Huge bulk quote remains finite", _finite_nonnegative(r.price_n(3, 1000000000)))
-	_check("Huge insight calculation remains bounded", r.insight_total() <= GameRules.MOST_INSIGHT)
+	_check("Huge insight calculation remains bounded", r.prestige(8) and is_finite(r.rate()) and is_finite(r.price(0)))
 	_check("Maximum-level purchase rejected", not r.buy(0, 1))
 
 	for k: int in range(20):

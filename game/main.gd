@@ -2,7 +2,7 @@ extends Control
 ## Everything on screen. By default a normal window with the whole scene in it; as an option, a strip along the bottom
 ## of the desktop. Both have the same few controls and at most one panel.
 
-const NAME := "Twelve Riders"        # the window says this; config/name in project.godot stays, because it decides the save folder
+const NAME := "Guildhold"        # the window says this; config/name in project.godot stays, because it decides the save folder
 const BAR := 46.0
 const TALL := 760.0
 const HEAD := 64.0            # room above the scene for the blast
@@ -181,7 +181,7 @@ func scene_tall() -> float:
 
 ## In the first minutes there is one row of cards, and the hideout gets the room below it.
 func _few() -> bool:
-	if not game or not game.made or game.rules.renewals > 0 or (game.feature("raid") as Raid).open(): return false
+	if not game or not game.made or game.rules.begun_again() or (game.feature("raid") as Raid).open(): return false
 	var cols := int((W - SIDE - 48.0 + Shop.GAP) / (Shop.LEAST + Shop.GAP)); return game.rules.best < 2 and 2 + maxi(cols - 2, game.rules.best + 2) <= cols
 ## More to buy than fits in one row: the page grows, softly.
 func _grow() -> void:
@@ -219,7 +219,7 @@ func _sized() -> void:
 
 
 func _window() -> void:
-	RenderingServer.set_default_clear_color(Color("160f0b") if big else Color.BLACK)
+	RenderingServer.set_default_clear_color(Pal.INK if big else Color.BLACK)
 	if big: _open_window(); return
 	var ww := get_window()
 	if ww.mode != Window.MODE_WINDOWED: ww.mode = Window.MODE_WINDOWED
@@ -253,7 +253,7 @@ func _shadowed(l: Label, a := 0.6, r := 5) -> Label: l.add_theme_color_override(
 ## A soft darkness behind words that lie on the picture. Drawn under the letters.
 func _veil(on: Control, where: Callable) -> void:
 	var v := Control.new(); v.show_behind_parent = true; v.top_level = false; v.mouse_filter = MOUSE_FILTER_IGNORE; on.add_child(v, false, Node.INTERNAL_MODE_BACK); on.draw.connect(v.queue_redraw)
-	v.draw.connect(func() -> void: v.draw_texture_rect(Pal.glow_tex(), where.call(), false, Color(0.09, 0.04, 0.03, 0.80)))
+	v.draw.connect(func() -> void: v.draw_texture_rect(Pal.glow_tex(), where.call(), false, Color(0.03, 0.05, 0.12, 0.80)))
 
 
 ## A dark board behind a line of words that lies on a bright sky, as wide as the words.
@@ -274,7 +274,7 @@ func _build_window() -> void:
 	caption.modulate.a = 0; caption.mouse_filter = MOUSE_FILTER_IGNORE; add_child(caption); _veil(cap_title, func() -> Rect2: return Rect2(cap_title.size.x / 2 - 620, -70, 1240, 230))
 	hud = Control.new(); hud.mouse_filter = MOUSE_FILTER_IGNORE; add_child(hud); bar = hud; bar_row = hud
 	menu = Hud.Side.new(); hud.add_child(menu); menu.setup(game); purse = menu.purse; supplies = menu.cash; rate = menu.rate; rail = menu.rows
-	for i: Array in [["yard", "Upgrades", "Everything you can buy  (1)"], ["raid", "Raid", "The next raid  (2)"], ["company", "Gang", "Your gang  (3)"], ["goals", "Goals", "Your goals  (4)"], ["settings", "Settings", "Settings  (5)"]]:
+	for i: Array in [["yard", "Upgrades", "Everything you can buy  (1)"], ["raid", "Raid", "The next raid  (2)"], ["company", "Guild", "Your guild  (3)"], ["goals", "Goals", "Your goals  (4)"], ["settings", "Settings", "Settings  (5)"]]:
 		var b := Hud.Row.new(i[0], i[1], i[2]); b.pressed.connect(func() -> void: _go(i[0])); icons[i[0]] = b; rail.add_child(b)
 	head = Hud.Head.new(); head.pressed.connect(func() -> void: _go("raid")); hud.add_child(head); tap = Hud.Tap.new(); tap.button_down.connect(func() -> void: held_for = 0.0; _gather()); hud.add_child(tap)
 	act = Control.new(); act.mouse_filter = MOUSE_FILTER_IGNORE; hud.add_child(act)
@@ -282,10 +282,10 @@ func _build_window() -> void:
 	shifts = Hud.Job.new(); shifts.pressed.connect(func() -> void: _do("shifts", null)); act.add_child(shifts)
 	hint = _shadowed(Kit.text("", 19, Pal.CREAM, "serif"), 0.6, 3); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.modulate.a = 0; hud.add_child(hint)
 	_plate(hint, 19)
-	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color("23160f", 0.95), 3, Color("7a5f48"), 10, 4)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
+	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color(Pal.PANEL, 0.95), 3, Pal.GOLD_D, 10, 4)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
 	panels = Panels.new(); hud.add_child(panels); hud.move_child(panels, 0); panels.setup(game); panels.wants.connect(_do); opener = "yard"
 	speech = StationCard.Speech.new(); hud.add_child(speech)
-	visits = Visits.new(); add_child(visits); visits.setup(self); shade = ColorRect.new(); shade.color = Color(0.05, 0.03, 0.02, 0.62); shade.visible = false; shade.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and pop.kind != "lit": pop.shut()); add_child(shade)
+	visits = Visits.new(); add_child(visits); visits.setup(self); shade = ColorRect.new(); shade.color = Color(0.02, 0.03, 0.08, 0.66); shade.visible = false; shade.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and pop.kind != "lit": pop.shut()); add_child(shade)
 	pop = Panels.new(); add_child(pop); pop.setup(game); pop.wants.connect(_do); pop.back = panels; panels.pop = pop; coins = Hud.Coins.new(); add_child(coins)
 	tracker = GoalsTracker.new(); tracker.setup(self)
 
@@ -293,7 +293,7 @@ func _build_window() -> void:
 ## What is on screen depends on how far you have come. Nothing appears before it means something.
 func _unlock() -> void:
 	if not big: return
-	var r := game.rules; var old := game.road.size() > 0 or r.renewals > 0; var steps := not game.goal_now().is_empty()
+	var r := game.rules; var old := game.road.size() > 0 or r.begun_again(); var steps := not game.goal_now().is_empty()
 	purse.visible = game.clicks > 0 or r.bank > 0.0 or r.lv[0] > 1 or old; rate.visible = "stone" in game.met or r.lv[0] > 1 or r.best > 0 or old
 	icons.company.visible = game.crew > 0; icons.raid.visible = game.feature("raid").open()
 	plaque.visible = steps; shifts.visible = arrived; tap.visible = watching.is_empty() and opener == "yard"
@@ -341,7 +341,7 @@ func _goals() -> void:
 func _point() -> void:
 	if not big: return
 	if early != _few() and Time.get_ticks_msec() / 1000.0 > maxf(done_until - 0.8, struck_at + 1.2): _grow()        # never while you are clicking
-	var r := game.rules; var k := r.best + 1; var open_ := k < Rules.STATIONS and (r.renewals > 0 or (k == 1 and "pick5" in game.met) or (k > 1 and r.bank + r.rate() * 240.0 >= r.price(k)))
+	var r := game.rules; var k := r.best + 1; var open_ := k < Rules.STATIONS and (r.begun_again() or (k == 1 and "pick5" in game.met) or (k > 1 and r.bank + r.rate() * 240.0 >= r.price(k)))
 	vista.set_plot(k if open_ else (k if vista.plot_k == k else -1), open_ and r.can_afford(k, 1)); vista.set_nudge(-1); if panels.shop: panels.shop.want(_wanted())
 
 
@@ -360,7 +360,7 @@ func _arrivals(quiet := false) -> void:
 func _talk() -> void:
 	if not big or not watching.is_empty() or speech.visible: return
 	var hour := int(Time.get_datetime_dict_from_unix_time(int(game.now() + float(Time.get_time_zone_from_system().bias) * 60.0)).hour); var r := game.rules
-	for q: Array in [["company_complete", game.crew == 11 and game.now() - game.crew_at > 40.0], ["first_rebuild", r.renewals > 0], ["yard_ten", r.best >= 9], ["all_twenty", r.best >= 19], ["midnight", hour == 0 and game.crew >= 4], ["early", hour in [5, 6]]]:
+	for q: Array in [["company_complete", game.crew == 11 and game.now() - game.crew_at > 40.0], ["first_rebuild", r.begun_again()], ["yard_ten", r.best >= 9], ["all_twenty", r.best >= 19], ["midnight", hour == 0 and game.crew >= 4], ["early", hour in [5, 6]]]:
 		if q[1]: if _moment(q[0]): return
 	var t := game.now()
 	if talker < 0 and t > talk_at and game.crew > 0 and not visits.showing():
@@ -433,12 +433,12 @@ func _build() -> void:
 	for l: Label in [cap_title, cap_line]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.75)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 7); caption.add_child(l)
 	caption.modulate.a = 0; caption.mouse_filter = MOUSE_FILTER_IGNORE; add_child(caption)
 	hint = Kit.text("", 17, Pal.CREAM, "serif"); hint.modulate.a = 0; hint.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.8)); hint.add_theme_constant_override("shadow_offset_x", 0); hint.add_theme_constant_override("shadow_offset_y", 1); hint.add_theme_constant_override("shadow_outline_size", 1); add_child(hint); _plate(hint, 17)
-	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color("23160f", 0.95), 3, Color("7a5f48"), 9, 3)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
+	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color(Pal.PANEL, 0.95), 3, Pal.GOLD_D, 9, 3)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
 	bar = Control.new(); add_child(bar); bar.draw.connect(_draw_bar); var h := Kit.row(0); h.set_anchors_preset(PRESET_FULL_RECT); var pad := Kit.pad(h, 22, 2, 12, 0); pad.set_anchors_preset(PRESET_FULL_RECT); bar.add_child(pad); bar_row = pad
-	h.add_child(Kit.Bundle.new(0.62)); h.add_child(Kit.gap(9)); supplies = Kit.text("$0", 21, Pal.CREAM, "serif"); supplies.custom_minimum_size.x = 98; h.add_child(supplies); rate = Kit.text("", 14, Pal.MUTED); rate.custom_minimum_size.x = 172; h.add_child(rate)
+	h.add_child(Kit.Bundle.new(0.62)); h.add_child(Kit.gap(9)); supplies = Kit.text("0", 21, Pal.CREAM, "serif"); supplies.custom_minimum_size.x = 98; h.add_child(supplies); rate = Kit.text("", 14, Pal.MUTED); rate.custom_minimum_size.x = 172; h.add_child(rate)
 	pill = Kit.Pill.new(); pill.tooltip_text = "The best upgrade you can buy next"; pill.pressed.connect(func() -> void: _do("buy", -1)); h.add_child(pill); h.add_child(Kit.gap(10)); shifts = Hud.Job.new(true); shifts.pressed.connect(func() -> void: _do("shifts", null)); h.add_child(shifts)
 	h.add_child(Kit.push()); clock = Kit.button("", "quiet", 14); clock.size_flags_vertical = SIZE_SHRINK_CENTER; clock.pressed.connect(func() -> void: _toggle("raid")); h.add_child(clock); h.add_child(Kit.gap(14))
-	for i: Array in [["raid", "The next raid"], ["yard", "Your hideout"], ["company", "Your gang"], ["goals", "Your goals"], ["settings", "Settings"]]:
+	for i: Array in [["raid", "The next raid"], ["yard", "Your guild town"], ["company", "Your guild"], ["goals", "Your goals"], ["settings", "Settings"]]:
 		var b := Kit.Icon.new(i[0], i[1]); b.pressed.connect(func() -> void: _toggle(i[0])); icons[i[0]] = b; h.add_child(b)
 	var f := Kit.Icon.new("fold", "Hide the scene"); f.pressed.connect(func() -> void: _do("set", ["folded", not game.settings.folded])); icons.fold = f; h.add_child(f)
 	panels = Panels.new(); add_child(panels); panels.setup(game); panels.wants.connect(_do); panels.closed.connect(func() -> void: opener = ""; _icons()); speech = StationCard.Speech.new(); add_child(speech)
@@ -461,8 +461,8 @@ func _icons() -> void: for k: String in icons: icons[k].on = opener == k; icons[
 
 ## The top edge of the bar is the week itself: a thin amber line with ten small marks, one for each step of being ready.
 func _draw_bar() -> void:
-	bar.draw_rect(Rect2(0, 0, W, BAR), Pal.INK); bar.draw_rect(Rect2(0, 0, W, 3), Color("3a2c25")); var v: float = game.feature("raid").share(); bar.draw_rect(Rect2(0, 0, W * v, 3), Pal.EMBER)
-	for i in range(1, 10): bar.draw_rect(Rect2(W * i / 10.0 - 1, 0, 2, 7), Pal.EMBER if v >= i / 10.0 else Color("7b665c"))
+	bar.draw_rect(Rect2(0, 0, W, BAR), Pal.INK); bar.draw_rect(Rect2(0, 0, W, 3), Pal.LINE); var v: float = game.feature("raid").share(); bar.draw_rect(Rect2(0, 0, W * v, 3), Pal.EMBER)
+	for i in range(1, 10): bar.draw_rect(Rect2(W * i / 10.0 - 1, 0, 2, 7), Pal.EMBER if v >= i / 10.0 else Pal.FAINT)
 
 
 func _clock(raid: Raid) -> void:
@@ -496,7 +496,7 @@ func _process(d: float) -> void:
 	else: game.advance(game.now())
 	if not big: (pic.material as ShaderMaterial).set_shader_parameter("fade", 0.12 if not watching.is_empty() else 0.36)
 	var r := game.rules; var b := r.bank
-	shown = b if absf(b - shown) < maxf(1.0, b * 0.001) else lerpf(shown, b, 1.0 - exp(-d * 9.0)); supplies.text = Kit.cash(floorf(shown) if shown < 1000 else shown); slow += d; saved += d
+	shown = b if absf(b - shown) < maxf(1.0, b * 0.001) else lerpf(shown, b, 1.0 - exp(-d * 9.0)); supplies.text = Kit.num(floorf(shown) if shown < 1000 else shown); slow += d; saved += d
 	var q := r.best_buy(); var k: int = q.k
 	if k >= 0 and pill:
 		var n := Panels.buy_count(r, k); var c := r.price_n(k, n); pill.put(("Open " if r.lv[k] == 0 else "Upgrade ") + the(game.content.stations[k].name), "" if r.lv[k] == 0 else "to level %d" % (r.lv[k] + n), Kit.cost(c), b / maxf(c, 0.01), r.can_afford(k, n))
@@ -504,7 +504,7 @@ func _process(d: float) -> void:
 		var raid: Raid = game.feature("raid"); slow = 0; rate.text = "+%s a second" % Kit.cash(r.rate()); shifts.visible = arrived; shifts.put(game)
 		bar.queue_redraw(); panels.refresh(); if big: pop.refresh(); menu.put(game); head.motion = game.settings.motion; tap.motion = game.settings.motion; head.put(raid, opener == "raid"); tap.put("+" + Kit.cash(game.click_worth()), game.goal_now().get("id", "") == "stone"); _doze()
 		else: _clock(raid)
-		icons.raid.mark = (raid.ready() or game.unread()) and opener != "raid"; icons.raid.queue_redraw(); icons.yard.mark = r.can_renew() and opener != "yard"; icons.yard.queue_redraw(); icons.company.mark = arrived and game.features.any(func(f: Feature) -> bool: return f.mark("company")); icons.company.queue_redraw(); _hints()
+		icons.raid.mark = (raid.ready() or game.unread()) and opener != "raid"; icons.raid.queue_redraw(); icons.yard.mark = game.can_prestige() and opener != "yard"; icons.yard.queue_redraw(); icons.company.mark = arrived and game.features.any(func(f: Feature) -> bool: return f.mark("company")); icons.company.queue_redraw(); _hints()
 		if tracker: tracker.tick()
 		else: icons.goals.visible = game.feature("goals").open(); icons.goals.mark = game.feature("goals").mark("goals") and opener != "goals"; icons.goals.queue_redraw()
 		if world.stations.size() != _owned(): world.set_yard(_owned())
@@ -524,7 +524,7 @@ func _week() -> void: var raid: Raid = game.feature("raid"); var n := raid.targe
 func _hints() -> void:
 	var u: Dictionary = game.content.ui; var s := ""; var age := game.now() - game.started; var r := game.rules
 	if big: pass        # the plaque says it
-	elif r.renewals == 0 and r.best == 0 and r.lv[0] == 1: s = u.welcome_2 if r.can_afford(0, 1) else u.welcome_1
+	elif not r.begun_again() and r.best == 0 and r.lv[0] == 1: s = u.welcome_2 if r.can_afford(0, 1) else u.welcome_1
 	if said != "" and Time.get_ticks_msec() / 1000.0 < said_until: s = said
 	if big and (opener != "yard" or pop.visible): s = ""
 	if s != "" and hint.text != s: hint.text = s
@@ -629,7 +629,7 @@ func _lucky(x: float) -> void:
 
 ## A small number that rises and fades.
 func _float(s: String, at: Vector2, fs := 18) -> void:
-	var l := _shadowed(Kit.text(s, fs, Color("ffe2ac"), "serif"), 0.7, 4); add_child(l); l.position = _to_ui(at) - Vector2(10, 12); var t := l.create_tween().set_parallel(); t.tween_property(l, "position:y", l.position.y - 34, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.tween_property(l, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN); t.chain().tween_callback(l.queue_free)
+	var l := _shadowed(Kit.text(s, fs, Pal.GOLD_L, "serif"), 0.7, 4); add_child(l); l.position = _to_ui(at) - Vector2(10, 12); var t := l.create_tween().set_parallel(); t.tween_property(l, "position:y", l.position.y - 34, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.tween_property(l, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN); t.chain().tween_callback(l.queue_free)
 
 
 ## The money bags of a raid: a hand over each, and a few words until you have clicked one for the first time.
@@ -677,7 +677,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
-				if not watching.is_empty() and not over().visible: world.hurry()
+				if crown: crown.finish()
+				elif not watching.is_empty() and not over().visible: world.hurry()
 				elif big and pop.visible: pop.shut()
 				elif big and visits.offer.visible: visits.offer.shut()
 				elif big: _go("yard")
@@ -728,7 +729,9 @@ func _do(what: String, arg: Variant) -> void:
 		"role": game.set_role(int(arg)); sound.say("tick"); if big: vista.banner.show_mark(Pal.CLOAKS[game.me.cloak], game.first.maker.classes[game.me.role].emblem)
 		"show": if big: _point_card("s%d" % int(arg))
 		"rebuild":
-			if game.renew(int(arg)): sound.say("rebuild"); over().shut(); world.set_yard(0); world.set_yard(_owned()); shown = r.bank; _save(); if big: panels.open(opener)
+			var give := game.prestige_gain()
+			if game.prestige():
+				sound.say("rebuild"); over().shut(); world.set_yard(0); world.set_yard(_owned()); shown = r.bank; _save(); if big: _go("yard"); Shop.left_at = 0.0; panels.open(opener); await _crown(give)
 			if game.feature("perks").can_spend(): panels.open("perks")
 		"raid": var e: Dictionary = game.feature("raid").start(); if not e.is_empty(): _save(); _show_raid(e, false)
 		"pattern": game.patterns[int(arg[0])] = arg[1]; (over() if over().visible else panels).open((over() if over().visible else panels).kind); _save()
@@ -751,6 +754,13 @@ func _do(what: String, arg: Variant) -> void:
 		"leave":
 			if game.save(): inside = false; get_tree().reload_current_scene()
 			else: OS.alert(game.first.ui.not_saved, NAME)
+
+
+## A new rank has the screen to itself for a moment. The strip has no room for that.
+var crown: PrestigePage.Moment
+func _crown(give: Dictionary) -> void:
+	if not big or crown: return
+	var w: Dictionary = Hud.words.prestige; crown = PrestigePage.Moment.new(int(give.rank), w.rank % PrestigePage.rank_name(game, give.rank), PrestigePage.times(give.times), w.new % PrestigePage.rank_(game, give.rank).title, game.settings.motion); add_child(crown); crown.set_anchors_preset(PRESET_FULL_RECT); crown.size = size; crown.z_index = 20; sound.say("goal"); await crown.done; crown = null
 
 
 ## Start again in the new shape, but only once everything is safely on disk.

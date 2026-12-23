@@ -26,7 +26,7 @@ func _init() -> void:
 
 func prices() -> void:
 	var g := fresh(); var c := of(g)
-	ok(c.list() == (["crowbar", "luck"] as Array[String]) and c.name_("crowbar") == "Crowbar" and c.name_("luck") == "Lucky clicks" and c.line("luck") != "", "two upgrades")
+	ok(c.list() == (["crowbar", "luck"] as Array[String]) and c.name_("crowbar") == "Lockpick" and c.name_("luck") == "Lucky clicks" and c.line("luck") != "", "two upgrades")
 	ok(c.level("crowbar") == 0 and c.level("luck") == 0 and c.hold_rate() == 5.0, "both start at nothing"); ok(c.open("crowbar") and not c.open("luck"), "luck comes later")
 	ok(c.price("crowbar") >= 10.0 and c.price("crowbar") <= 15.0, "ten to fifteen clicks for the first level: %f" % c.price("crowbar")); ok(c.price("crowbar", 0) == 0.0 and c.price("crowbar", -3) == 0.0, "nothing costs nothing")
 	# many at once cost what they cost one by one, wherever you are
@@ -60,7 +60,7 @@ func worth() -> void:
 	ok(jumps == 15, "a jump every five levels"); c.levels.crowbar = 1; ok(near(g.click_worth(), c.base() * 2.0), "the first level doubles a click")
 	# the words say what is so
 	c.levels.crowbar = 2; ok(c.now_("crowbar") == "%s a click" % Kit.cash(g.click_worth()), "now: " + c.now_("crowbar")); var then := c.then_("crowbar", 3); g.rules.bank = 1e9; c.buy("crowbar", 3); ok(then == c.now_("crowbar"), "then: %s, and it is %s" % [then, c.now_("crowbar")])
-	c.levels.crowbar = 3; ok(c.bonus_("crowbar") == "×1.5 at level 5" and c.bonus_("luck") == "Opens at Crowbar level 5", "what comes next: %s, %s" % [c.bonus_("crowbar"), c.bonus_("luck")])
+	c.levels.crowbar = 3; ok(c.bonus_("crowbar") == "×1.5 at level 5" and c.bonus_("luck") == "Opens at Lockpick level 5", "what comes next: %s, %s" % [c.bonus_("crowbar"), c.bonus_("luck")])
 	c.levels.crowbar = 5; c.levels.luck = 2; ok(c.now_("luck") == "4% chance of 10x" and c.then_("luck") == "6% chance of 10x" and c.then_("luck", 3) == "10% chance of 15x" and c.bonus_("luck") == "Pays 15x at level 5", "luck in words: %s, %s, %s" % [c.now_("luck"), c.then_("luck", 3), c.bonus_("luck")])
 	# a richer hideout pays more for a click, but never as fast as it grows itself
 	c.levels.crowbar = 10; var a := g.click_worth(); var ra := g.rules.rate(); g.rules.lv[2] = 60; ok(g.click_worth() > a and g.click_worth() / a < g.rules.rate() / ra, "clicks follow the income")
@@ -116,8 +116,8 @@ func older() -> void:
 
 
 func moving() -> void:
-	var g := fresh(); var c := of(g); c.levels.crowbar = 21; c.levels.luck = 6; g.rules.lv[0] = 40; g.rules.lv[1] = 30; g.rules.life = 1e13; ok(g.rules.can_renew(), "ready to move"); var f := c.factor(); g.renew(1)
-	ok(g.rules.renewals == 1 and c.level("crowbar") == 21 and c.level("luck") == 6 and c.factor() == f, "both stay when the hideout moves")
+	var g := fresh(); var c := of(g); c.levels.crowbar = 21; c.levels.luck = 6; g.rules.lv[0] = 40; g.rules.lv[1] = 30; g.rules.life = 1e13; (g.feature("raid") as Raid).stars.assign([3, 1]); g.week_n = 2; c.ahead = 50.0; ok(g.prestige(), "a prestige")
+	ok(g.rules.rank == 1 and c.level("crowbar") == 0 and c.level("luck") == 6 and c.factor() == 1.0 and c.price("crowbar") == 13.0, "the lockpick starts again, lucky clicks stay")
 
 
 ## The first things a new player is asked to do, in the order they come.
@@ -131,7 +131,7 @@ func steps() -> void:
 	# a save from the middle of the old steps
 	g = fresh(); g.made = true; g.rules.lv[0] = 3; g.clicks = 4; g.goal_step(); ok(g.goal_now().id == "pick", "an old save with a few levels goes on with the crowbar"); g = fresh(); g.made = true; g.rules.lv[0] = 6; g.rules.lv[1] = 2; g.rules._refresh(); g.goal_step(); ok(g.goal_now().id not in ["stone", "pick", "pick5", "cart"], "one with two businesses is past it: " + str(g.goal_now().get("id", "")))
 	for s: Dictionary in g.first.goals: ok(not str(s.help).contains("plot") and not str(s.title).contains("plot"), "no plots any more: " + s.id)
-	ok(content.stations[0].name == "Strongbox", "the first business is the strongbox")
+	ok(content.stations[0].name == "Treasure chest", "the first business is the strongbox")
 
 
 func goals() -> void:

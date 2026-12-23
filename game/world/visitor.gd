@@ -1,5 +1,5 @@
 class_name Visitor extends Node2D
-## What comes by on the road: a loaded wagon, a peddler, a pot of stew. It rolls in from the left, waits by the job and leaves again.
+## What comes by on the road: a merchant's wagon, a peddler with a stall on wheels, a cook, a traveler with a horse. It rolls in from the left, waits by the job and leaves again.
 
 const STOP := Vector2(650, 617)      # the open bit of road between the last business and the job
 const HALF := 40.0
@@ -34,7 +34,7 @@ func come(k: String, i: int, from: float, fresh: bool, moving: bool, load_ := 1)
 	if k == "grinder": wheel = Station.Wheel.new().make(9.5, 0, Color("bfb4ae")); wheel.position = Vector2(2, -23); add_child(wheel)
 	if k == "soup": add_child(Pal.plume(Vector2(-8, -22), 30, 40))
 	if k not in ["planks", "hand"]:
-		who = Person.new().setup("", Pal.CLOAKS[(i * 5 + 2) % 12].darkened(0.08), Pal.EMBER, i); who.scale = Vector2.ONE * 1.5 / scale.x; who.position = Vector2({cart = 5, wheel = -33, grinder = -21, soup = 20, trader = 26, loan = 31}[k], -13 if k == "cart" else 1); if k == "grinder": who.speed = 0.0
+		who = Person.new().setup("", Pal.CLOAKS[(i * 5 + 2) % 12], Pal.EMBER, i, _look(k, i)); who.scale = Vector2.ONE * 1.5 / scale.x; who.position = Vector2({cart = 5, wheel = -33, grinder = -21, soup = 20, trader = 26, loan = 31}[k], -13 if k == "cart" else 1); if k == "grinder": who.speed = 0.0
 		add_child(who); if k in ["cart", "wheel"]: move_child(who, 1)        # the driver sits in the wagon, or pushes it from behind
 	if fresh and moving and k in ["cart", "wheel", "grinder", "trader", "loan"]: 
 		state = "in"; position.x = from - 60.0; _walk()
@@ -42,6 +42,10 @@ func come(k: String, i: int, from: float, fresh: bool, moving: bool, load_ := 1)
 		state = "here"; _stand()
 		if fresh and moving: modulate.a = 0.0; fade = create_tween(); fade.tween_property(self, "modulate:a", 1.0, 0.8)
 	prop.stuck = k == "wheel" and state == "here"; _tilt()
+
+
+## Each trade has its own hat, on somebody different every time.
+func _look(k: String, i: int) -> Dictionary: var l := Person.look_of(i); l.role = 3; l.hat = {cart = 3, wheel = 2, grinder = 4, soup = 0, trader = 3, loan = 1}.get(k, 0); return l
 
 
 func _walk() -> void: if who: who.set_job(Person.Job.REST if kind == "cart" else Person.Job.WALK)
@@ -109,13 +113,13 @@ class Prop extends Art:
 				if full > 0: crate(-28, -20, 17, 8); for x: float in [-26.6, -21.4, -16.2]: poly([x, -27.6, x, -33, x + 2.4, -33, x + 2.6, -29.6, x + 4.6, -28.6, x + 4.6, -27.6], Color("4a2c1c")); line(x, -32.6, x + 2.4, -32.6, Color("8a5a36"), 0.8)
 				if full > 0: _sack(-3, -19.6, 0.9); _sack(8, -19.6, 1.0)
 				line(-29, -20, -29, -45, W, 2.2); line(17, -20, 17, -45, W, 2.2)
-				for i in 6: var x := -34.0 + i * 9.4; poly([x, -39, x + 1.6, -50, x + 10.2, -50, x + 9.4, -39, x + 4.7, -36.5], Color("9a4a40") if i % 2 == 0 else Color("cdbb97"))
-				line(-34, -39.4, 22, -39.4, Color(0.05, 0.05, 0.1, 0.35), 1.2); line(-32.4, -50, 23, -50, Color("b7675a"), 1.4)
+				for i in 6: var x := -34.0 + i * 9.4; poly([x, -39, x + 1.6, -50, x + 10.2, -50, x + 9.4, -39, x + 4.7, -36.5], Color("3f6ea3") if i % 2 == 0 else Color("f0e4c8"))
+				line(-34, -39.4, 22, -39.4, Color(0.05, 0.05, 0.1, 0.35), 1.2); line(-32.4, -50, 23, -50, Color("e6b84f"), 1.4)
 			"loan":
 				line(16, -27, 30, -17, Color("c9b48a"), 1.2)
 			"hand":
 				for x: float in [-20, -4, 12]: dot(x, -3.4, 3.4, D); dot(x - 0.4, -3.6, 2.5, L); dot(x - 0.4, -3.6, 0.9, W)
-				box(-29, -8.6, 52, 2.0, L); safe(-22, -8.4, 36, 34); for y: float in [-31.0, -17.0]: line(-22, y, 14, y, Color("c9b48a"), 1.5)
+				box(-29, -8.6, 52, 2.0, L); _chest(-22, -8.6, 36)
 				draw_polyline(PackedVector2Array([Vector2(14, -17), Vector2(25, -13), Vector2(30, -2), Vector2(37, 0)]), Color("c9b48a"), 1.6, true); line(-37, 1, -27, -9, L, 2.4)
 
 
@@ -124,6 +128,12 @@ class Prop extends Art:
 		line(13, -15, 33, -18, L, 2.4)
 
 
+	## A large treasure chest, locked, with a rope round it.
+	func _chest(x: float, y: float, w: float) -> void:
+		var band_ := Color("d8a94a"); var h := w * 0.44; box(x, y - h, w, h, Color("7d4d2c")); box(x, y - h, w, 1.4, Color("4a2c1c")); box(x, y - 3.0, w, 3.0, Color("62391f")); line(x + 1, y - h * 0.52, x + w - 1, y - h * 0.52, Color("5c361f"), 0.9)
+		poly([x - 1, y - h, x, y - h - 6.5, x + 5, y - h - 10.6, x + w - 5, y - h - 10.6, x + w, y - h - 6.5, x + w + 1, y - h], Color("945f38")); poly([x + 2.4, y - h - 8.4, x + 5, y - h - 10.6, x + w - 5, y - h - 10.6, x + w - 2.4, y - h - 8.4], Color("b57c4c"))
+		for q: float in [0.10, 0.82]: box(x + w * q, y - h, w * 0.08, h, band_); poly([x + w * q, y - h, x + w * q, y - h - 9.6, x + w * (q + 0.08), y - h - 9.6, x + w * (q + 0.08), y - h], band_.lightened(0.16))
+		box(x - 1, y - h - 1.0, w + 2, 2.0, band_); box(x + w * 0.41, y - h - 2.4, w * 0.18, 8.0, band_.lightened(0.10)); dot(x + w * 0.5, y - h + 1.0, 1.3, Color("3a2216")); box(x + w * 0.5 - 0.5, y - h + 1.0, 1.0, 2.8, Color("3a2216"))
 	## Sacks, a crate and a barrel in the wagon. n is 1 for a load, 2 for a big one.
 	func _goods(n: int) -> void:
 		_sack(-30, -21, 1.0); crate(-23, -20, 15, 14); barrel(-3, -20, 0.95)
@@ -160,8 +170,8 @@ class Sign extends Node2D:
 	func _process(d: float) -> void: if visible and motion: t += d; offset = 1.6 * sin(t * 2.2); queue_redraw()
 	var offset := 0.0
 	func _draw() -> void:
-		var o := Vector2(0, offset); var ink := Color("594941"); draw_colored_polygon(PackedVector2Array([o + Vector2(-4, 6), o + Vector2(4, 6), o + Vector2(0, 12)]), Color("f4e9d2")); draw_style_box(Kit.flat(Color("f4e9d2"), 7), Rect2(o + Vector2(-12, -11), Vector2(24, 19)))
+		var o := Vector2(0, offset); var ink := Color("27345c"); draw_colored_polygon(PackedVector2Array([o + Vector2(-4, 6), o + Vector2(4, 6), o + Vector2(0, 12)]), Color("f4e9d2")); draw_style_box(Kit.flat(Color("f4e9d2"), 7), Rect2(o + Vector2(-12, -11), Vector2(24, 19)))
 		match kind:
 			"cart", "wheel", "planks": draw_rect(Rect2(o + Vector2(-6, -7), Vector2(12, 11)), Color("b9824a")); draw_rect(Rect2(o + Vector2(-6, -7), Vector2(12, 11)), Color("6a4322"), false, 1.6); draw_line(o + Vector2(-5, 3), o + Vector2(5, -6), Color("6a4322"), 1.8, true)
-			"grinder", "soup": for y: float in [-4.8, 0.4]: draw_polyline(PackedVector2Array([o + Vector2(-5, y + 3.2), o + Vector2(0, y - 1.4), o + Vector2(5, y + 3.2)]), Color("b8641e"), 2.4, true)
+			"grinder", "soup": for y: float in [-4.8, 0.4]: draw_polyline(PackedVector2Array([o + Vector2(-5, y + 3.2), o + Vector2(0, y - 1.4), o + Vector2(5, y + 3.2)]), Color("a86a10"), 2.4, true)
 			_: draw_line(o + Vector2(-5.5, -4), o + Vector2(4.5, -4), ink, 1.8, true); draw_polyline(PackedVector2Array([o + Vector2(2, -7), o + Vector2(5.5, -4), o + Vector2(2, -1)]), ink, 1.8, true); draw_line(o + Vector2(-4.5, 1.8), o + Vector2(5.5, 1.8), ink, 1.8, true); draw_polyline(PackedVector2Array([o + Vector2(-2, -1.2), o + Vector2(-5.5, 1.8), o + Vector2(-2, 4.8)]), ink, 1.8, true)

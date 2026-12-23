@@ -1,5 +1,5 @@
 class_name RaidPanel extends VBoxContainer
-## The Raid page: the target you are getting ready for, all of them as posters, or one you have robbed before. Raid.view says which.
+## The Raid page: the boss you are getting ready for, all of them in a list, or one you have beaten before. Raid.view says which.
 ## Everything fits the room there is without scrolling. The page is built again only when it is about something else; all other changes happen in place.
 
 const COLUMNS := 4
@@ -58,7 +58,7 @@ func _next() -> void:
 
 ## You chose an older target: the way back to the new one.
 func _going_back(tall: float) -> void:
-	var p := PanelContainer.new(); p.custom_minimum_size.y = tall; p.add_theme_stylebox_override("panel", Kit.flat(Color("241812"), 5, Color("46352b"), 16, 8)); add_child(p); var h := Kit.row(14); h.set_anchors_preset(PRESET_FULL_RECT); var hold := Control.new(); hold.add_child(h); p.add_child(hold); var n := raid.aim
+	var p := PanelContainer.new(); p.custom_minimum_size.y = tall; p.add_theme_stylebox_override("panel", Kit.flat(Color("141b31"), 5, Color("33426f"), 16, 8)); add_child(p); var h := Kit.row(14); h.set_anchors_preset(PRESET_FULL_RECT); var hold := Control.new(); hold.add_child(h); p.add_child(hold); var n := raid.aim
 	var l := Kit.wrap(u.going_back % [_lower(game.week_info(n).tower), u.star_name[raid.stars_of(n)]], 16); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); var b := Kit.button(u.instead % _lower(game.week_info(game.week_n).tower), "soft", 15); b.custom_minimum_size.y = 40; b.size_flags_vertical = SIZE_SHRINK_CENTER; b.pressed.connect(_choose.bind(-1)); h.add_child(b)
 
 
@@ -71,12 +71,13 @@ func _train(c: RaidBits.Card) -> void:
 
 func _missing() -> String:
 	if not raid.open(): return u.small % Raid.FROM_CREW
+	if raid.rest() > 0.0 and range(Raid.BARS).all(func(b: int) -> bool: return raid.met(b)): return u.rest % Game.span(raid.rest())
 	var out := []
 	for b in Raid.BARS: var x := raid.need(raid.target(), b) - raid.have(b); if x > 0: out.append("%d %s" % [x, raid.words.bars[b].one if x == 1 else raid.words.bars[b].name])
 	return u.ready if out.is_empty() else u.missing[out.size() - 1] % out
 
 
-static func _lower(s: String) -> String: return "the " + s.trim_prefix("The ") if s.begins_with("The ") else s
+static func _lower(s: String) -> String: return "the " + s.trim_prefix("The ")
 func _choose(n: int) -> void: raid.choose(n); game.touch(); _look(Raid.NEXT)
 
 
@@ -104,7 +105,7 @@ func _all() -> void:
 		elif known: panels.live.append(func() -> void: c.put(u.full if raid.ready(n) else u.percent % mini(99, int(raid.share(n) * 100.0)), raid.ready(n)))
 
 
-# ---- one you have robbed before
+# ---- one you have beaten before
 
 func _old(n: int) -> void:
 	var gap := float(get_theme_constant("separation")); var more := raid.star(n) <= Raid.STARS; var go_h := 58.0 if not small else 46.0; var left := room.y - HEAD - go_h - gap * 3.0; var low := clampf(left * 0.44, 156.0, 330.0); var w := game.week_info(n)
@@ -123,4 +124,4 @@ func _old(n: int) -> void:
 	for b: Button in row.get_children(): b.custom_minimum_size.y = go_h
 
 
-func _box(h: Control, part: float) -> PanelContainer: var p := PanelContainer.new(); p.size_flags_horizontal = SIZE_EXPAND_FILL; p.size_flags_stretch_ratio = part; p.add_theme_stylebox_override("panel", Kit.flat(Color("2a1c15"), 5, Color("55413a"), 18, 14)); h.add_child(p); return p
+func _box(h: Control, part: float) -> PanelContainer: var p := PanelContainer.new(); p.size_flags_horizontal = SIZE_EXPAND_FILL; p.size_flags_stretch_ratio = part; p.add_theme_stylebox_override("panel", Kit.flat(Color("1a2138"), 5, Color("46557d"), 18, 14)); h.add_child(p); return p

@@ -1,63 +1,78 @@
 {
 	"experience": 2,
+	"points": 12,
+	"ranks": [
+		{"name": "Bronze", "unlock": "chest", "title": "Chest keeper", "says": "The treasure chest opens itself 3 times a second while you play."},
+		{"name": "Silver", "unlock": "quests", "title": "Quest master", "says": "Quests are done by themselves while you play."},
+		{"name": "Gold", "unlock": "buyer", "title": "Steward", "says": "Business levels that cost under 1% of your gold are bought by themselves while you play."},
+		{"name": "Platinum", "unlock": "sweep", "title": "Full victory", "says": "A raid wins every star you are strong enough for, all at once."},
+		{"name": "Diamond", "unlock": "open", "title": "Old partners", "says": "Your first 6 businesses are open at level 10 after every prestige, starting with this one."},
+		{"name": "Master", "unlock": "away", "title": "Night watch", "says": "The town earns its full income for 3 days while you are away, not just for 1."},
+		{"name": "Champion", "unlock": "tenth", "title": "Trained eye", "says": "Every tenth click is always a lucky one."},
+		{"name": "Legend", "unlock": "stars", "title": "Living legend", "says": "Every star you win from now on gives 1 prestige point."}
+	],
+	"chest_clicks": 3,
+	"buyer_share": 0.01,
+	"open_first": 6,
+	"away_hours": 72,
 	"here_seconds": 300,
 	"fresh_factor": 2.0,
 	"wide_level": 25,
-	"deep_level": 100,
+	"deep_level": 50,
 	"words": {
 		"perks": "Perks",
-		"head": "%d experience to spend. Each move earns %d.",
-		"to_spend": "%d experience to spend",
-		"next": "%d experience saved. Moving the hideout earns more.",
-		"fresh": "Double income after a move: %d more minutes",
+		"head": "%d prestige points to spend. Each prestige earns %d.",
+		"to_spend": "%d prestige points to spend",
+		"next": "%d prestige points saved. Prestige earns more.",
+		"fresh": "Double income after a prestige: %d more minutes",
 		"level": "Level %d of %d",
 		"learn": "Get it",
 		"more": "Improve",
-		"cost": "%d exp",
+		"cost": "%d points",
 		"done": "Finished",
-		"short": "You need %d more experience.",
-		"opens_spent": "Opens after you spend %d more experience in this group.",
-		"opens_rebuilds": "Opens after %d moves. You have made %d.",
-		"refund": "Take all perks back (+%d experience)",
-		"refund_later": "You can take them all back at your next move.",
-		"back_yard": "Back to the hideout",
-		"back_rebuild": "Back to the move",
-		"look": "Look at your perks first (%d experience to spend)",
+		"short": "You need %d more prestige points.",
+		"opens_spent": "Opens after you spend %d more points in this group.",
+		"opens_rebuilds": "Opens after %d prestiges. You have done %d.",
+		"refund": "Take all perks back (+%d prestige points)",
+		"refund_later": "You can take them all back at your next prestige.",
+		"back_yard": "Back to the town",
+		"back_rebuild": "Back to prestige",
+		"look": "Look at your perks first (%d points to spend)",
 		"look_only": "Look at your perks, or change them for free",
 		"lose": "You lose",
-		"lose_all": "All business levels and your cash",
-		"lose_some": "Most business levels and your cash",
+		"lose_all": "All business levels and your gold",
+		"lose_some": "Most business levels and your gold",
 		"keep": "You keep",
-		"keep_all": "Your raids, stars, gang and training",
-		"keep_perks": "Your raids, stars, gang, training and perks",
+		"keep_all": "Your members, stars and raid gear",
+		"keep_perks": "Your members, stars, raid gear and perks",
 		"gain": "You gain",
-		"gain_all": "+%d%% income for good, and %d experience",
+		"gain_all": "+%d%% income for good, and %d prestige points",
 		"start": "You start with",
-		"start_all": "$%s, which is %s hours of income",
+		"start_all": "%s gold, which is %s hours of income",
 		"time": "You catch up",
 		"back_wait": "Working it out",
 		"back_far": "In more than a few days",
 		"back_now": "Right away",
 		"back_one": "In about %s, if you keep buying",
 		"back": "In %s to %s, if you keep buying",
-		"pick": "Pick a plan. The hideout moves right away.",
-		"pick_two": "Pick two plans. The hideout moves when you pick the second."
+		"pick": "Pick a plan. The prestige happens right away.",
+		"pick_two": "Pick two plans. The prestige happens when you pick the second."
 	},
 	"lines": [
 		{
 			"id": "yard",
-			"name": "Hideout",
-			"for": "Helps after a move and with small jobs."
+			"name": "Town",
+			"for": "Helps after a prestige and with quests."
 		},
 		{
 			"id": "away",
 			"name": "Raids",
-			"for": "Helps with raids, clicks and small jobs."
+			"for": "Helps with raids, clicks and quests."
 		},
 		{
 			"id": "stations",
 			"name": "Businesses",
-			"for": "Raises business income and keeps more when you move."
+			"for": "Raises business income and keeps more after a prestige."
 		}
 	],
 	"perks": [
@@ -76,8 +91,8 @@
 				20,
 				40
 			],
-			"name": "Double income after a move",
-			"says": "After a move, income is doubled for the first %s minutes you play."
+			"name": "Double income after a prestige",
+			"says": "After a prestige, income is doubled for the first %s minutes you play."
 		},
 		{
 			"id": "first",
@@ -94,8 +109,8 @@
 				25,
 				45
 			],
-			"name": "Better small jobs",
-			"says": "Small jobs pay %s%% more."
+			"name": "Better quests",
+			"says": "Quests pay %s%% more."
 		},
 		{
 			"id": "start",
@@ -106,12 +121,12 @@
 				5
 			],
 			"value": [
-				2,
-				2.5,
-				3.5
+				0,
+				15,
+				45
 			],
-			"name": "More cash after a move",
-			"says": "You start a new hideout with cash worth %s hours of income."
+			"name": "Gold to start with",
+			"says": "After a prestige you start with gold worth %s minutes of your income before."
 		},
 		{
 			"id": "quick",
@@ -126,8 +141,8 @@
 				25,
 				50
 			],
-			"name": "Faster small jobs",
-			"says": "While you play, small jobs are ready %s%% faster."
+			"name": "Faster quests",
+			"says": "While you play, quests are ready %s%% faster."
 		},
 		{
 			"id": "night",
@@ -145,7 +160,7 @@
 				35
 			],
 			"name": "Better paid raids",
-			"says": "Raids pay %s%% more cash."
+			"says": "Raids pay %s%% more gold."
 		},
 		{
 			"id": "long",
@@ -163,7 +178,7 @@
 				100
 			],
 			"name": "Better clicks",
-			"says": "Each click on the strongbox earns %s%% more."
+			"says": "Each click on the chest earns %s%% more."
 		},
 		{
 			"id": "room",
@@ -180,8 +195,8 @@
 				8,
 				9
 			],
-			"name": "Room for more small jobs",
-			"says": "You can have up to %s small jobs ready at once."
+			"name": "Room for more quests",
+			"says": "You can have up to %s quests ready at once."
 		},
 		{
 			"id": "full",
@@ -197,7 +212,7 @@
 				6
 			],
 			"name": "Stronger on raids",
-			"says": "Your Guns, Tools and Horses are %s%% higher."
+			"says": "Your Weapons, Magic and Armor are %s%% higher."
 		},
 		{
 			"id": "keep",
@@ -215,7 +230,7 @@
 				20
 			],
 			"name": "Keep some levels",
-			"says": "Every business keeps %s%% of its levels when you move."
+			"says": "Every business keeps %s%% of its levels when you prestige."
 		},
 		{
 			"id": "wide",
@@ -228,9 +243,9 @@
 			],
 			"value": [
 				0,
-				0.1,
-				0.2,
-				0.35
+				1,
+				2,
+				3
 			],
 			"name": "More for many businesses",
 			"says": "All income is %s%% higher for each business at level 25 or higher."
@@ -246,12 +261,12 @@
 			],
 			"value": [
 				0,
-				3,
-				6,
-				9
+				8,
+				16,
+				25
 			],
 			"name": "More for big businesses",
-			"says": "Every business at level 100 or higher makes %s%% more."
+			"says": "Every business at level 50 or higher makes %s%% more."
 		},
 		{
 			"id": "built",
@@ -267,23 +282,22 @@
 				2
 			],
 			"name": "Keep your newest businesses",
-			"one": "Your newest business stays open when you move.",
-			"says": "Your %s newest businesses stay open when you move."
+			"one": "Your newest business stays open when you prestige.",
+			"says": "Your %s newest businesses stay open when you prestige."
 		},
 		{
 			"id": "second",
 			"line": "stations",
-			"opens": 0,
-			"rebuilds": 20,
+			"opens": 12,
 			"price": [
 				10
 			],
 			"value": [
-				1,
-				2
+				0,
+				50
 			],
-			"name": "Two plans at once",
-			"says": "You pick %s plans at each move."
+			"name": "Cheaper new businesses",
+			"says": "Opening a new business costs %s%% less."
 		}
 	]
 }

@@ -20,10 +20,11 @@ func _ready() -> void:
 	if "start" in a: await snap("start"); g.clicks = 12; g.goal_step(); await snap("start2")
 	if "pages" in a:
 		stand(4, [0.7, 0.9, 0.5])
+		await wait(1.5)        # the card pictures of the new levels
 		for k: String in ["yard", "raid", "company", "goals", "settings"]: main._toggle(k); await snap(k)
 	if "pops" in a:
-		stand(4, [0.7, 0.9, 0.5]); g.rules.insight = 40; g.rules.life = 1e14
-		main._do("page", "yard"); main.panels.open("class"); await snap("class"); main.panels.open("rebuild"); await snap("rebuild"); main.panels.open("away", {hours = 9.0, supplies = 1e6}); await snap("away"); g.rules.renewals = 2; main.panels.open("perks"); await snap("perks")
+		stand(4, [0.7, 0.9, 0.5]); g.rules.insight = 40
+		main._do("page", "yard"); main.panels.open("class"); await snap("class"); main.panels.open("rebuild"); await snap("rebuild"); main.panels.open("away", {hours = 9.0, supplies = 1e6}); await snap("away"); g.rules.rank = 1; main.panels.open("perks"); await snap("perks")
 	if "raid" in a:
 		stand(3, [1.1, 1.1, 1.1]); main._do("raid", null); await snap("scene", 3.0); main.world.show_.finish(); await snap("card", 3.0)
 	print("DONE"); get_tree().quit()

@@ -39,7 +39,7 @@ var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, fol
 
 
 # what sits on top of the yard: see play/feature.gd
-const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks"]
+const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks", "hall"]
 var features: Array[Feature] = []
 
 
@@ -63,13 +63,26 @@ func boosts() -> void:
 	rules.shift_factor = s; rules.set_boosts(a, b)
 
 
-## Every purchase and rebuild of the player goes through these two, so that the features hear of it.
+## Every purchase of the player goes through this one, and every prestige through the one below, so that the features hear of it.
 func buy(k: int, n: int) -> bool:
 	if not rules.buy(k, n): return false
 	for f in features: f.bought(k, n)
 	return true
-func renew(plan: int) -> bool:
-	if not rules.renew(plan): return false
+
+
+# ---- prestige. It asks for boss stars and for nothing else, so it cannot be repeated without new ones. See STARS_FOR in rules.gd
+
+func stars_won() -> int: return (feature("raid") as Raid).all_stars()
+## The stars the next rank asks for, -1 when you have them all.
+func prestige_need() -> int: return Rules.STARS_FOR[rules.rank] if rules.rank < Rules.STARS_FOR.size() else -1
+func can_prestige() -> bool: return Rules.rank_for(stars_won()) > rules.rank
+## What the next prestige gives. Whoever has the stars for several ranks gets them all at once, so waiting costs nothing and gains nothing.
+func prestige_gain() -> Dictionary:
+	var to := clampi(maxi(Rules.rank_for(stars_won()), rules.rank + 1), 1, Rules.STARS_FOR.size()); var p: Perks = feature("perks"); var steps := maxi(0, to - rules.rank)
+	return {times = pow(Rules.PRESTIGE_TIMES, steps), points = steps * int(p.data.points), rank = to, unlock = str(p.data.ranks[to - 1].unlock)}
+func prestige() -> bool:
+	if not can_prestige(): return false
+	var to: int = prestige_gain().rank; (feature("perks") as Perks).apply(rules, to); rules.prestige(to)
 	for f in features: f.rebuilt()
 	boosts(); return true
 
@@ -103,7 +116,7 @@ func click() -> float:
 	return strike()
 ## The click itself, without the limit.
 func strike() -> float:
-	var c: Clicks = feature("clicks"); var x := click_worth(); lucky = c.roll()
+	var c: Clicks = feature("clicks"); var x := click_worth(); lucky = c.roll() or (clicks % 10 == 9 and (feature("perks") as Perks).has("tenth"))
 	if lucky: x = Rules._mul(x, c.pays())
 	rules._credit(x); clicks += 1; return x
 
@@ -118,7 +131,7 @@ func start() -> void:
 # ---- the company
 
 func members() -> Array:
-	var out: Array = [{name = me.name if me.name != "" else "You", trade = role_name(me.role) if made else "", role = me.role, you = true, cloak = Pal.CLOAKS[me.cloak], flame = Pal.FLAMES[me.flame], look = {skin = me.skin, hair = me.hair, tint = me.tint, hat = me.hat, beard = me.beard}}]
+	var out: Array = [{name = me.name if me.name != "" else "You", trade = role_name(me.role) if made else "", role = me.role, you = true, cloak = Pal.CLOAKS[me.cloak], flame = Pal.FLAMES[me.flame], look = {skin = me.skin, hair = me.hair, tint = me.tint, hat = me.hat, beard = me.beard, role = me.role}}]
 	for i in 11:
 		var c: Dictionary = content.company[i]; var cloak_: Color = Pal.CLOAKS[0 if me.cloak == i + 1 else i + 1]; var fire_: Color = Pal.FLAMES[0 if me.flame == i + 1 else i + 1]        # nobody else wears your colours
 		out.append({name = c.name, trade = c.trade, role = int(c.role), cloak = cloak_, flame = fire_})
@@ -186,13 +199,13 @@ func levels() -> int:
 ## The next of the eleven comes when the yard has work for them, and never two at once.
 func crew_due(away := false) -> bool:
 	if crew >= 11: return false
-	if road.size() > 0 or rules.renewals > 0: return away or now() - crew_at >= RAIDED_GAP        # everybody has heard of you by now
+	if road.size() > 0 or rules.begun_again(): return away or now() - crew_at >= RAIDED_GAP        # everybody has heard of you by now
 	if now() - crew_at > 20 * 3600.0: return true        # word gets round, even if you only look in once a day
 	return (away or now() - crew_at >= ARRIVE_GAP) and upgrades() >= ARRIVE[crew]
 
 
-const ARRIVE_GAP := 45.0
-const RAIDED_GAP := 90.0
+const ARRIVE_GAP := 38.0
+const RAIDED_GAP := 480.0
 const ARRIVE: Array[int] = [5, 8, 11, 14, 17, 21, 25, 29, 33, 37, 41]       # upgrades made before each of the eleven comes
 func upgrades() -> int: return levels() - (Rules.STATIONS - Array(rules.lv).count(0))
 
@@ -420,7 +433,7 @@ func load_save() -> bool:
 					elif settings[k] is int and (v is float or v is int): settings[k] = int(v)
 		patterns.fill("")
 		if d.get("patterns") is Array: for i in mini(12, d.patterns.size()): patterns[i] = str(d.patterns[i]) if str(d.patterns[i]) in ["a", "b"] else ""
-		page_seen = int(_n(d, "page_seen", -1)); page_shown = int(_n(d, "page_shown", -1)); yard_high = clampi(int(_n(d, "yard_high", rules.best if rules.best > 0 or rules.lv[0] > 1 or rules.renewals > 0 else -1)), -1, Rules.STATIONS - 1)
+		page_seen = int(_n(d, "page_seen", -1)); page_shown = int(_n(d, "page_shown", -1)); yard_high = clampi(int(_n(d, "yard_high", rules.best if rules.best > 0 or rules.lv[0] > 1 or rules.begun_again() else -1)), -1, Rules.STATIONS - 1)
 		primary_ok = p == path
 		made = d.get("made") is bool and d.made; crew = clampi(int(_n(d, "crew", 11 if now() - started > 45.0 else 0)), 0, 11); crew_at = _n(d, "crew_at", started); met.clear(); shifts_worked = int(_n(d, "shifts_worked", 0))
 		if d.get("met") is Array: for id: Variant in d.met: if id is String: met.append(id)

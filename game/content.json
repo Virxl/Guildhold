@@ -1,239 +1,239 @@
 {
 	"stations": [
 		{
-			"name": "Strongbox",
-			"line": "The gang opens stolen strongboxes."
+			"name": "Treasure chest",
+			"line": "Your guild opens the chests it finds."
 		},
 		{
-			"name": "Wagon",
-			"line": "Hauls what the gang takes."
+			"name": "Farm",
+			"line": "Grows wheat for the town."
 		},
 		{
-			"name": "Card table",
-			"line": "Wins money from people passing through."
+			"name": "Food stall",
+			"line": "Sells hot food to people passing through."
 		},
 		{
-			"name": "Still",
-			"line": "Makes moonshine to sell in town."
+			"name": "Bakery",
+			"line": "Bakes bread to sell in town."
 		},
 		{
-			"name": "Smelter",
-			"line": "Melts down stolen gold and silver."
+			"name": "Quarry",
+			"line": "Cuts stone for houses and walls."
 		},
 		{
-			"name": "Horse corral",
-			"line": "Keeps stolen horses until they're sold."
+			"name": "Stables",
+			"line": "Keeps horses and rents them out."
 		},
 		{
-			"name": "Print shop",
-			"line": "Prints false banknotes."
+			"name": "Blacksmith",
+			"line": "Makes tools and swords."
 		},
 		{
-			"name": "Gunsmith",
-			"line": "Repairs and sells rifles."
+			"name": "Potion shop",
+			"line": "Brews and sells potions."
 		},
 		{
-			"name": "Saloon",
-			"line": "Sells drinks and picks up news."
+			"name": "Inn",
+			"line": "Rents rooms and serves supper."
 		},
 		{
-			"name": "General store",
-			"line": "Sells what the gang brings in."
+			"name": "Market",
+			"line": "Sells goods from the whole valley."
 		},
 		{
-			"name": "Telegraph office",
-			"line": "Listens in for payroll shipments."
+			"name": "Mage tower",
+			"line": "Teaches magic to paying students."
 		},
 		{
-			"name": "Cattle ranch",
-			"line": "Sells cattle with changed brands."
+			"name": "Fishing dock",
+			"line": "Catches fish and sells it fresh."
 		},
 		{
-			"name": "Freight yard",
-			"line": "Ships crates without asking questions."
+			"name": "Harbor",
+			"line": "Loads and unloads trading ships."
 		},
 		{
-			"name": "Hotel",
-			"line": "Rents rooms to rich travelers."
+			"name": "Theater",
+			"line": "Puts on a play every evening."
 		},
 		{
-			"name": "Silver mine",
-			"line": "Digs silver out of the hills."
+			"name": "Gem mine",
+			"line": "Digs gems out of the hills."
 		},
 		{
-			"name": "Gambling hall",
-			"line": "Runs cards and roulette all night."
+			"name": "Arena",
+			"line": "Sells seats for sword fights."
 		},
 		{
-			"name": "Oil well",
-			"line": "Pumps oil and sells it by the barrel."
+			"name": "Gold mine",
+			"line": "Digs gold out of the mountain."
 		},
 		{
-			"name": "Private bank",
-			"line": "Lends money and charges interest."
+			"name": "Bank",
+			"line": "Lends gold and charges interest."
 		},
 		{
-			"name": "Land office",
-			"line": "Buys land before the railroad does."
+			"name": "Royal mint",
+			"line": "Makes coins for the queen."
 		},
 		{
-			"name": "Railroad",
-			"line": "Carries freight on your own line."
+			"name": "Griffin roost",
+			"line": "Griffins carry people and goods."
 		}
 	],
 	"company": [
 		{
-			"name": "Ada Crane",
-			"trade": "Safecracker",
+			"name": "Ada",
+			"trade": "Locksmith",
 			"role": 1
 		},
 		{
-			"name": "Walt Pruitt",
+			"name": "Walt",
 			"trade": "Wagon driver",
 			"role": 2
 		},
 		{
-			"name": "Silas Boone",
-			"trade": "Card player",
+			"name": "Silas",
+			"trade": "Cook",
 			"role": 0
 		},
 		{
-			"name": "Nell Ortega",
-			"trade": "Moonshiner",
+			"name": "Nell",
+			"trade": "Baker",
 			"role": 1
 		},
 		{
-			"name": "Otis Brandt",
-			"trade": "Gunsmith",
+			"name": "Otis",
+			"trade": "Blacksmith",
 			"role": 0
 		},
 		{
-			"name": "Kit Tully",
-			"trade": "Horse thief",
+			"name": "Kit",
+			"trade": "Stable hand",
 			"role": 2
 		},
 		{
-			"name": "Delia Marsh",
-			"trade": "Fence",
+			"name": "Delia",
+			"trade": "Jeweler",
 			"role": 1
 		},
 		{
-			"name": "Ike Ransom",
-			"trade": "Stage robber",
+			"name": "Ike",
+			"trade": "Coach guard",
 			"role": 0
 		},
 		{
-			"name": "Mabel Rusk",
-			"trade": "Con artist",
+			"name": "Mabel",
+			"trade": "Actor",
 			"role": 0
 		},
 		{
-			"name": "Rufus Eads",
-			"trade": "Telegraph man",
+			"name": "Rufus",
+			"trade": "Watchman",
 			"role": 2
 		},
 		{
-			"name": "Asa Merritt",
-			"trade": "Powder man",
+			"name": "Asa",
+			"trade": "Miner",
 			"role": 1
 		}
 	],
 	"weeks": [
 		{
-			"tower": "Dry Creek Payroll",
-			"town": "Dry Creek",
+			"tower": "Goblin Chief",
+			"town": "Millbrook",
 			"land": "plains",
-			"silhouette": "train",
-			"homecoming": "The payroll was the railroad's. Dry Creek's farmers get back what it charged them for water.",
-			"clue": "The payroll train was two hours late, and nobody asked why. Somebody knew it would be robbed."
+			"silhouette": "goblin",
+			"homecoming": "The goblins had taken all of Millbrook's grain. The farmers get it back before winter.",
+			"clue": "The goblins walked right past the ward stone. It should have kept them out, but it's dark."
 		},
 		{
-			"tower": "Bank of Larkin",
-			"town": "Larkin",
+			"tower": "Cave Spider",
+			"town": "Larkfield",
 			"land": "plains",
-			"silhouette": "bank",
-			"homecoming": "The bank took eleven farms in a year. Every deed is back with its owner.",
-			"clue": "The bank's books show a payment to the railroad the day before you were blamed."
+			"silhouette": "spider",
+			"homecoming": "The road to Larkfield is open again. The first wagons came in today.",
+			"clue": "The ward stone here is dark too. The old guild used to look after all of them."
 		},
 		{
-			"tower": "The Weller Stage",
-			"town": "Weller",
+			"tower": "River Serpent",
+			"town": "Wellford",
 			"land": "plains",
-			"silhouette": "coach",
-			"homecoming": "The stage carried the sheriff's bribe money. Weller spends it on a school roof.",
-			"clue": "The sheriff's bribe came in an envelope with a railroad seal."
+			"silhouette": "serpent",
+			"homecoming": "The ferry at Wellford is running again. The first trip across is free.",
+			"clue": "Ward stones need a new crystal every year. None came for ten years."
 		},
 		{
-			"tower": "Cold River Bridge",
-			"town": "Cold River",
+			"tower": "Stone Troll",
+			"town": "Stonebridge",
 			"land": "plains",
-			"silhouette": "bridge",
-			"homecoming": "The bridge toll box is empty. People in Cold River cross for free tonight.",
-			"clue": "The bridge keeper saw the first robbery. He says the robbers wore new boots, all the same."
+			"silhouette": "troll",
+			"homecoming": "The troll made everybody pay to cross. People cross for free tonight.",
+			"clue": "The bridge keeper pays a ward tax every year. It's meant for the crystals."
 		},
 		{
-			"tower": "The River Queen",
-			"town": "Sandbar",
+			"tower": "Skeleton King",
+			"town": "Oldbarrow",
 			"land": "desert",
-			"silhouette": "boat",
-			"homecoming": "The boat's card games were fixed. Sandbar's boatmen get their wages back.",
-			"clue": "The boat's owner sold twelve pairs of those boots to a man called Voss."
+			"silhouette": "skeleton",
+			"homecoming": "People move back to Oldbarrow. The old guild's banner is back in your hall.",
+			"clue": "The tax goes to Harrow, the queen's steward. He buys the crystals."
 		},
 		{
-			"tower": "Copper Gulch Mine",
-			"town": "Copper Gulch",
+			"tower": "Red Dragon",
+			"town": "Redhill",
 			"land": "desert",
-			"silhouette": "mine",
-			"homecoming": "The mine hadn't paid anyone since spring. The miners get their wages.",
-			"clue": "Voss works for the railroad. The mine pays him as a surveyor. He has never surveyed anything."
+			"silhouette": "dragon",
+			"homecoming": "The dragon was sleeping on the mine's gold. The miners get their wages.",
+			"clue": "The mine's books show what it paid Harrow for crystals, ten years in a row. None ever came."
 		},
 		{
-			"tower": "The Night Express",
-			"town": "Red Mesa",
+			"tower": "Goblin Warlord",
+			"town": "Ashby",
 			"land": "desert",
-			"silhouette": "train",
-			"homecoming": "The express safe held a month of ticket money. Red Mesa gets a doctor out of it.",
-			"clue": "The express clerk kept a telegram: “Payroll taken as arranged. Blame Creek gang.”"
+			"silhouette": "goblin",
+			"homecoming": "The Warlord took food from five villages. Ashby sends it all back by wagon.",
+			"clue": "He had a stolen letter, from the old guild to Harrow: “The stones are going dark. Why?”"
 		},
 		{
-			"tower": "Merchants Bank",
-			"town": "Dos Pinos",
+			"tower": "Spider Queen",
+			"town": "Dunmore",
 			"land": "desert",
-			"silhouette": "bank",
-			"homecoming": "Dos Pinos can open its shops again. The bank had called in every loan in town.",
-			"clue": "The insurance paid the railroad twice what it lost. That money bought the banks."
+			"silhouette": "spider",
+			"homecoming": "The spiders had shut every shop in Dunmore. All of them are open again today.",
+			"clue": "The old guild wrote to the queen as well. Harrow opened that letter and kept it."
 		},
 		{
-			"tower": "The Mountain Stage",
-			"town": "Pinewood",
+			"tower": "Sea Serpent",
+			"town": "Coldhaven",
 			"land": "mountains",
-			"silhouette": "coach",
-			"homecoming": "The stage was carrying the winter rent. The families in Pinewood get it back.",
-			"clue": "The stage driver took Voss to Summit the night after the robbery, with four heavy bags."
+			"silhouette": "serpent",
+			"homecoming": "Ships can get into Coldhaven again. The first one brings the winter flour.",
+			"clue": "The harbor master's book shows the crystals. Harrow sold them abroad, four crates a year."
 		},
 		{
-			"tower": "The Silver King",
-			"town": "Silver Fork",
+			"tower": "Troll King",
+			"town": "Silverford",
 			"land": "mountains",
-			"silhouette": "mine",
-			"homecoming": "The families of Silver Fork are paid for the men the mine lost.",
-			"clue": "The mine's owner is the railroad's Chairman, under his wife's name."
+			"silhouette": "troll",
+			"homecoming": "The Troll King is gone. Forty families have work in the mine.",
+			"clue": "Harrow owns this mine. He paid for it with the ward tax."
 		},
 		{
-			"tower": "High Trestle",
-			"town": "Miller's Pass",
+			"tower": "Bone Lord",
+			"town": "Highpass",
 			"land": "mountains",
-			"silhouette": "bridge",
-			"homecoming": "The last payroll before the line closes for winter goes to the people who built it.",
-			"clue": "The Chairman travels with every contract he has signed. He doesn't trust offices."
+			"silhouette": "skeleton",
+			"homecoming": "The pass is open before the snow. Two villages get their winter food.",
+			"clue": "The old guild's wagon is still here. Its crystals are glass. Harrow sent them."
 		},
 		{
-			"tower": "The Chairman's Train",
-			"town": "Summit",
+			"tower": "Black Dragon",
+			"town": "Blackmoor",
 			"land": "mountains",
-			"silhouette": "train",
-			"homecoming": "The Chairman's own safe is open. The proof is in it.",
-			"clue": "It's all there: the telegram, the insurance claim, and Voss's receipt for the money."
+			"silhouette": "dragon",
+			"homecoming": "The Black Dragon is beaten. The proof is in its cave.",
+			"clue": "It's all there: the old guild's book, the box of glass, and Harrow's seal on the lid."
 		}
 	],
 	"plans": [
@@ -254,10 +254,10 @@
 		}
 	],
 	"ui": {
-		"welcome_1": "Click the strongbox to get cash.",
-		"welcome_2": "Buy a better crowbar below, and every click pays more.",
+		"welcome_1": "Click the chest to get gold.",
+		"welcome_2": "Buy a better lockpick below, and every click pays more.",
 		"away_title": "Welcome back",
-		"rebuild_title": "Move your hideout?",
+		"rebuild_title": "Prestige?",
 		"lit": "The raid is done."
 	}
 }

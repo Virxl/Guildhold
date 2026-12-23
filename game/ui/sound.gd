@@ -1,13 +1,15 @@
 class_name Sound extends Node
-## Everything you hear. The files are made by tools/make_sounds.py and tools/make_music.py. Quiet by design: the church bell is kept for raids.
+## Everything you hear. The files are made by tools/make_sounds.py and tools/make_music.py. Quiet by design: the bell is kept for raids.
 
 # file or files, volume in dB, how much the pitch may wander, how many at once, seconds before the next, and if need be the pitch and where in the file to begin
 const KINDS := {
 	stone = [["stone_1", "stone_2", "stone_3", "stone_4", "stone_5"], -10.0, 0.055, 2, 0.12], coin = [["coin_1", "coin_2", "coin_3"], -8.0, 0.03, 2, 0.18], build = [["build"], -7.0, 0.025, 1, 2.0], page = [["page"], -8.0, 0.045, 1, 0.3], tick = [["tick"], -9.0, 0.04, 1, 0.1],
 	arrive = [["arrive"], -6.0, 0.0, 1, 5.0], goal = [["goal"], -6.0, 0.0, 1, 4.0], bell = [["bell"], -11.0, 0.0, 1, 8.0], rebuild = [["rebuild"], -7.0, 0.0, 1, 3.0], dark = [["dark"], -8.0, 0.0, 1, 5.0],
-	# a raid makes do with the same files at another pitch: a pick on stone, slowed down, is a hoof; the blast played fast is a shot. The music has its high point at 16.8, the show at 13.6
-	raid = [["music_sunday"], -4.0, 0.0, 1, 5.0, 1.0, 3.2], hoof = [["stone_1", "stone_2", "stone_3", "stone_4", "stone_5"], -21.0, 0.08, 5, 0.07, 0.58], shot = [["great_fire"], -14.0, 0.10, 3, 0.05, 2.7], wood = [["build"], -12.0, 0.08, 2, 0.15, 1.15], fuse = [["flame"], -10.0, 0.08, 2, 0.3], blast = [["great_fire"], -2.0, 0.0, 1, 5.0, 0.82], cheer = [["goal"], -7.0, 0.02, 1, 2.0, 1.12], bag = [["coin_1", "coin_2", "coin_3"], -4.0, 0.05, 4, 0.0, 1.12]}
-const LOOPS := {fire_loop = -13.0, night_loop = -10.0}
+	# a raid: its music has its high point at 16.8 in the file, 13.6 after it begins here. A hoof is a knock on wood, slowed down
+	raid = [["music_sunday"], -4.0, 0.0, 1, 5.0, 1.0, 3.2], hoof = [["stone_1", "stone_2", "stone_3", "stone_4", "stone_5"], -21.0, 0.08, 5, 0.07, 0.58], wood = [["build"], -12.0, 0.08, 2, 0.15, 1.15], blast = [["great_fire"], -4.0, 0.0, 1, 3.0, 0.90], cheer = [["win"], -6.0, 0.0, 1, 2.0], bag = [["coin_1", "coin_2", "coin_3"], -4.0, 0.05, 4, 0.0, 1.12],
+	strike = [["strike_1", "strike_2", "strike_3"], -9.0, 0.06, 4, 0.06], arrow = [["arrow_1", "arrow_2"], -10.0, 0.07, 4, 0.06], spell = [["spell_1", "spell_2"], -9.0, 0.04, 3, 0.12], roar = [["roar_1", "roar_2"], -7.0, 0.05, 1, 1.5], win = [["win"], -6.0, 0.0, 1, 2.0], level = [["level"], -6.0, 0.0, 1, 1.0], rank = [["rank"], -5.0, 0.0, 1, 4.0],
+	shot = [["arrow_1", "arrow_2"], -10.0, 0.07, 4, 0.06], fuse = [["spell_1", "spell_2"], -14.0, 0.04, 2, 0.4]}        # the last two are older names
+const LOOPS := {fire_loop = -20.0, night_loop = -10.0}
 const PIECES := {music_yard = -8.0, music_yard_2 = -8.0, music_yard_3 = -9.5, music_title = -6.0}        # one at a time, on one player
 const STEPS: Array[float] = [-80.0, -2.0, 8.0]        # off, quiet, full; the files leave plenty of room
 

@@ -1,5 +1,5 @@
 class_name Thumb extends Control
-## The small picture on a card. Kinds: "s0" to "s19" for the businesses, "crowbar", "luck", "guns", "tools", "horses", and the ids of the perks.
+## The small picture on a card. Kinds: "s0" to "s19" for the businesses, "crowbar", "luck", "guns", "tools", "horses", "h_yard" and the other buildings of the guild hall, and the ids of the perks.
 ## It is drawn once by ThumbOven, at the exact size it has on the screen, and is a plain texture from then on.
 
 const FADE := 0.34
@@ -29,7 +29,7 @@ func _set_hot(x: float) -> void:
 static func kinds() -> Array[String]:
 	var out: Array[String] = []
 	for i in 20: out.append("s%d" % i)
-	out.append_array(["crowbar", "luck", "guns", "tools", "horses"])
+	out.append_array(["crowbar", "luck", "guns", "tools", "horses"]); out.append_array(ThumbArt.HALLS)
 	for u: Dictionary in Clicks.data.ups: if str(u.id) not in out: out.append(str(u.id))        # one without a picture of its own shows a gold coin
 	for p: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://play/perks.json")).perks: out.append(str(p.id))
 	return out

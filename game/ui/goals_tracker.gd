@@ -72,9 +72,10 @@ func _process(d: float) -> void:
 func _draw() -> void:
 	var over := is_hovered(); var r := Rect2(Vector2.ZERO, size); var e := 1.0 - pow(1.0 - turn, 3.0); var x := 13.0 - 16.0 * (1.0 - e)
 	if lit:
-		var box := Kit.flat(Pal.EMBER.lightened(0.18) if over else Color("f3ad55"), 4, Color("7c5220")); box.shadow_color = Color(1.0, 0.72, 0.32, 0.34 + 0.16 * sin(glow * TAU / 3.0)); box.shadow_size = 14; draw_style_box(box, r); draw_rect(Rect2(4, 1, size.x - 8, 1), Color(1, 0.93, 0.78, 0.6)); draw_rect(Rect2(4, size.y - 3, size.x - 8, 2), Color("b87a34"))
+		var u := 0.24 + 0.12 * sin(glow * TAU / 3.0); for i in 3: draw_style_box(Kit.flat(Color(1.0, 0.78, 0.36, u * 0.30), 9 + i * 3), r.grow(2.0 + i * 3.0))
+		draw_style_box(Kit.plate("go", "hover" if over else "normal"), r)
 		if glow < 0.7 and game.settings.motion: var gx := lerpf(6.0, size.x - 34.0, glow / 0.7); draw_colored_polygon(PackedVector2Array([Vector2(gx + 12, 2), Vector2(gx + 28, 2), Vector2(gx + 16, size.y - 4), Vector2(gx, size.y - 4)]), Color(1, 1, 1, 0.22 * sin(glow / 0.7 * PI)))
-		draw_string(Kit.sans(), Vector2(x, 20), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("4a2f0e", e)); draw_string(Kit.sans(true), Vector2(x, 38), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("231605", e)); return
-	draw_style_box(Kit.flat(Color(Color("48342a") if over else Color("2a1c15"), 0.86 if over else 0.62), 4, Color(Color("8f7459") if over else Color("6f5643"), 0.8)), r)
+		draw_string(Kit.sans(), Vector2(x, 20), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.ON_2, e)); draw_string(Kit.sans(true), Vector2(x, 38), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.ON, e)); return
+	draw_style_box(Kit.flat(Pal.HOVER if over else Color("18223f"), 7, Pal.GOLD if over else Pal.LINE), r)
 	draw_string(Kit.sans(), Vector2(x, 20), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.CREAM, e)); var w := _wide(b, false, 14); draw_string(Kit.sans(), Vector2(size.x - 13 - w, 38), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.MUTED, e))
-	var long := size.x - 26.0 - w - 12.0; PageBits.bar(self, Rect2(13, 30, long, 7), share * e, Color("d9b36c"))
+	var long := size.x - 26.0 - w - 12.0; PageBits.bar(self, Rect2(13, 30, long, 7), share * e, Color("6f9be0"))

@@ -1,14 +1,14 @@
 {
-	"about": "Upgrades for clicking the strongbox. follows: a click pays (1 + income a second x 0.006) to this power, times all the upgrades. So a rich hideout pays more for a click, but only the upgrades keep clicks ahead of the businesses. first: what each of the first crowbar levels multiplies a click by; step: every one after them; jump: what every fifth level multiplies by on top. price and growth: the first level, and how much more each one costs than the last. luck: step is the chance a level adds, pays is how many times as much a lucky click pays from which level on. hold: clicks a second while the mouse button is held.",
+	"about": "Upgrades for clicking the treasure chest. follows: a click pays (1 + income a second x 0.006) to this power, times all the upgrades. So a rich town pays more for a click, but only the upgrades keep clicks ahead of the businesses. first: what each of the first lockpick levels multiplies a click by; step: every one after them; jump: what every fifth level multiplies by on top. price and growth: the first level, and how much more each one costs than the last. luck: step is the chance a level adds, pays is how many times as much a lucky click pays from which level on. hold: clicks a second while the mouse button is held.",
 	"follows": 0.76,
 	"hold": 5,
 	"ups": [
 		{
-			"id": "crowbar", "name": "Crowbar", "line": "Every click on the strongbox pays more.", "now": "%s a click", "bonus": "×1.5 at level %d",
+			"id": "crowbar", "name": "Lockpick", "line": "Every click on the chest pays more.", "now": "%s a click", "bonus": "×1.5 at level %d",
 			"price": 13.0, "growth": 4.0, "first": [2.0, 1.6, 1.4], "step": 1.25, "every": 5, "jump": 1.5, "most": 10000
 		},
 		{
-			"id": "luck", "name": "Lucky clicks", "line": "Some clicks pay many times as much.", "now": "%s%% chance of %sx", "bonus": "Pays %sx at level %d", "none": "Opens at Crowbar level %d", "opens": 5,
+			"id": "luck", "name": "Lucky clicks", "line": "Some clicks pay many times as much.", "now": "%s%% chance of %sx", "bonus": "Pays %sx at level %d", "none": "Opens at Lockpick level %d", "opens": 5,
 			"price": 500.0, "growth": 100.0, "step": 0.02, "pays": [[0, 10.0], [5, 15.0], [10, 25.0]], "most": 10
 		}
 	]

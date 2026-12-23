@@ -38,7 +38,7 @@ func open(k: String, arg: Variant = null) -> void:
 		"company": _company()
 		"settings": _settings()
 		"class": (game.feature("crew") as Crew).classes(self)
-		"rebuild": _rebuild()
+		"rebuild": var p := PrestigePage.new(); body.add_child(p); p.setup(game, self)
 		"away": _away(arg)
 		"lit": _lit(arg)
 	for f in game.features: f.panel(k, body, self)
@@ -81,7 +81,7 @@ func _page(p: Dictionary, box: Control, title := "") -> void:
 		var r := Kit.row(8)
 		for i in 2:
 			var c: String = ["a", "b"][i]; var b := Kit.button(p.options[i], "soft", 14); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(func() -> void: wants.emit("pattern", [int(p.n) % 12, c])); r.add_child(b)
-			if p.pick == c: var s := Kit.flat(Color("5c4536"), 4, Color("d3b277"), 14, 6); s.set_border_width_all(2); b.add_theme_stylebox_override("normal", s); b.text = "✓  " + b.text        # chosen, and still yours to change
+			if p.pick == c: var s := Kit.flat(Pal.HOVER, 4, Pal.GOLD, 14, 6); s.set_border_width_all(2); b.add_theme_stylebox_override("normal", s); b.text = "✓  " + b.text        # chosen, and still yours to change
 			elif p.pick != "": Kit.paint(b, "quiet")
 		v.add_child(r)
 	box.add_child(v)
@@ -102,13 +102,7 @@ func _scroll(inner: Control, tall: float) -> ScrollContainer:
 
 func _thin_bar(bar: ScrollBar) -> void:
 	bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new()); var wide := bar is HScrollBar
-	for n in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(n, Kit.flat(Color("56453c"), 3, Color.TRANSPARENT, 0 if wide else 3, 2 if wide else 0))
-
-
-# ---- moving the hideout
-
-func _gain() -> int:
-	var r := game.rules; return int(round(((1.0 + 0.05 * r.insight_total()) / (1.0 + 0.05 * r.insight) - 1.0) * 100.0))
+	for n in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(n, Kit.flat(Pal.LINE, 3, Color.TRANSPARENT, 0 if wide else 3, 2 if wide else 0))
 
 
 ## As many levels as you can afford, stopping at the next doubling.
@@ -119,50 +113,23 @@ static func buy_count(r: Rules, k: int) -> int:
 	return n
 
 
-## What you gain, what you keep and what you lose. Then the plans side by side: one click, and the hideout has moved.
-func _rebuild() -> void:
-	var r := game.rules; var perks: Perks = game.feature("perks"); var w: Dictionary = perks.data.words; var mine: Dictionary = Hud.words.move; custom_minimum_size.x = 792; _head(mine.title)
-	var top := Kit.row(14); top.alignment = BoxContainer.ALIGNMENT_CENTER; var gain := Kit.text("", 42, Pal.EMBER, "serif"); var exp_ := Kit.text("+%d" % int(perks.data.experience), 42, Pal.CREAM, "serif")
-	for q: Array in [[gain, mine.income], [exp_, mine.exp]]:
-		if q[0] == exp_: top.add_child(Kit.gap(22))
-		var t := Kit.text(q[1], 16, Pal.CREAM.darkened(0.06)); t.size_flags_vertical = SIZE_SHRINK_CENTER; top.add_child(q[0]); top.add_child(t)
-	body.add_child(PageBits.box(top, 16, 8)); live.append(func() -> void: gain.text = _percent(_gain()))
-	var facts := Kit.row(24); body.add_child(facts); _fact(facts, w.keep).text = w.keep_perks if perks.spent() > 0 else w.keep_all; _fact(facts, w.lose).text = w.lose_some if r.keep_share > 0.0 or r.start_built > 0 else w.lose_all; perks.say_way_back(_fact(facts, w.time))
-	var two := int(perks.levels.second) > 0; body.add_child(Kit.rule()); body.add_child(Kit.text(w.pick_two if two else w.pick, 16, Pal.CREAM, "bold")); var grid := PageBits.Tiles.new(3, 206.0, 12.0); body.add_child(grid); var all: Array[Control] = []
-	for i in 3:
-		var p: Dictionary = game.content.plans[i]; var on := two and perks.second == i + 1; var b := Button.new(); b.mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.card(b, on); all.append(b); var v := Kit.col(0); v.add_child(PageBits.Medal.new(["small", "best", "tag"][i], 58.0)); v.add_child(Kit.gap(0, 7))
-		v.add_child(PageBits.centred(Kit.wrap(p.title, 16, Pal.CREAM, "bold"))); v.add_child(Kit.gap(0, 2)); v.add_child(PageBits.centred(Kit.wrap(p.effect, 14, Pal.MUTED))); v.add_child(PageBits.down()); v.add_child(PageBits.mark(mine.picked, true) if on else PageBits.mark(mine.choose_two if two else mine.choose, false, not two)); PageBits.fill(b, v, 14, 12)
-		b.pressed.connect(func() -> void:
-			if two and perks.second in [0, i + 1]: perks.second = 0 if perks.second == i + 1 else i + 1; open("rebuild")
-			else: wants.emit("rebuild", i + 1))
-	grid.put(all)
-	for f in live: f.call()
-
-
-## "+1,368%", and from a hundred times as much on "×24.0 K".
-static func _percent(x: int) -> String: return "+%s%%" % Goals.count(x) if x < 10000 else "×" + Game.fmt(x / 100.0 + 1.0)
-
-
-func _fact(row: Control, name_: String) -> Label:
-	var v := Kit.col(1); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_stretch_ratio = 1.0; v.custom_minimum_size.x = 200; v.add_child(Kit.text(name_, 14, PageBits.GOLD, "bold")); var b := Kit.wrap("", 15, Pal.CREAM); v.add_child(b); row.add_child(v); return b
-
-
 # ---- the gang
 
 func _company() -> void:
-	_head("Your gang", Hud.words.gang_panel.sub); (game.feature("crew") as Crew).people(game.members(), self)
+	if (game.feature("hall") as Hall).page(self): return
+	_head("Your guild", Hud.words.gang_panel.sub); (game.feature("crew") as Crew).people(game.members(), self)
 
 
 # ---- moments
 
 ## The gang at the hideout, and what it has made while you were gone.
 func _away(a: Dictionary) -> void:
-	var w: Dictionary = Hud.words.away; custom_minimum_size.x = 560; body.add_theme_constant_override("separation", 0); var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Color("1d1410"), 2, Color("6f5643"), 1, 1)); frame.add_child(PageBits.Homecoming.new(game, Vector2(510, 148))); body.add_child(frame); body.add_child(Kit.gap(0, 14))
+	var w: Dictionary = Hud.words.away; custom_minimum_size.x = 560; body.add_theme_constant_override("separation", 0); var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Pal.DEEP, 2, Pal.LINE, 1, 1)); frame.add_child(PageBits.Homecoming.new(game, Vector2(510, 148))); body.add_child(frame); body.add_child(Kit.gap(0, 14))
 	body.add_child(PageBits.centred(Kit.text(game.content.ui.away_title, 34, Pal.CREAM, "serif"))); body.add_child(PageBits.centred(Kit.text(w.sub % Perks.about(a.hours * 3600.0), 15, Pal.MUTED))); body.add_child(Kit.gap(0, 14)); body.add_child(PageBits.centred(Kit.text(w.made, 15, Pal.CREAM)))
 	var h := Kit.row(14); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(Kit.Bundle.new(1.15)); var sum := Kit.text("+" + Kit.cash(a.supplies), 48, Pal.EMBER, "serif"); h.add_child(sum); body.add_child(h); body.add_child(Kit.gap(0, 14))
 	var b := Kit.button("Continue", "go", 17); b.custom_minimum_size.y = 46; b.pressed.connect(shut); body.add_child(b)
 	if not game.settings.motion: return
-	sum.custom_minimum_size.x = sum.get_minimum_size().x; sum.text = "+$0"; sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var t := sum.create_tween(); t.tween_interval(0.3); t.tween_method(func(x: float) -> void: sum.text = "+" + Kit.cash(x), 0.0, float(a.supplies), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); t.tween_callback(func() -> void: wants.emit("sound", "coin"))
+	sum.custom_minimum_size.x = sum.get_minimum_size().x; sum.text = "+" + Kit.cash(0.0); sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var t := sum.create_tween(); t.tween_interval(0.3); t.tween_method(func(x: float) -> void: sum.text = "+" + Kit.cash(x), 0.0, float(a.supplies), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); t.tween_callback(func() -> void: wants.emit("sound", "coin"))
 
 
 ## How the mystery ends, after the last job.
@@ -209,7 +176,8 @@ func _pick(box: Control, name_: String, opts: Array, now_: int, key: String, val
 	var h := Kit.row(4); var l := Kit.text(name_, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); h.add_child(Kit.push()); h.add_child(PageBits.Choice.new(opts, now_, func(i: int) -> void: wants.emit("set", [key, values[i]]))); box.add_child(h)
 
 
-## Behind a page: dark boards from edge to edge, with a thin light line on top.
+## Behind a page: deep navy from edge to edge, a thin gold line on top and a little light below it.
 class Backing extends StyleBox:
 	func _draw(ci: RID, r: Rect2) -> void:
-		RenderingServer.canvas_item_add_rect(ci, r, Color("1c130f")); RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(r.size.x, 2)), Color("6f5643")); RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([r.position + Vector2(0, 2), r.position + Vector2(r.size.x, 2), r.position + Vector2(r.size.x, 60), r.position + Vector2(0, 60)]), PackedColorArray([Color(0.30, 0.19, 0.12, 0.35), Color(0.30, 0.19, 0.12, 0.35), Color(0.30, 0.19, 0.12, 0.0), Color(0.30, 0.19, 0.12, 0.0)]))
+		RenderingServer.canvas_item_add_rect(ci, r, Pal.PAGE); RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(r.size.x, 1)), Color(Pal.GOLD, 0.75)); var a := Color(0.34, 0.45, 0.82, 0.16); var b := Color(a, 0.0); var x := r.position; var e := r.end.x
+		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([x + Vector2(0, 1), Vector2(e, x.y + 1), Vector2(e, x.y + 90), x + Vector2(0, 90)]), PackedColorArray([a, a, b, b]))

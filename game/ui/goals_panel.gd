@@ -53,7 +53,7 @@ class All extends Button:
 		var f := Kit.sans(); while f.get_string_size(pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > most - 32.0 and pay.contains(", "): pay = pay.left(pay.rfind(", "))
 		if word == a and pay == b: return
 		a = word; b = pay; custom_minimum_size = Vector2(maxf(200.0, 32.0 + f.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x), 54); queue_redraw()
-	func _draw() -> void: draw_string(Kit.sans(true), Vector2(0, 23), a, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("231605")); draw_string(Kit.sans(), Vector2(0, 42), b, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("4a2f0e"))
+	func _draw() -> void: draw_string(Kit.sans(true), Vector2(0, 23), a, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Pal.ON); draw_string(Kit.sans(), Vector2(0, 42), b, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Pal.ON_2)
 
 
 ## What to do, how far you are, and what it pays.
@@ -73,12 +73,12 @@ class Row extends Control:
 		return z
 	func show_goal() -> void:
 		var x := goals.goal(t); var p := goals.reward_text(goals.reward(t)); button.visible = x.done; if p == pay and x.hash() == g.hash(): return
-		var other: bool = g.is_empty() or x.goal != g.goal; g = x; pay = p; meter.tint(Pal.EMBER if x.done else Color("c9a56a")); medal.tint(Color("ffc97c") if x.done else PageBits.GOLD); meter.size.x = _long(); meter.put(x.share, other); queue_redraw()
+		var other: bool = g.is_empty() or x.goal != g.goal; g = x; pay = p; meter.tint(Pal.EMBER if x.done else Pal.GOLD); medal.tint(Pal.EMBER if x.done else PageBits.GOLD); meter.size.x = _long(); meter.put(x.share, other); queue_redraw()
 	func flash() -> void: if goals.game.settings.motion: shine = 1.0; set_process(true); z_index = 1
 	func _process(d: float) -> void: shine = maxf(0.0, shine - d / 0.8); queue_redraw(); if shine <= 0.0: set_process(false); z_index = 0
 	func _draw() -> void:
 		if g.is_empty(): return
-		var r := Rect2(Vector2.ZERO, size); draw_style_box(PageBits.board(0, 0, Color("453021") if g.done else PageBits.BOARD, Color("d9a45c") if g.done else Color("4d3a2f")), r); var wide := size.x - LEFT - 12.0
+		var r := Rect2(Vector2.ZERO, size); draw_style_box(PageBits.board(0, 0, Pal.HOVER if g.done else PageBits.BOARD, Pal.GOLD if g.done else Pal.LINE), r); var wide := size.x - LEFT - 12.0
 		draw_string(Kit.sans(true), Vector2(LEFT, 32), g.says, HORIZONTAL_ALIGNMENT_LEFT, -1, fit(g.says, wide), Pal.CREAM); draw_string(Kit.sans(), Vector2(0, 54), goals.progress(g), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 14.0, 14, Pal.CREAM if g.done else Pal.MUTED)
 		var base := size.y - 22.0; draw_string(Kit.sans(), Vector2(14, base), goals.ui.pays, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.MUTED); var room := size.x - LEFT - (ASK + 22.0 if g.done else 12.0); var f := Kit.sans(true)
 		if f.get_string_size(pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x <= room: draw_string(f, Vector2(LEFT, base), pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PageBits.GOLD)

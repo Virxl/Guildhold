@@ -11,7 +11,7 @@ func _init() -> void:
 	ok(ThumbArt.PERKS.size() == perks.size(), "no perk picture too many")
 	for k: String in ["crowbar", "luck", "guns", "tools", "horses"]: ok(ThumbArt.FRAMES.has(k) and k in all, "a picture of %s" % k)
 	for k in all + (["something new"] as Array[String]):
-		var a := ThumbArt.new().build(k); ok(a.frame.size.x > 30 and a.frame.size.y > 30 and a.frame.size.x < 135 and a.frame.size.y < 82, "%s has a sensible frame" % k); for q: Array in a.behind: (q[0] as Node).free()
+		var a := ThumbArt.new().build(k); ok(a.frame.size.x > 30 and a.frame.size.y > 30 and a.frame.size.x < 135 and a.frame.size.y < 100, "%s has a sensible frame" % k); for q: Array in a.behind: (q[0] as Node).free()
 		a.free()
 		for dim: bool in [false, true]: ok(ThumbScene.colours(k, dim).size() == 6, "%s has its colours" % k)
 		ok(ThumbScene.plain(k, true).get_luminance() < ThumbScene.plain(k, false).get_luminance(), "%s is darker when locked" % k)

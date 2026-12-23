@@ -14,7 +14,7 @@ var ready_ := false
 
 func setup(p: Perks, to: Panels) -> void:
 	perks = p; panels = to; var w: Dictionary = p.data.words; var mine: Dictionary = Hud.words.move; add_theme_constant_override("separation", 12); to.custom_minimum_size.x = 920; to._head(mine.perk_head, " "); var head := to.body.get_child(-1); to.body.move_child(head, 0); sub = head.get_child(0).get_child(1)
-	bar = to._scroll(grid, 0.0); add_child(bar); ready_ = p.game.rules.can_renew(); var h := Kit.row(8); add_child(h)
+	bar = to._scroll(grid, 0.0); add_child(bar); ready_ = p.game.can_prestige(); var h := Kit.row(8); add_child(h)
 	if ready_: var back := Kit.button(w.back_rebuild, "soft", 14); back.custom_minimum_size.y = 36; back.pressed.connect(func() -> void: to.open("rebuild")); h.add_child(back)
 	h.add_child(Kit.push()); refund = Kit.button("", "quiet", 14); refund.pressed.connect(func() -> void: if perks.refund(): refresh()); h.add_child(refund); h.visible = ready_
 	refresh(); to.live.append(refresh)
@@ -29,7 +29,7 @@ func refresh() -> void:
 	if not new_.is_empty() or not gone.is_empty(): var all: Array[Control] = []; all.assign(cards); grid.put(all, perks.game.settings.motion); _room()
 	refund.visible = perks.can_refund(); if refund.visible: refund.text = d.words.refund % perks.spent()
 	for c in cards: c.refresh()
-	if perks.game.rules.can_renew() != ready_: ready_ = not ready_; panels.open.call_deferred("perks")
+	if perks.game.can_prestige() != ready_: ready_ = not ready_; panels.open.call_deferred("perks")
 
 
 func _room() -> void:
@@ -39,7 +39,7 @@ func _room() -> void:
 class Card extends PanelContainer:
 	var page: PerksPanel; var p: Dictionary; var pips: Pips; var line: Label; var buy := Kit.Buy.new(); var done: Control; var had := -1; var shine := 0.0
 	func _init(of: PerksPanel, perk: Dictionary) -> void:
-		page = of; p = perk; set_process(false); mouse_filter = MOUSE_FILTER_PASS; add_theme_stylebox_override("panel", PageBits.board(12, 11, Color("33241b"), Color("5b4637"))); var v := Kit.col(0); add_child(v); var h := Kit.row(11); v.add_child(h); var pic := Thumb.new(p.id, Vector2(72, 54)); pic.radius = 3.0; h.add_child(pic)
+		page = of; p = perk; set_process(false); mouse_filter = MOUSE_FILTER_PASS; add_theme_stylebox_override("panel", PageBits.board(12, 11, Pal.CARD, Pal.LINE)); var v := Kit.col(0); add_child(v); var h := Kit.row(11); v.add_child(h); var pic := Thumb.new(p.id, Vector2(72, 54)); pic.radius = 3.0; h.add_child(pic)
 		var t := Kit.col(4); t.size_flags_horizontal = SIZE_EXPAND_FILL; t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t); var name_ := Kit.wrap(p.name, 15, Pal.CREAM, "bold"); name_.add_theme_constant_override("line_spacing", -2); t.add_child(name_); pips = Pips.new(p.price.size()); t.add_child(pips); v.add_child(Kit.gap(0, 7)); line = Kit.wrap("", 14, Pal.MUTED); line.add_theme_constant_override("line_spacing", -1); v.add_child(line); v.add_child(PageBits.down())
 		buy.custom_minimum_size = Vector2(0, 34); buy.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_child(buy); done = PageBits.mark(Hud.words.move.perk_spent, true); v.add_child(done); buy.pressed.connect(_take)
 	func _take() -> void:
@@ -60,4 +60,4 @@ class Pips extends Control:
 	var many := 3; var n := 0
 	func _init(m: int) -> void: many = m; custom_minimum_size = Vector2(m * 20.0, 6); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_horizontal = SIZE_SHRINK_BEGIN
 	func put(x: int) -> void: n = x; queue_redraw()
-	func _draw() -> void: for i in many: draw_style_box(Kit.flat(PageBits.GOLD if i < n else PageBits.DEEP, 3, PageBits.GOLD if i < n else Color("6f5643")), Rect2(i * 20.0, 0, 16, 6))
+	func _draw() -> void: for i in many: draw_style_box(Kit.flat(PageBits.GOLD if i < n else PageBits.DEEP, 3, PageBits.GOLD if i < n else Pal.LINE), Rect2(i * 20.0, 0, 16, 6))

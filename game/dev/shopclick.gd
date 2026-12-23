@@ -13,9 +13,9 @@ func tidy(what: String) -> void:
 	for c: ShopCard in all:
 		right = maxf(right, c.position.x + c.size.x); var in_ := c.size.x - ShopCard.PAD * 2.0
 		for o: ShopCard in all: if o != c and Rect2(o.position, o.size).intersects(Rect2(c.position, c.size)): clash += 1; print("DONE clash ", c.id, c.position, c.home, " ", o.id, o.position, o.home)
-		var a := c.line(); if ShopCard.wide(a) + ShopCard.wide(c.gain, true) + 5.0 > in_: long += "%s: %s %s; " % [c.id, a, c.gain]
-		if ShopCard.wide(c.many) + ShopCard.wide(c.cost, true) + 22.0 > c.size.x - 12.0: long += "%s: %s %s; " % [c.id, c.many, c.cost]
-		if ShopCard.wide(c.note) > in_ * (1.0 if c.state == ShopCard.LATER else 0.6) or (c.kind != "perks" and ShopCard.wide(c.title, true, 15) > in_) or (c.best and ShopCard.wide(c.badge, true) + ShopCard.wide(Shop.words.best) + 52.0 > c.size.x): long += c.id + "; "
+		var a := c.line(); if ShopCard.wide(a) + (ShopCard.COIN if c.money else 0.0) + ShopCard.wide(c.gain, true) + 5.0 > in_: long += "%s: %s %s; " % [c.id, a, c.gain]
+		if ShopCard.wide(c.many) + ShopCard.wide(c.cost, true) + (0.0 if c.kind == "perks" else 17.0) + 24.0 > c.size.x - 12.0: long += "%s: %s %s; " % [c.id, c.many, c.cost]
+		if ShopCard.wide(c.note) > in_ * (1.0 if c.state == ShopCard.LATER else 0.6) or (c.kind != "perks" and ShopCard.wide(c.title, true, 15) > in_) or (c.best and ShopCard.wide(c.badge, true) + ShopCard.wide(Shop.words.best, true) + 56.0 > c.size.x): long += c.id + "; "
 	ok(clash == 0, what + ": no card lies on another"); ok(long == "", what + ": every word fits " + long); ok(all.size() < shop().cols or absf(right - Shop.SIDE - shop().room.x) < 1.5, "%s: the grid is as wide as the page (%s of %s)" % [what, right, shop().room.x])
 	ok(main.panels.get_global_rect().grow(1.0).encloses(Rect2(shop().global_position, shop().size)), what + ": the page fits"); ok(all.filter(func(c: ShopCard) -> bool: return c.best).size() <= 1, what + ": one best buy at the most")
 func yard(l: Array, moves := 0) -> void:
@@ -55,11 +55,19 @@ func _ready() -> void:
 	shop().roll.go(0.0, false); shop().point("s18"); await wait(0.9); ok(seen(card("s18")), "a card is brought into view"); shop().point("nothing"); main.set_process(false); shop().want("s19"); await wait(0.9); ok(seen(card("s19")) and card("s19").asked, "so is the one the step asks for"); main.set_process(true); shop().want(""); ok(not card("s19").asked, "and the mark goes away")
 	# all of it, with perks and the way out
 	r.insight = 40; r.tools = 0; await yard([330, 315, 300, 285, 270, 255, 240, 225, 210, 195, 180, 165, 150, 135, 120, 105, 90, 75, 60, 45], 7); clicks.levels.crowbar = 48; r.bank = r.rate() * 80.0; r.life = 1.0; await calm(); await tidy("everything open"); ok(shop().cards.size() == clicks.list().size() + 23 + shop().goods.perks.data.perks.size(), "perks join the grid"); await press("long"); ok(int(shop().goods.perks.levels.long) == 1 and card("long").badge == "1 of 3", "a perk is learned with one click: %s, %s" % [shop().goods.perks.levels.long, card("long").badge])
-	r.life = 1e40; await calm(); await calm(); ok(shop().move != null, "the hideout can move"); shop().roll.go(0.0, false); await wait(0.5); await tidy("with the way to a new hideout"); await click(mid(shop().move)); await wait(0.3); var over: Panels = main.pop if main.big else main.panels; ok(over.kind == "rebuild", "which leads to the question: %s, %s" % [over.kind, get_viewport().gui_get_hovered_control()]); over.shut(); if not main.big: main._toggle("yard")
+	r.rank = 1; raid.stars.assign([1, 1, 1, 1]); await calm(); await calm(); ok(shop().move != null and not shop().move.ready_, "the next rank is shown"); await tidy("with the next rank"); raid.stars.assign([3, 3, 3]); await calm(); await calm(); ok(shop().move != null and shop().move.ready_, "the next rank is ready"); shop().roll.go(0.0, false); await wait(0.5); await tidy("with prestige ready"); await click(mid(shop().move)); await wait(0.3); var over: Panels = main.pop if main.big else main.panels; ok(over.kind == "rebuild", "which leads to the question: %s, %s" % [over.kind, get_viewport().gui_get_hovered_control()]); over.shut(); if not main.big: main._toggle("yard")
 	for big_: float in [1.0, 999.0]: r.insight = 0; r.bank = 9.99e17 * big_; ShopGoods.mode = "max"; await calm(); await tidy("large numbers")
 	# without animation, and how long it takes
 	g.settings.motion = false; ShopGoods.mode = "one"; r.bank = r.price(0) * 9.0; await wait(0.4); shop().roll.go(0.0); l = r.lv[0]; await press("s0"); ok(r.lv[0] == l + 1 and card("s0").scale == Vector2.ONE and shop().sky.words.is_empty() and not card("s0").is_processing(), "without animation it is simply bought: +%d %s %d" % [r.lv[0] - l, card("s0").scale, shop().sky.words.size()]); g.settings.motion = true
 	for m: String in ["next", "max"]:
 		ShopGoods.mode = m; shop().refresh(); var t := Time.get_ticks_usec(); for i in 100: r.bank *= 1.0001; shop().refresh()
-		var us := (Time.get_ticks_usec() - t) / 100.0; print("RESULT an update takes %d microseconds (%s)" % [us, m]); ok(us < 1500.0, "an update is quick")
+		var us := (Time.get_ticks_usec() - t) / 100.0; print("RESULT an update takes %d microseconds (%s)" % [us, m]); ok(us < 1500.0, "an update is quick"); if us >= 1500.0: _where()
 	print("RESULT %d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
+## Where the time of an update goes.
+func _where() -> void:
+	var by := {}; for c: ShopCard in shop().cards.values():
+		if not shop()._shown(c): continue
+		var t := Time.get_ticks_usec(); for i in 100: r.bank *= 1.0001; shop()._fill(c)
+		by[c.id] = (Time.get_ticks_usec() - t) / 100
+	var t := Time.get_ticks_usec(); for i in 100: r.bank *= 1.0001; r.best_buy()
+	print("RESULT best_buy %d, cards %s" % [(Time.get_ticks_usec() - t) / 100, by])

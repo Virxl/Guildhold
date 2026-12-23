@@ -66,7 +66,7 @@ func _take(choice: int) -> void:
 	game.touch(); if ev.now.is_empty(): return
 	var got := ev.take(choice); if got.is_empty(): return
 	var at := visitor.position; offer.shut(); visitor.go(true); main.sound.say("coin"); vista.strike(at + Vector2(-8, -28)); main.slow = 1.0
-	if got.supplies > 0.0: main._float("+$" + Events._n1(got.supplies), at + Vector2(-14, -62))
+	if got.supplies > 0.0: main._float("+" + Events._n1(got.supplies) + " gold", at + Vector2(-14, -62))
 
 
 ## Somebody at the road with an offer: who, what they say, and two buttons. Looks and sits like the speech of the crew.

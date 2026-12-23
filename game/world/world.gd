@@ -1,5 +1,5 @@
 class_name World extends Node2D
-## Everything above the bar: sky, hideout, the next target, people, the dust and the town behind it.
+## Everything above the bar: sky, guild town, the next boss, people, the mist and the town behind it.
 
 signal stone_clicked
 signal scene_line(title: String, line: String)
@@ -41,11 +41,11 @@ var front0 := 0.0          # where the dark waits
 class Ground extends Art:
 	var wide := 1920.0; var land := 0
 	func _draw() -> void:
-		var top: Color = [Color("a8794c"), Color("b0693f"), Color("8a6a52")][land]; var soil: Color = [Color("5c3828"), Color("632f22"), Color("4a3430")][land]
+		var top: Color = Vista.Hill.GRASS[land]; var soil: Color = Vista.Hill.DIRT[land].darkened(0.30)
 		var p := PackedVector2Array(); var x := 0.0
 		while x <= wide + 20: p.append(Vector2(x, G - 5.0 - 3.0 * sin(x * 0.011) - 2.0 * sin(x * 0.031))); x += 20.0
-		p.append(Vector2(wide + 20, H)); p.append(Vector2(0, H)); draw_colored_polygon(p, top.darkened(0.25))
-		box(0, G - 1, wide, H - G + 1, soil); var road := top.lerp(soil, 0.42); box(0, G - 2, wide, 11, road); box(0, G - 2, wide, 1.4, top.lightened(0.10)); box(0, G + 2.6, wide, 1.5, soil.lightened(0.02)); box(0, G + 6.4, wide, 1.5, soil.lightened(0.02))        # a dirt road with two wheel ruts
+		p.append(Vector2(wide + 20, H)); p.append(Vector2(0, H)); draw_colored_polygon(p, top.darkened(0.12))
+		box(0, G - 1, wide, H - G + 1, soil); var road := Vista.Hill.DIRT[land]; box(0, G - 2, wide, 11, road); box(0, G - 2, wide, 1.4, road.lightened(0.40)); box(0, G + 2.6, wide, 1.5, road.darkened(0.14)); box(0, G + 6.4, wide, 1.5, road.darkened(0.14))        # a dirt road with two wheel ruts
 		x = 0.0; var i := 0
 		while x < wide:
 			var w := 16.0 + 34.0 * Pal.hash1(i * 2.3); box(x, G + 0.4 + 5.0 * Pal.hash1(i * 5.1), 2.0 + 3.0 * Pal.hash1(i * 7.7), 1.2, road.lightened(0.16) if i % 3 > 0 else road.darkened(0.25)); x += w; i += 1
@@ -90,7 +90,7 @@ func _redraw_slow() -> void:
 func set_front(v: float) -> void: front = v; (dark.material as ShaderMaterial).set_shader_parameter("front", v)
 func set_lit(v: float) -> void:
 	lit = v; var m := sky.material as ShaderMaterial; m.set_shader_parameter("lit", v); m.set_shader_parameter("fire_x", tower_x)
-	var warm := Color.WHITE.lerp(Color(1.16, 1.05, 0.96), v); yard_front.modulate = warm; town.modulate = Color(0.90, 0.78, 0.76).lerp(Color(1.15, 1.02, 0.92), v); yard_back.modulate = Color(0.80, 0.66, 0.66).lerp(Color(0.86, 0.72, 0.70), v)
+	var warm := Color.WHITE.lerp(Color(1.06, 1.02, 0.96), v); yard_front.modulate = warm; town.modulate = Color(0.90, 0.95, 1.0).lerp(Color(1.08, 1.02, 0.94), v); yard_back.modulate = Color(0.88, 0.93, 0.99).lerp(Color(0.94, 0.94, 0.95), v)
 
 
 func set_motion(on: bool) -> void:
@@ -123,6 +123,7 @@ func set_yard(owned: int, instant := false) -> void:
 func set_people(list: Array) -> void:
 	for p in people: p.queue_free()
 	people.clear(); gang = list.duplicate()
+	if not list.is_empty(): Build.dye(list[0].cloak); if is_inside_tree(): get_tree().call_group("cloth", "set_self_modulate", Build.guild)
 	for i in list.size():
 		var m: Dictionary = list[i]; var p := Person.new().setup(m.name, m.cloak, m.flame, i, m.get("look", {}))
 		p.scale = Vector2.ONE * ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)); p.position = Vector2(tower_x * (0.10 + 0.085 * i), _floor(i)); p.z_index = i % 3; p.set_meta("zone", i % 3); folk.add_child(p); people.append(p)
@@ -212,13 +213,28 @@ func _process(d: float) -> void:
 		if p.wait <= 0 and absf(p.goal - p.position.x) <= 1.5: _next(p)
 
 
+## Sparks where something was hit. On the treasure chest it throws the lid up and coins out.
 func strike(at: Vector2) -> void:
+	if motion and not stations.is_empty() and at.distance_to(slot(0) + Vector2(-6, -18)) < 46.0:
+		stations[0].kick(); var room := 44 - get_tree().get_nodes_in_group("coins").size() if is_inside_tree() else 0
+		for i in mini(6, room): fx.add_child(Coin.new().throw(slot(0) + Vector2(randf_range(-18, 12), -32) * _size(0), ground + randf_range(-1, 5), _size(0)))
 	for i in 7:
 		var s := Pal.glow(at, 5, Pal.EMBER, 0.95); fx.add_child(s); var v := Vector2(randf_range(-26, 26), randf_range(-34, -8)); var a := s.create_tween()
 		a.tween_property(s, "position", at + v, 0.22).set_ease(Tween.EASE_OUT); a.tween_property(s, "position", at + v * Vector2(1.5, -0.2), 0.28); a.parallel().tween_property(s, "modulate:a", 0.0, 0.28); a.tween_callback(s.queue_free)
 
 
-## The raid as a show: see raid_show.gd. The people of the hideout are hidden while it goes on.
+## One gold coin on its way out of the chest.
+class Coin extends Build:
+	var v := Vector2.ZERO; var foot := 0.0; var age := 0.0; var hops := 0
+	func throw(at: Vector2, foot_: float, k: float) -> Coin: position = at; foot = foot_; scale = Vector2.ONE * k; v = Vector2(randf_range(-62, 62), randf_range(-150, -88)); add_to_group("coins"); return self
+	func _process(d: float) -> void:
+		age += d; v.y += 420.0 * d; position += v * d; scale.x = scale.y * (0.35 + 0.65 * absf(cos(age * 11.0)))
+		if position.y > foot and v.y > 0.0: position.y = foot; v = Vector2(v.x * 0.5, -v.y * 0.36); hops += 1
+		if hops > 1: modulate.a -= d * 4.0; if modulate.a <= 0.0: queue_free()
+	func _draw() -> void: coin(0, 0, 4.6)
+
+
+## The raid as a show: see raid_show.gd. The people of the town are hidden while it goes on.
 func play_raid(info: Dictionary, n: int, star: int) -> void:
 	if playing: return
 	playing = true; show_ = RaidShow.new(); add_child(show_); move_child(show_, fx.get_index() + 1); show_.begin(self, info, n, star, bags_left)

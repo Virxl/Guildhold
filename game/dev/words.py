@@ -11,6 +11,7 @@ SINCE = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
 
 FORBIDDEN = {
     "the old calendar": r"\bweek(s|ly|end|ends)?\b|\b(sun|mon|tues|wednes|thurs|fri|satur)days?\b|\bdeadlines?\b",
+    "the old west": r"\bgangs?\b|\bhideouts?\b|\bstrongbox|\bcrowbars?\b|\bguns?\b|\bcash\b|\$|\bsheriff|\brailroad|\btrains?\b|\bsaloon|\brob(s|bed|ber|bers|bery)?\b|\bpayroll|\boutlaw|\bposters? of\b|\bsmall jobs?\b|\btargets?\b|\bdollars?\b|\btelegra|\bcowboy|\bpistol|\brifle|\bmoonshine|\bgunsling|\bsafecrack|\bmov(e|es|ed|ing) the (hideout|town)\b",
     "old words": r"\bshifts?\b|\bgold bars?\b|\bfavou?rs?\b|\bheists?\b|\bjob plans?\b|\bscouting\b|\bgetaway\b|\beffort\b|\bmarks?\b|\bhalf an hour of\b",
     "a raid called a job": r"\b(this|the|our|your|last|next|big|a|week's) job\b",
     "a small job called a raid": r"\b(every|each) raid (earns|gives|pays)\b",
@@ -22,7 +23,7 @@ ALLOWED = {
     "talk.json player.1.remark.2.says": "a job as in work: Ada's aunt would have hired you",
 }
 # People, places and things in the stories that are not in the gang and have no town of their own.
-OTHERS = "Voss Chairman Gus Margaret M I God".split()
+OTHERS = "Harrow Gus Margaret M I God".split()
 SPOKEN = ("talk.json", "story.json", "first.json arrivals", "first.json opening", "content.json weeks")
 
 checks = 0

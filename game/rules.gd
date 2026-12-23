@@ -20,20 +20,18 @@ const TOO_SMALL: float = 0.05                # a purchase that adds less than th
 const WAIT_WEIGHT: float = 30.0               # how much a wait counts against a purchase when one is suggested
 const BULK_BANK_FRACTION: float = 0.05
 
-# Renewal
-const INSIGHT_UNIT: float = 3.0e7
-const INSIGHT_POW: float = 0.45
+# Prestige. It asks for boss stars, never for gold or time. Stars are not lost, so every rank comes once.
+const STARS_FOR: Array[int] = [4, 8, 12, 17, 22, 27, 32, 36]        # stars won in all for each rank
+const PRESTIGE_TIMES: float = 5.0            # each rank multiplies all income by this, for good
+const START_LEVEL: int = 1
+const OPEN_LEVEL: int = 10                   # the level of the businesses that are open from the start, see start_open
+
+# What old saves have from moving the hideout, before there was prestige. It goes on paying and never grows.
 const INSIGHT_BONUS: float = 0.05
-const FIRST_INSIGHT: int = 10
-const RENEWAL_FACTOR: float = 1.25
-const EARLY_RENEWAL_FACTOR: float = 3.0      # while insight still grows fast, wait for a rebuild worth having
-const MATURE_INSIGHT: float = 1.0e10
-const MOST_INSIGHT: float = 1.0e250          # a whole number, but kept as a float: an int ran full after some weeks, and moving did nothing any more
+const MOST_INSIGHT: float = 1.0e250
 
 const FIRST_BENCH_PRICE: float = 0.40        # hideouts from the first version, see _legacy
-const INSIGHT_OFFSET: int = 20
-const HEAD_START: float = 2.0
-const START_LEVEL: int = 1
+const HEAD_START: float = 0.0                # hours of income to begin with after a prestige
 
 # Away time
 const FULL_HOURS: float = 24.0
@@ -50,7 +48,7 @@ const JOB_PAYS: float = 180.0        # seconds of income each
 # Income for good, one step for every star won on a raid
 const TOOL_BONUS: float = 0.08
 
-# Renewal plans
+# The plans of old saves. Nobody can choose one any more; the one an old save has lasts until its first prestige.
 const PLAN_NONE: int = 0
 const PLAN_EARLY: int = 1
 const PLAN_HIGHEST: int = 2
@@ -99,6 +97,11 @@ var renewals: int = 0:
 		renewals = clampi(value, 0, MAX_COUNT)
 		_dirty = true
 
+var rank: int = 0:                           # how often you have prestiged, 0 to 8
+	set(value):
+		rank = clampi(value, 0, STARS_FOR.size())
+		_dirty = true
+
 var tools: int = 0:
 	set(value):
 		var clean: int = clampi(value, 0, MAX_COUNT)
@@ -132,8 +135,10 @@ var shift_factor: float = 1.0
 
 # Set by play/perks.gd. These are the ordinary values.
 var shift_room: float = float(JOB_HOLD)
-var start_hours: float = HEAD_START     # supplies to start with after a rebuild
-var start_built: int = 0                # how many of the furthest stations stay after a rebuild, at START_LEVEL
+var full_hours: float = FULL_HOURS       # away this long counts in full
+var start_hours: float = HEAD_START     # gold to start with after a prestige, in hours of income
+var start_built: int = 0                # how many of the furthest stations stay after a prestige, at START_LEVEL
+var start_open: int = 0                 # how many of the first stations are open from the start, at OPEN_LEVEL
 var keep_share: float = 0.0             # share of every station's levels that stays
 var plan2: int = 0:                     # a second plan at the same time
 	set(value):
@@ -361,7 +366,7 @@ func _refresh() -> void:
 	_normalise_levels()
 
 	_multiplier = _mul(
-		1.0 + INSIGHT_BONUS * insight,
+		_mul(1.0 + INSIGHT_BONUS * insight, _power(PRESTIGE_TIMES, rank)),
 		_power(1.0 + TOOL_BONUS, tools)
 	)
 
@@ -379,7 +384,7 @@ func _refresh() -> void:
 		if _level_prices[k] >= MAX_VALUE:
 			_prices[k] = MAX_VALUE
 		else:
-			_prices[k] = _mul(_level_prices[k], discount * _cheaper[k] * (FIRST_BENCH_PRICE if _legacy and renewals == 0 and k == 3 else 1.0))
+			_prices[k] = _mul(_level_prices[k], discount * _cheaper[k] * (FIRST_BENCH_PRICE if _legacy and not begun_again() and k == 3 else 1.0))
 
 	_top = 0
 	var most: float = 0.0
@@ -551,8 +556,8 @@ func earn(seconds: float) -> float:
 
 func counted_away_hours(h: float) -> float:
 	var hours: float = _safe_float(h)
-	var full: float = minf(hours, FULL_HOURS)
-	var slow: float = maxf(0.0, minf(hours, SLOW_UNTIL) - FULL_HOURS)
+	var full: float = minf(hours, full_hours)
+	var slow: float = maxf(0.0, minf(hours, SLOW_UNTIL) - full_hours)
 	return full + SLOW_RATE * slow
 
 
@@ -582,47 +587,39 @@ func use_charges() -> Dictionary:
 	return {"count": count, "supplies": earn(float(count) * JOB_PAYS * shift_factor)}
 
 
-func insight_total() -> float:
-	if life <= 0.0:
-		return 0.0
-
-	var total: float = pow(life / INSIGHT_UNIT, INSIGHT_POW)
-	return floorf(minf(total, MOST_INSIGHT))
+## Whether this is not the first town any more: it has been prestiged, or moved in an old save.
+func begun_again() -> bool:
+	return rank > 0 or renewals > 0
 
 
-func can_renew() -> bool:
-	var total: float = insight_total()
-
-	if renewals == 0:
-		return total >= FIRST_INSIGHT and total > insight
-
-	var factor: float = EARLY_RENEWAL_FACTOR if insight < MATURE_INSIGHT else RENEWAL_FACTOR
-	var required: float = ceilf(factor * (float(INSIGHT_OFFSET) + insight)) - float(INSIGHT_OFFSET)
-	return total >= required and total > insight
+## How many ranks this many stars are worth.
+static func rank_for(stars: int) -> int:
+	var out: int = 0
+	while out < STARS_FOR.size() and stars >= STARS_FOR[out]:
+		out += 1
+	return out
 
 
-## What the yard would start with if it were rebuilt now.
+## The gold a prestige would start with now.
 func start_supplies() -> float:
 	return _mul(rate(), start_hours * SECONDS_PER_HOUR)
 
 
-func renew(new_plan: int = PLAN_NONE) -> bool:
-	if new_plan < PLAN_NONE or new_plan > PLAN_DISCOUNT:
+## Gold and businesses begin again. Ask Game.prestige for all of it.
+func prestige(to: int) -> bool:
+	if to <= rank or to > STARS_FOR.size():
 		return false
-	if not can_renew():
-		return false
-
 	var starting_bank: float = start_supplies()
-	var new_insight: float = insight_total()
-
-	insight = new_insight
-	renewals = mini(renewals + 1, MAX_COUNT)
-	plan = new_plan
+	rank = to
+	plan = PLAN_NONE
+	plan2 = PLAN_NONE
 
 	for k: int in range(STATIONS):
 		var kept: int = floori(float(mini(lv[k], lv[k] - _ahead(k))) * keep_share)
 		if k > best - start_built:
 			kept = maxi(kept, mini(START_LEVEL, lv[k]))
+		if k < start_open:
+			kept = maxi(kept, OPEN_LEVEL)
 		lv[k] = kept
 	lv[0] = maxi(lv[0], 1)
 	_scale.fill(1.0)
@@ -644,6 +641,7 @@ func to_dict() -> Dictionary:
 		"lv": Array(lv),
 		"insight": insight,
 		"renewals": renewals,
+		"rank": rank,
 		"tools": tools,
 		"best": best,
 		"marks": marks,        # gold bars, from before raids gave stars. Kept, but nothing uses them
@@ -665,6 +663,7 @@ func from_dict(d: Variant) -> Rules:
 	life = _read_number(data.get("life", 0.0))
 	insight = _read_number(data.get("insight", 0))
 	renewals = _read_count(data.get("renewals", 0))
+	rank = _read_count(data.get("rank", 0), STARS_FOR.size())
 	tools = _read_count(data.get("tools", 0))
 	marks = _read_number(data.get("marks", 0.0))
 	charges = _read_number(data.get("charges", 0.0))

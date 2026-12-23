@@ -3,7 +3,7 @@ extends Node
 var main: Node; var g: Game; var raid: Raid; var tag := ""
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func snap(n: String, t := 0.7) -> void: await wait(t); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/p_%s%s.png" % [n, tag])
-## A hideout with past targets behind it, and the three strengths at these shares of what the next one asks for.
+## A town with past targets behind it, and the three strengths at these shares of what the next one asks for.
 func stand(past: int, shares: Array, crew := 11) -> void:
 	main.over().shut(false); var r := g.rules; r.tools = 0; g.crew = crew; g.road.clear(); raid.reset(); g.patterns.fill("")
 	for k in 20: r.lv[k] = maxi(0, 40 - k * 6 + past * 5) if k < 4 + past else 0

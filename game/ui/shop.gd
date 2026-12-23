@@ -55,15 +55,17 @@ func _back() -> void: await get_tree().process_frame; if is_instance_valid(roll)
 
 # ---- the grid
 
-func _now() -> Array: return [game.rules.can_renew(), (game.feature("raid") as Raid).open(), goods.businesses(cols), game.rules.renewals > 0]
+func _now() -> Array: return [0 if not (game.feature("raid") as Raid).open() and game.rules.rank == 0 else 2 if game.can_prestige() else 1 if game.prestige_need() > 0 else 0, (game.feature("raid") as Raid).open(), goods.businesses(cols), game.rules.begun_again()]
 
 
 ## Puts every card in its place. Sections that fit beside each other share a row.
 func _build() -> void:
 	var first := shape.is_empty(); shape = _now(); var y := TOP; var at := 0; var all := {}; bands = []; var slide: bool = not first and game.settings.motion; var from := roll.scroll_vertical; var stay := 0.0
-	if shape[0] and move == null: move = ShopBits.Move.new(); sheet.add_child(move); move.size = Vector2(room.x, ShopBits.Move.TALL); move.position = Vector2(SIDE, TOP); move.pressed.connect(func() -> void: panels.open("rebuild")); stay = 1.0
-	elif not shape[0] and move: move.queue_free(); move = null; stay = -1.0
-	if move: y += ShopBits.Move.TALL + GAP
+	var was := move.size.y + GAP if move else 0.0
+	if shape[0] > 0 and move == null: move = ShopBits.Move.new(); sheet.add_child(move); move.position = Vector2(SIDE, TOP); move.pressed.connect(func() -> void: panels.open("rebuild"))
+	elif shape[0] == 0 and move: move.queue_free(); move = null
+	if move: move.motion = game.settings.motion; move.fit(shape[0] == 2, room.x); move.put(game); y += move.size.y + GAP
+	stay = (move.size.y + GAP if move else 0.0) - was
 	var order: Array[ShopCard] = []
 	for s: Array in goods.list(cols):
 		var kind: String = s[0]; var ids: Array = s[1]; var joins := at > 0 and at + ids.size() <= cols
@@ -86,8 +88,8 @@ func _build() -> void:
 			c.home = to; all[id] = c; order.append(c); at += 1
 	for id: String in cards: if not all.has(id): cards[id].queue_free()
 	cards = all; y += ShopCard.TALL + 14.0; sheet.custom_minimum_size = Vector2(room.x + SIDE * 2.0, y); sheet.size = sheet.custom_minimum_size; _neighbours(order); sheet.queue_redraw(); head.queue_redraw(); _notes()
-	many.visible = game.rules.best >= 2 or game.rules.renewals > 0 or (game.feature("raid") as Raid).open()
-	if not first and from > 4 and stay != 0.0: _stay.call_deferred(from + stay * (ShopBits.Move.TALL + GAP + SECTION))        # what you were looking at does not move away
+	many.visible = game.rules.best >= 2 or game.rules.begun_again() or (game.feature("raid") as Raid).open()
+	if not first and from > 4 and stay != 0.0: _stay.call_deferred(from + stay)        # what you were looking at does not move away
 
 
 func _stay(y: float) -> void: await get_tree().process_frame; if is_instance_valid(roll): roll.go(y, false)
@@ -116,7 +118,7 @@ func refresh() -> void:
 	if _now() != shape and held == null and Time.get_ticks_msec() - last_press > 900: _build()        # nothing moves away from under a quick mouse
 	var was := ShopCard.brief; tick += 1; for c: ShopCard in cards.values(): if _shown(c): _fill(c)
 	if ShopCard.brief != was: for c: ShopCard in cards.values(): c.queue_redraw()
-	if move: move.motion = game.settings.motion; var gain := panels._gain(); move.put((words.move.line % [gain, goods.perks.data.experience]) if gain < 1000 else words.move.line_big % [Game.fmt(gain / 100.0 + 1.0), goods.perks.data.experience])
+	if move: move.put(game)
 	var b := int(game.rules.best_buy().k); var id := "s%d" % b if b >= 0 and game.rules.best >= 1 else ""; if wanted != "" and wanted != id: id = ""
 	for c: ShopCard in cards.values(): if c.best != (c.id == id): c.mark(c.id == id)
 	_notes()
@@ -216,6 +218,6 @@ static func _title(on: Control, x: float, y: float, s: String, note: String, z: 
 
 
 func _draw_edges() -> void:
-	var c := Color("1c130f") if panels.fixed != Vector2.ZERO else Color("271a13"); var none := Color(c, 0.0); var w := room.x + 6.0
+	var c := Pal.PAGE if panels.fixed != Vector2.ZERO else Pal.PANEL; var none := Color(c, 0.0); var w := room.x + 6.0
 	if roll.scroll_vertical > 2: over.draw_polygon(PackedVector2Array([Vector2(-6, HEAD), Vector2(w, HEAD), Vector2(w, HEAD + 14), Vector2(-6, HEAD + 14)]), PackedColorArray([c, c, none, none]))
 	if roll.scroll_vertical < roll.most() - 2.0: over.draw_polygon(PackedVector2Array([Vector2(-6, room.y - 20), Vector2(w, room.y - 20), Vector2(w, room.y), Vector2(-6, room.y)]), PackedColorArray([none, none, Color(c, 0.9), Color(c, 0.9)]))

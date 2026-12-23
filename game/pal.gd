@@ -1,24 +1,35 @@
 class_name Pal
-## Every colour and shared look in the game. One warm accent, used only for fire and for the thing to do next.
+## Every colour and shared look in the game. Deep navy panels with thin gold edges and cream words.
+## EMBER, the one bright gold, only marks what you can do now. Finished is GOOD (green), the best buy is BEST (blue), locked is grey.
 
-const INK := Color("150e0d")
-const PANEL := Color("221817")
-const LINE := Color("55413a")
-const CREAM := Color("f6e8cf")
-const MUTED := Color("d8c5b0")
-const FAINT := Color("ab9682")
-const EMBER := Color("ffb454")
-const GOOD := Color("bcd48f")
+const INK := Color("0b1020")         # the darkest: behind everything
+const DEEP := Color("0a0f1e")        # the groove of a bar, a field to write in
+const PAGE := Color("10172b")        # behind a page
+const PANEL := Color("161f39")       # a panel
+const CARD := Color("1e2949")        # a card on it
+const HOVER := Color("2a3862")       # and under the mouse
+const LINE := Color("3f4d7a")        # a thin edge
+const GOLD := Color("c9a662")        # the thin gold edge of what matters
+const GOLD_D := Color("7f7050")      # the same, quieter
+const GOLD_L := Color("f3dda8")      # gold words
+const CREAM := Color("f7efdc")
+const MUTED := Color("c6cde0")
+const FAINT := Color("97a2c0")
+const EMBER := Color("ffc24a")
+const ON := Color("2b1b04")          # words on bright gold
+const ON_2 := Color("553a0c")        # and the smaller ones
+const GOOD := Color("9fdc8a")
+const BEST := Color("7fc6ff")
 
 const WOOD := Color("6b4a33")
 const WOOD_D := Color("432e24")
 const WOOD_L := Color("97704c")
-const STONE := Color("8c6a58")
-const STONE_D := Color("5c4238")
-const STONE_L := Color("b99478")
-const IRON := Color("3a3032")
-const THATCH := Color("8a6b45")
-const ROOF := Color("6e3f34")
+const STONE := Color("8a93a3")
+const STONE_D := Color("59637a")
+const STONE_L := Color("bcc4d0")
+const IRON := Color("343b4c")
+const THATCH := Color("c09a55")
+const ROOF := Color("3f6ea3")
 
 const CLOAKS: Array[Color] = [Color("a8452f"), Color("4b6d80"), Color("8c7038"), Color("5d7a55"), Color("8a4f5c"), Color("bd7a3a"), Color("56607f"), Color("7e4a36"), Color("5f7f78"), Color("a88d58"), Color("6d4f6e"), Color("4a4442")]
 const FLAMES: Array[Color] = [Color("ffa63d"), Color("5fc4ff"), Color("ff6d57"), Color("a9ea62"), Color("dd84ff"), Color("ffd05e"), Color("7c9aff"), Color("ff8a34"), Color("5eecc4"), Color("ffe04d"), Color("b985ff"), Color("86e27a")]

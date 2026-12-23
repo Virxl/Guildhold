@@ -77,7 +77,7 @@ func _init() -> void:
 	g = yard(); e = ev(g); s0 = e.serial; for i in 3 * 3600: e.passed(1.0, i < 300)
 	ok(e.serial - s0 <= 2 and e.now.get("back", false), "left open for three hours: one cart, not twenty (%d)" % (e.serial - s0))
 	# rebuilding
-	g = yard(); e = ev(g); g.rules.life = 1e12; e.owed = {amount = 135.0 * g.rules.rate(), seconds = 135.0, left = 100.0}; e.boost = {kind = "grinder", k = 5, gain = 1.0, left = 60.0}; ok(g.renew(1), "rebuilt"); ok(e.owed.amount <= 135.0 * g.rules.rate() + 0.01 and g.rules.lv[e.boost.k] > 0, "what is owed shrinks with the yard"); var b3 := g.rules.bank; e.passed(50.0, true); ok(g.rules.bank >= b3, "and still pays")
+	g = yard(); e = ev(g); g.rules.life = 1e12; e.owed = {amount = 135.0 * g.rules.rate(), seconds = 135.0, left = 100.0}; e.boost = {kind = "grinder", k = 5, gain = 1.0, left = 60.0}; (g.feature("raid") as Raid).stars.assign([3, 1]); g.week_n = 2; ok(g.prestige(), "rebuilt"); ok(e.owed.amount <= 135.0 * g.rules.rate() + 0.01 and g.rules.lv[e.boost.k] > 0, "what is owed shrinks with the yard"); var b3 := g.rules.bank; e.passed(50.0, true); ok(g.rules.bank >= b3, "and still pays")
 	# quick and slow hands
 	var ends := []
 	for wait: float in [0.0, 100.0]:

@@ -1,5 +1,5 @@
 """
-Twelve Riders
+Guildhold
 The music and two longer sounds. The instruments are in make_sounds.py.
 
 Usage:
@@ -14,15 +14,14 @@ Output:
     44100 Hz stereo effects
     Signed 16-bit PCM WAV
 
-All of it is one or two steel-strung guitars, picked slowly, over a low bowed string
-that is only just there. No whistle, no drum.
+A small harp, a wooden flute and low bowed strings. Horns and a drum only in a raid.
 """
 
 import sys
 from pathlib import Path
 import numpy as np
 import make_sounds as s
-from make_sounds import put, pluck, sustain, rub, timber, frames, blank, edge, time
+from make_sounds import put, pluck, sustain, flute, horn, drum, rub, timber, frames, blank, edge, time
 
 rng = s.rng
 
@@ -35,20 +34,17 @@ rng = s.rng
 # ------------------------------------------------------------
 
 CHORDS = {k: v.split() for k, v in {
-    'Em':    'E2 B2 E3 G3 B3 E4',
-    'Em7':   'E2 B2 D3 G3 B3 E4',
-    'G':     'G2 B2 D3 G3 B3 D4',
-    'G/B':   '. B2 D3 G3 B3 D4',
-    'Cadd9': '. C3 E3 G3 D4 E4',
-    'C':     '. C3 E3 G3 C4 E4',
-    'D':     '. . D3 A3 D4 F#4',
-    'D/F#':  'F#2 A2 D3 A3 D4 F#4',
-    'Dsus':  '. A2 D3 A3 D4 G4',
-    'Am7':   '. A2 E3 G3 C4 E4',
-    'Am':    '. A2 E3 A3 C4 E4',
-    'Bm7':   '. B2 F#3 A3 D4 F#4',
-    'Fmaj7': '. . F3 A3 C4 E4',
-    'E5':    'E2 B2 E3 B3 . E4'
+    'D':    'D2 A2 D3 F#3 A3 D4',
+    'D/F#': 'F#2 D3 A3 D4 F#4',
+    'G':    'G2 D3 G3 B3 D4',
+    'A':    'A2 E3 A3 C#4 E4',
+    'A/C#': 'C#3 E3 A3 C#4 E4',
+    'Asus': 'A2 E3 A3 D4 E4',
+    'Bm':   'B2 F#3 B3 D4 F#4',
+    'F#m':  'F#2 C#3 F#3 A3 C#4',
+    'Em':   'E2 B2 E3 G3 B3 E4',
+    'C':    'C3 G3 C4 E4 G4',
+    'Am':   'A2 E3 A3 C4 E4'
 }.items()}
 
 
@@ -69,12 +65,14 @@ WALK  = 'b.3a.2a.'
 STEP  = 'b.2a3.a.'
 WALTZ = 'b.32..'
 AIRY  = 'b..2..'
+JIG   = 'b.32a3'
+LILT  = 'b.3a.2'
 
 
-def picked(x, bars, tune, seconds, level=.40, drone=.055, tight=.94):
+def picked(x, bars, tune, seconds, level=.40, drone=.055, tight=.94, lead='flute'):
     """
     bars: (chord, picking) for each bar, going round for ever.
-    tune: (bar, eighth, note, eighths it lasts), played by the second guitar.
+    tune: (bar, eighth, note, eighths it lasts), played by the flute, or by a second harp.
     """
     width = len(bars[0][1])
     n = len(bars)*width
@@ -117,9 +115,9 @@ def picked(x, bars, tune, seconds, level=.40, drone=.055, tight=.94):
         put(
             x,
             (bar*width+at)*step + rng.uniform(.010, .034),
-            pluck(note, min(4.4, long_*step+.55), .38),
-            level*rng.uniform(1.02, 1.16),
-            -.26, True
+            pluck(note, min(4.4, long_*step+.55), .38) if lead == 'harp' else flute(note, long_*step*.97+.10),
+            level*rng.uniform(1.02, 1.16)*(1.0 if lead == 'harp' else .40),
+            -.22, True
         )
 
     # The low string: one long bow for every two bars, each reaching into the next.
@@ -133,213 +131,220 @@ def picked(x, bars, tune, seconds, level=.40, drone=.055, tight=.94):
                 drone, -.06, True
             )
 
+            # and above it, further away, the third or fifth of the chord
+            high = [v for v in CHORDS[bars[i][0]] if v != '.'][-2]
+            put(
+                x, i*width*step - .3 + (seconds if i == 0 else 0),
+                sustain(high, min(2*width*step+1.2, .5*seconds)),
+                drone*.55, .34, True
+            )
+
     return x
 
 
 # ------------------------------------------------------------
-# THE HIDEOUT
-# "Dry Creek"
+# THE GUILD TOWN
+# "The Valley"
 #
-# E minor and G. 80 seconds, 20 bars of 4/4 at 60 beats a minute.
-# Four bars alone, then the second guitar says something short and leaves a gap.
+# D major. 72 seconds, 20 bars of 4/4. Four bars of harp, then the flute.
 # ------------------------------------------------------------
 
-DRY_CREEK = (
-    [('Em', OPEN), ('Em7', SLOW), ('Cadd9', OPEN), ('G', SLOW)]
-    + [('Em', ROLL), ('G', OPEN), ('D/F#', OPEN), ('Em', SLOW)]
-    + [('Cadd9', ROLL), ('G/B', OPEN), ('Am7', OPEN), ('D', SLOW)]
-    + [('Em', ROLL), ('Cadd9', ROLL), ('G', OPEN), ('D/F#', SLOW)]
-    + [('Cadd9', OPEN), ('G/B', SLOW), ('Am7', SLOW), ('Em', STILL)],
+VALLEY = (
+    [('D', OPEN), ('G', SLOW), ('D', OPEN), ('A', SLOW)]
+    + [('D', ROLL), ('A/C#', OPEN), ('Bm', ROLL), ('G', SLOW)]
+    + [('D', ROLL), ('G', OPEN), ('Em', OPEN), ('A', SLOW)]
+    + [('Bm', ROLL), ('G', ROLL), ('D/F#', OPEN), ('A', SLOW)]
+    + [('G', ROLL), ('A', OPEN), ('D', SLOW), ('D', STILL)],
     [
-        (4, 0, 'B4', 3), (4, 3, 'A4', 1), (4, 4, 'G4', 4),
-        (5, 2, 'A4', 2), (5, 4, 'B4', 4),
-        (6, 0, 'A4', 3), (6, 4, 'F#4', 4),
-        (7, 0, 'E4', 7),
+        (4, 0, 'F#4', 3), (4, 3, 'G4', 1), (4, 4, 'A4', 4),
+        (5, 0, 'E4', 3), (5, 4, 'A4', 4),
+        (6, 0, 'D5', 3), (6, 3, 'C#5', 1), (6, 4, 'B4', 4),
+        (7, 0, 'B4', 2), (7, 2, 'A4', 2), (7, 4, 'G4', 4),
 
-        (8, 2, 'G4', 2), (8, 4, 'E4', 4),
-        (9, 0, 'D4', 3), (9, 4, 'G4', 4),
-        (10, 0, 'A4', 3), (10, 3, 'G4', 1), (10, 4, 'E4', 4),
-        (11, 0, 'D4', 7),
+        (8, 0, 'F#4', 3), (8, 3, 'G4', 1), (8, 4, 'A4', 4),
+        (9, 0, 'B4', 4), (9, 4, 'D5', 4),
+        (10, 0, 'E5', 3), (10, 3, 'D5', 1), (10, 4, 'B4', 4),
+        (11, 0, 'A4', 7),
 
-        (12, 0, 'E5', 3), (12, 3, 'D5', 1), (12, 4, 'B4', 4),
-        (13, 2, 'D5', 2), (13, 4, 'B4', 2), (13, 6, 'G4', 2),
-        (14, 0, 'A4', 2), (14, 2, 'B4', 6),
-        (15, 2, 'A4', 6),
+        (12, 0, 'D5', 3), (12, 3, 'E5', 1), (12, 4, 'F#5', 4),
+        (13, 0, 'D5', 3), (13, 4, 'B4', 4),
+        (14, 0, 'A4', 3), (14, 3, 'B4', 1), (14, 4, 'A4', 2), (14, 6, 'F#4', 2),
+        (15, 0, 'E4', 7),
 
-        (16, 0, 'G4', 3), (16, 4, 'E4', 4),
-        (17, 0, 'D4', 6),
-        (18, 2, 'E4', 2), (18, 4, 'G4', 4),
-        (19, 0, 'E4', 8)
+        (16, 0, 'G4', 2), (16, 2, 'A4', 2), (16, 4, 'B4', 4),
+        (17, 0, 'A4', 2), (17, 2, 'G4', 2), (17, 4, 'E4', 4),
+        (18, 0, 'D4', 8)
     ]
 )
 
 
 # ------------------------------------------------------------
-# THE HIDEOUT, LATE
-# "Embers"
+# THE GUILD TOWN, LATE
+# "Lamplight"
 #
-# A minor. 96 seconds, 20 bars of 4/4 at 50 beats a minute.
-# The quietest one, for after dark. Many bars have only three notes in them.
+# B minor. 96 seconds, 20 bars of 4/4 at 50 beats a minute.
+# Two harps and nothing else, for after dark. Many bars have only three notes in them.
 # ------------------------------------------------------------
 
-EMBERS = (
-    [('Am', SLOW), ('Am7', STILL), ('Fmaj7', SLOW), ('C', STILL)]
-    + [('Am', OPEN), ('G/B', SLOW), ('C', OPEN), ('G', STILL)]
-    + [('Fmaj7', OPEN), ('C', SLOW), ('Dsus', SLOW), ('Am7', STILL)]
-    + [('Am', OPEN), ('Fmaj7', SLOW), ('C', OPEN), ('G', SLOW)]
-    + [('Fmaj7', SLOW), ('G/B', STILL), ('Am', SLOW), ('Am7', STILL)],
+LAMPLIGHT = (
+    [('Bm', SLOW), ('G', STILL), ('D', SLOW), ('A', STILL)]
+    + [('Bm', OPEN), ('F#m', SLOW), ('G', OPEN), ('D', STILL)]
+    + [('Em', OPEN), ('G', SLOW), ('Asus', SLOW), ('A', STILL)]
+    + [('Bm', OPEN), ('G', SLOW), ('D', OPEN), ('A', SLOW)]
+    + [('G', SLOW), ('A', STILL), ('Bm', SLOW), ('Bm', STILL)],
     [
-        (2, 4, 'A4', 4),
-        (3, 0, 'G4', 6),
-        (5, 2, 'D4', 2), (5, 4, 'E4', 2), (5, 6, 'G4', 2),
-        (6, 0, 'E4', 7),
-        (8, 2, 'A4', 3), (8, 5, 'C5', 3),
-        (9, 0, 'G4', 7),
-        (10, 3, 'A4', 2), (10, 5, 'G4', 3),
-        (11, 0, 'E4', 8),
-        (13, 0, 'C5', 3), (13, 3, 'A4', 5),
-        (14, 2, 'G4', 2), (14, 4, 'E4', 4),
-        (15, 2, 'D4', 6),
-        (16, 4, 'E4', 4),
-        (17, 0, 'D4', 6),
-        (18, 0, 'C4', 3), (18, 4, 'A3', 4)
+        (2, 4, 'F#4', 4),
+        (3, 0, 'E4', 6),
+        (5, 2, 'C#5', 2), (5, 4, 'A4', 4),
+        (6, 0, 'B4', 3), (6, 4, 'D5', 4),
+        (7, 0, 'A4', 7),
+        (8, 2, 'G4', 3), (8, 5, 'B4', 3),
+        (9, 0, 'D5', 7),
+        (10, 2, 'D5', 2), (10, 4, 'E5', 4),
+        (11, 0, 'C#5', 7),
+        (12, 0, 'D5', 3), (12, 3, 'C#5', 1), (12, 4, 'B4', 4),
+        (13, 0, 'G4', 6),
+        (14, 2, 'F#4', 2), (14, 4, 'A4', 4),
+        (15, 0, 'E4', 6),
+        (16, 0, 'D4', 3), (16, 4, 'G4', 4),
+        (17, 0, 'E4', 6),
+        (18, 0, 'D4', 3), (18, 3, 'C#4', 1), (18, 4, 'B3', 4)
     ]
 )
 
 
 # ------------------------------------------------------------
-# THE HIDEOUT, BUSY
-# "Two Horses"
+# THE GUILD TOWN, BUSY
+# "Market Day"
 #
-# G. 88 seconds, 24 bars of 4/4, about 65 beats a minute.
-# The thumb goes back and forth between two low strings, like walking a horse.
+# G major. 77 seconds, 32 bars of 6/8. An easy dance, never fast.
 # ------------------------------------------------------------
 
-TWO_HORSES = (
-    [('G', WALK), ('G', STEP), ('Cadd9', WALK), ('G', STEP)]
-    + [('Em7', WALK), ('Cadd9', STEP), ('D/F#', WALK), ('G', SLOW)]
-    + [('G', WALK), ('G/B', STEP), ('Cadd9', WALK), ('G', STEP)]
-    + [('Am7', WALK), ('Cadd9', STEP), ('Dsus', WALK), ('D/F#', SLOW)]
-    + [('Em', WALK), ('Bm7', STEP), ('Cadd9', WALK), ('G', STEP)]
-    + [('Am7', WALK), ('D/F#', STEP), ('G', OPEN), ('G', SLOW)],
-    [
-        (2, 0, 'E4', 2), (2, 2, 'G4', 2), (2, 4, 'A4', 4),
-        (3, 0, 'B4', 6),
-        (4, 2, 'B4', 1), (4, 3, 'A4', 1), (4, 4, 'G4', 4),
-        (5, 2, 'E4', 2), (5, 4, 'G4', 4),
-        (6, 0, 'A4', 3), (6, 4, 'F#4', 4),
-        (7, 0, 'G4', 7),
+def dance(start):
+    return [(start+b, at, note, long_) for b, at, note, long_ in [
+        (0, 0, 'G4', 2), (0, 2, 'B4', 1), (0, 3, 'D5', 3),
+        (1, 0, 'E5', 2), (1, 2, 'D5', 1), (1, 3, 'C5', 3),
+        (2, 0, 'B4', 2), (2, 2, 'A4', 1), (2, 3, 'G4', 3),
+        (3, 0, 'A4', 5),
+        (4, 0, 'G4', 2), (4, 2, 'B4', 1), (4, 3, 'D5', 3),
+        (5, 0, 'E5', 2), (5, 2, 'G5', 1), (5, 3, 'E5', 3),
+        (6, 0, 'D5', 2), (6, 2, 'C5', 1), (6, 3, 'A4', 3),
+        (7, 0, 'G4', 5)
+    ]]
 
-        (10, 0, 'G4', 2), (10, 2, 'A4', 2), (10, 4, 'D5', 4),
-        (11, 0, 'B4', 6),
-        (12, 2, 'C5', 2), (12, 4, 'A4', 4),
-        (13, 0, 'G4', 3), (13, 4, 'E4', 4),
-        (14, 0, 'D4', 3), (14, 4, 'G4', 4),
-        (15, 0, 'A4', 7),
 
-        (16, 0, 'B4', 3), (16, 3, 'A4', 1), (16, 4, 'G4', 4),
-        (17, 0, 'F#4', 3), (17, 4, 'D4', 4),
-        (18, 0, 'E4', 2), (18, 2, 'G4', 2), (18, 4, 'D5', 4),
-        (19, 0, 'B4', 6),
-        (20, 2, 'A4', 2), (20, 4, 'C5', 2), (20, 6, 'B4', 2),
-        (21, 0, 'A4', 3), (21, 4, 'F#4', 4),
-        (22, 0, 'G4', 8)
-    ]
+FIRST = [('G', JIG), ('C', LILT), ('G', JIG), ('Asus', WALTZ), ('G', JIG), ('C', LILT), ('Am', JIG), ('G', WALTZ)]
+
+MARKET = (
+    [('G', JIG), ('C', LILT), ('G', JIG), ('G', WALTZ)]
+    + FIRST
+    + [('Em', JIG), ('C', LILT), ('G', JIG), ('Am', WALTZ), ('Em', JIG), ('C', LILT), ('Am', JIG), ('G', WALTZ)]
+    + [('Em', LILT), ('C', JIG), ('G', LILT), ('G', WALTZ)]
+    + FIRST,
+    dance(4) + [
+        (12, 0, 'E5', 3), (12, 3, 'B4', 3),
+        (13, 0, 'C5', 2), (13, 2, 'D5', 1), (13, 3, 'E5', 3),
+        (14, 0, 'D5', 3), (14, 3, 'B4', 3),
+        (15, 0, 'A4', 5),
+        (16, 0, 'E5', 2), (16, 2, 'F#5', 1), (16, 3, 'G5', 3),
+        (17, 0, 'E5', 3), (17, 3, 'C5', 3),
+        (18, 0, 'D5', 2), (18, 2, 'C5', 1), (18, 3, 'A4', 3),
+        (19, 0, 'G4', 5)
+    ] + dance(24)
 )
 
 
 # ------------------------------------------------------------
 # THE TITLE
-# "Twelve Riders"
+# "Guildhold"
 #
-# E minor. 60 seconds, 16 bars of 3/4 at 48 beats a minute.
-# The same few notes come back at the end of the first job, in G.
+# D major. 60 seconds, 16 bars of 3/4 at 48 beats a minute.
+# The same few notes come back at the end of a raid.
 # ------------------------------------------------------------
 
-RIDERS = (
-    [('E5', AIRY), ('E5', WALTZ), ('Cadd9', AIRY), ('G', WALTZ)]
-    + [('Em', WALTZ), ('D/F#', WALTZ), ('G', WALTZ), ('Cadd9', AIRY)]
-    + [('Am7', WALTZ), ('Em', WALTZ), ('Cadd9', WALTZ), ('D/F#', WALTZ)]
-    + [('Em', WALTZ), ('Cadd9', AIRY), ('D/F#', AIRY), ('E5', AIRY)],
+GUILDHOLD = (
+    [('D', AIRY), ('D', WALTZ), ('G', WALTZ), ('A', WALTZ)]
+    + [('Bm', WALTZ), ('G', WALTZ), ('D/F#', WALTZ), ('A', WALTZ)]
+    + [('G', WALTZ), ('D', WALTZ), ('Em', WALTZ), ('A', WALTZ)]
+    + [('Bm', WALTZ), ('G', WALTZ), ('A', WALTZ), ('D', AIRY)],
     [
-        (1, 0, 'E4', 2), (1, 2, 'G4', 2), (1, 4, 'A4', 2),
-        (2, 0, 'B4', 5),
-        (3, 0, 'A4', 2), (3, 2, 'G4', 4),
-        (4, 0, 'E4', 5),
-        (5, 2, 'D4', 2), (5, 4, 'F#4', 2),
-        (6, 0, 'G4', 5),
-        (7, 2, 'E4', 4),
-        (8, 0, 'C5', 3), (8, 3, 'B4', 1), (8, 4, 'A4', 2),
-        (9, 0, 'B4', 5),
-        (10, 0, 'D5', 3), (10, 3, 'B4', 1), (10, 4, 'G4', 2),
-        (11, 0, 'A4', 5),
-        (12, 0, 'E4', 2), (12, 2, 'G4', 2), (12, 4, 'B4', 2),
-        (13, 0, 'G4', 5),
-        (14, 0, 'A4', 2), (14, 2, 'F#4', 4),
-        (15, 0, 'E4', 6)
+        (1, 0, 'A4', 2), (1, 2, 'D5', 2), (1, 4, 'E5', 2),
+        (2, 0, 'D5', 4), (2, 4, 'B4', 2),
+        (3, 0, 'C#5', 2), (3, 2, 'A4', 4),
+        (4, 0, 'F#5', 4), (4, 4, 'E5', 2),
+        (5, 0, 'D5', 2), (5, 2, 'B4', 4),
+        (6, 0, 'A4', 2), (6, 2, 'D5', 2), (6, 4, 'F#5', 2),
+        (7, 0, 'E5', 5),
+        (8, 0, 'G5', 3), (8, 3, 'F#5', 1), (8, 4, 'D5', 2),
+        (9, 0, 'F#5', 2), (9, 2, 'A4', 4),
+        (10, 0, 'G4', 2), (10, 2, 'B4', 2), (10, 4, 'D5', 2),
+        (11, 0, 'C#5', 5),
+        (12, 0, 'D5', 2), (12, 2, 'C#5', 2), (12, 4, 'B4', 2),
+        (13, 0, 'B4', 2), (13, 2, 'D5', 4),
+        (14, 0, 'C#5', 2), (14, 2, 'E5', 4),
+        (15, 0, 'D5', 6)
     ]
 )
 
 
 # ------------------------------------------------------------
-# SUNDAY
-# "The Job"
+# A RAID
 #
-# The game lights twelve sparks, 1.4 seconds apart, and the safe blows at 16.8.
-# Each rider brings one note. They climb through E minor and stop on D,
-# and when the safe opens it is G major, with the tune of the title in it.
+# Low strings and a drum climb through D minor in steps of 1.4 seconds.
+# At 16.8 it turns to D major: horns, and the tune of the title.
 # ------------------------------------------------------------
 
-SPARKS = ['E3', 'B3', 'E4', 'G4', 'D4', 'A4', 'E3', 'G4', 'B4', 'A4', 'D4', 'F#4']
-UNDER = [(0, 'E2', 6.2), (5.6, 'C3', 4.6), (9.8, 'A2', 4.4), (13.6, 'D2', 3.6)]
+STEPS = ['D3', 'D3', 'F3', 'E3', 'D3', 'G3', 'F3', 'A3', 'A#3', 'A3', 'G3', 'E3']
+CALLS = [(5.6, 'D4', 1.3), (7.0, 'F4', 1.3), (8.4, 'E4', 1.3), (11.2, 'F4', 1.3), (12.6, 'G4', 1.3), (14.0, 'A4', 2.5)]
 
 HOME = [
-    (16.80, 'G4', 1.5), (18.20, 'A4', 1.2), (18.90, 'B4', 3.6),
-    (22.40, 'D5', 2.0), (23.80, 'B4', 1.4), (24.50, 'A4', 2.6),
-    (26.60, 'G4', 1.5), (28.00, 'E4', 2.6),
-    (30.10, 'D4', 1.4), (30.80, 'G4', 1.4), (31.50, 'A4', 1.8),
-    (32.90, 'B4', 1.6), (34.30, 'G4', 3.7)
+    (16.80, 'A4', 1.4), (18.20, 'D5', 1.4), (19.60, 'E5', 1.4), (21.00, 'D5', 2.8), (23.80, 'B4', 1.4),
+    (25.20, 'A4', 1.4), (26.60, 'D5', 1.4), (28.00, 'F#5', 2.8), (30.80, 'E5', 1.4), (32.20, 'D5', 4.0)
 ]
 
-ROAD_HOME = [
-    (16.80, 'G'), (19.60, 'Cadd9'), (22.40, 'G/B'), (25.20, 'D'),
-    (28.00, 'Cadd9'), (30.80, 'D/F#'), (33.60, 'G')
-]
+ROAD_HOME = [(16.80, 'D'), (21.00, 'G'), (25.20, 'D/F#'), (28.00, 'Bm'), (30.80, 'A'), (32.20, 'D')]
 
 
-def sunday():
+def raid():
     x = blank(38, 2)
 
-    for i, note in enumerate(SPARKS):
-        pan = (-1)**i * (.10+.03*i)
-        put(x, i*1.4, pluck(note, 3.2, .6), .30+.018*i, pan)
+    for i, note in enumerate(STEPS):
+        at = i*1.4
+        grow = .55+.045*i
 
-        # From the fifth rider on, a low string answers half a step later.
+        # Four short bows to a step, the first one leaning in.
+        for j in range(4):
+            put(x, at+.35*j, sustain(note, .42), (.16 if j == 0 else .09)*grow, -.24)
+            put(x, at+.35*j, sustain(note[:-1]+'2', .46), (.17 if j == 0 else .10)*grow, .10)
+
+        put(x, at, drum(58, 1.0), .34*grow, .05)
         if i >= 4:
-            put(x, i*1.4+.7, pluck('E2' if i < 8 else ('A2' if i < 10 else 'D3'), 2.4, .8), .17+.012*i, -pan)
+            put(x, at+.70, drum(72, .6), .17*grow, -.12)
+        if i >= 8:
+            put(x, at+1.05, drum(72, .5), .15*grow, .16)
 
-    for at, note, long_ in UNDER:
-        put(x, at, sustain(note, long_), .075, -.05)
+    for at, note, long_ in CALLS:
+        put(x, at, horn(note, long_), .19, .28)
+
+    put(x, 16.8, drum(52, 1.3), .52)
 
     for at, name in ROAD_HOME:
-        strings = [v for v in CHORDS[name] if v != '.']
-        long_ = 4.2 if at > 33 else 2.9
+        strings = CHORDS[name]
+        long_ = 4.6
 
-        # A slow strum with the thumb, then two strings picked again.
         for j, note in enumerate(strings):
-            put(x, at+.034*j, pluck(note, long_, .62), .36-.02*j, .24)
+            put(x, at+.045*j, pluck(note, long_, .5), .34-.02*j, .24)
+        for j, note in enumerate(strings[-3:]):
+            put(x, at+1.4+.35*j, pluck(note, 2.2), .20, .24)
 
-        if at < 33:
-            put(x, at+1.4, pluck(strings[-2], 1.6), .24, .24)
-            put(x, at+2.1, pluck(strings[-3], 1.3), .20, .24)
-
-        root = strings[0][:-1]
-        put(x, max(0, at-.2), sustain(root+'2', 3.6 if at < 33 else 4.3), .085, -.08)
+        put(x, at-.1, sustain(strings[0][:-1]+'2', 4.6), .080, -.08)
+        put(x, at, sustain(strings[-2], 4.4), .040, .34)
+        if at < 30:
+            put(x, at, horn(strings[-3], 2.6), .10, .20)
 
     for at, note, long_ in HOME:
-        put(x, at+.012, pluck(note, long_+.5, .36), .52, -.24)
+        put(x, at+.012, flute(note, long_), .20, -.24)
 
-    # Round off the tallest strums, so that the quiet beginning can be heard too.
     top = 4.2*s.rms(x)
     return top*np.tanh(x/top)
 
@@ -347,14 +352,14 @@ def sunday():
 # ------------------------------------------------------------
 # REBUILD
 #
-# A hideout packed up and set down somewhere else.
+# A guild town left to others, and a new one begun.
 #
 # 0.04-2.30    Four timbers laid against one another.
 # 2.33-3.45    A small breath and a pause.
 # 3.62         G4
 # 4.49         A4
 #
-# Leave the phrase unfinished. The next hideout supplies the rest.
+# Leave the phrase unfinished. The next town supplies the rest.
 # ------------------------------------------------------------
 
 def rebuild():
@@ -408,7 +413,7 @@ def rebuild():
 # ------------------------------------------------------------
 # DARK
 #
-# The dust comes in.
+# A storm comes in.
 #
 # Three gusts, each lower and longer than the last, sand against a wall of boards,
 # and a shutter that knocks twice. One low E is left at the end.
@@ -443,14 +448,14 @@ def main(out):
 
     s.SR = 32000
     for name, (bars, tune), seconds, level, wet, drone in [
-        ('music_yard',   DRY_CREEK,  80, -25, .30, .050),
-        ('music_yard_2', EMBERS,     96, -26, .36, .050),
-        ('music_yard_3', TWO_HORSES, 88, -25, .26, .040),
-        ('music_title',  RIDERS,     60, -24, .36, .055)
+        ('music_yard',   VALLEY,    72, -25, .34, .050),
+        ('music_yard_2', LAMPLIGHT, 96, -26, .38, .050),
+        ('music_yard_3', MARKET,    77, -25, .30, .036),
+        ('music_title',  GUILDHOLD, 60, -24, .40, .065)
     ]:
-        s.save(name, picked(blank(seconds, 2), bars, tune, seconds, drone=drone), level, -9.4, wet, True)
+        s.save(name, picked(blank(seconds, 2), bars, tune, seconds, drone=drone, lead='harp' if name == 'music_yard_2' else 'flute'), level, -9.4, wet, True)
 
-    s.save('music_sunday', sunday(), -23, -9.3, .36, fade=3.4)
+    s.save('music_sunday', raid(), -23, -9.3, .36, fade=3.4)
 
     s.SR = 44100
     s.save('rebuild', rebuild(), -24, -6, .28, fade=.32)

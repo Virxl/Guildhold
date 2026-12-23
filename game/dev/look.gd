@@ -9,7 +9,7 @@ func _ready() -> void:
 		for i in 40: w._process(0.1)
 		await _save(v, s[0]); v.queue_free()
 	for s in 6:
-		var v := _view(); var w := World.new(); w.scale = Vector2(2, 2); v.add_child(w); w.setup(1920); w.set_yard(9 + s * 2, true); w.set_people(_folk(content)); w.tower.show_state(["train", "bank", "coach", "bridge", "boat", "mine"][s], 1, 4 + s, true, s)
+		var v := _view(); var w := World.new(); w.scale = Vector2(2, 2); v.add_child(w); w.setup(1920); w.set_yard(9 + s * 2, true); w.set_people(_folk(content)); w.tower.show_state(["goblin", "spider", "serpent", "troll", "skeleton", "dragon"][s], 1, 4 + s, true, s)
 		w.sky.material.set_shader_parameter("land", float(s % 3)); w.town.setup(W_(w), s, s % 3); w.set_lit(1); w.set_front(2400)
 		await get_tree().process_frame
 		await get_tree().process_frame

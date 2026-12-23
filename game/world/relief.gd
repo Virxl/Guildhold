@@ -28,7 +28,7 @@ func land(top: Callable, x0: float, x1: float, foot: float, high: Color, low: Co
 		x += step
 
 
-## Peaks with a moonlit side, a dark side and snow.
+## Peaks with a sunlit side, a dark side and snow.
 func peaks(top: Callable, x0: float, x1: float, foot: float, light: Color, shade: Color, haze: Color, snow_above: float, noise: FastNoiseLite, step := 7.0) -> void:
 	var x := x0
 	while x < x1:
@@ -46,7 +46,7 @@ func _face(p: Vector2, top: Callable, foot: float, light: Color, shade: Color, h
 	var ridge: float = top.call(p.x); var lean: float = (top.call(p.x + 9.0) - top.call(p.x - 9.0)) / 18.0 + n.get_noise_2d(p.x * 3.1, p.y * 2.0) * 1.5
 	var col := shade.lerp(light, smoothstep(-0.55, 0.75, -lean)); var snow := smoothstep(26.0, -26.0, p.y - snow_above + n.get_noise_2d(p.x * 5.0, p.y * 5.0) * 60.0)
 	if strata > 0.0: col = col.darkened(strata * (0.5 + 0.5 * sin((p.y + n.get_noise_1d(p.x * 0.8) * 16.0) * 0.42)) * smoothstep(0.0, 10.0, p.y - ridge)).lightened(0.16 * smoothstep(7.0, 0.0, p.y - ridge)); snow = 0.0
-	col = col.lerp(Color("f6d3c0").lerp(shade, 0.30 if -lean > 0.0 else 0.62), snow * 0.85); return col.lerp(haze, pow(clampf((p.y - ridge) / maxf(1.0, foot - ridge), 0, 1), 0.85))
+	col = col.lerp(Color("f7fbff").lerp(shade, 0.30 if -lean > 0.0 else 0.62), snow * 0.85); return col.lerp(haze, pow(clampf((p.y - ridge) / maxf(1.0, foot - ridge), 0, 1), 0.85))
 
 
 ## A round shrub: three soft lumps.
@@ -64,11 +64,25 @@ func pine(at: Vector2, h: float, lit: Color, dark: Color) -> void:
 		flat(at + Vector2(-ww, y0 + h * 0.035), mid, tip, lit); flat(mid, at + Vector2(ww, y0 + h * 0.035), tip, dark)
 
 
-## A tall cactus with two arms.
+## A leafy tree: a trunk and a round crown, bright where the sun meets it.
+func tree(at: Vector2, h: float, lit: Color, dark: Color) -> void:
+	var w := h * 0.045; quad(at + Vector2(-w * 1.5, 1), at + Vector2(w * 1.5, 1), at + Vector2(w * 0.7, -h * 0.5), at + Vector2(-w * 0.7, -h * 0.5), Color("5b4030"), Color("453028"), Color("453028"), Color("5b4030"))
+	for q: Array in [[0.17, 0.44, 0.21, 0.0], [-0.19, 0.46, 0.21, 0.25], [0.12, 0.70, 0.22, 0.30], [-0.03, 0.62, 0.27, 0.45], [-0.12, 0.76, 0.17, 0.85], [-0.22, 0.54, 0.11, 0.9], [0.05, 0.82, 0.11, 1.0]]:
+		var o := at + Vector2(q[0], -q[1]) * h; var r: float = q[2] * h; var c0 := dark.lerp(lit, q[3]); var hi := c0.lerp(lit, 0.55); var lo := c0.lerp(dark, 0.6)
+		for i in 10:
+			var a := i * TAU / 10; var b := (i + 1) * TAU / 10; tri(o, o + Vector2.from_angle(a) * r, o + Vector2.from_angle(b) * r, c0, hi if sin(a) - 0.0 + cos(a) < 0.0 else lo, hi if sin(b) + cos(b) < 0.0 else lo)
+
+
+## A strip of field that follows the lie of the land.
+func field(top: Callable, xa: float, xb: float, d0: float, d1: float, col: Color, slant := 14.0) -> void:
+	var n := 10; var e := Color(col, 0.0)
+	for i in n:
+		var a := lerpf(xa, xb, float(i) / n); var b := lerpf(xa, xb, (i + 1.0) / n); var ca := col if i > 0 else e; var cb := col if i < n - 1 else e
+		quad(Vector2(a, top.call(a) + d0), Vector2(b, top.call(b) + d0), Vector2(b + slant, top.call(b) + d1), Vector2(a + slant, top.call(a) + d1), ca, cb, cb, ca)
+
+
+## A slim cypress.
 func cactus(at: Vector2, h: float, lit: Color, dark: Color) -> void:
-	var w := h * 0.075
-	for q: Array in [[0.0, 0.0, 1.0, 1.0], [-0.24, 0.42, 0.74, 0.8], [0.25, 0.32, 0.66, 0.8]]:
-		var x: float = at.x + q[0] * h; var a: float = at.y - q[1] * h; var b: float = at.y - q[2] * h; var r: float = w * q[3]
-		if q[0] != 0.0: quad(Vector2(at.x, a - w * 0.7), Vector2(x, a - w * 0.7), Vector2(x, a + w * 0.7), Vector2(at.x, a + w * 0.7), dark, dark, dark, dark)
-		quad(Vector2(x - r, b), Vector2(x, b), Vector2(x, a), Vector2(x - r, a), lit, lit, lit, lit); quad(Vector2(x, b), Vector2(x + r, b), Vector2(x + r, a), Vector2(x, a), dark, dark, dark, dark)
-		for i in 6: flat(Vector2(x, b), Vector2(x, b) + Vector2.from_angle(PI + i * PI / 6) * r, Vector2(x, b) + Vector2.from_angle(PI + (i + 1) * PI / 6) * r, lit if i < 3 else dark)
+	var w := h * 0.13; quad(at + Vector2(-w * 0.2, 1), at + Vector2(w * 0.2, 1), at + Vector2(w * 0.2, -h * 0.14), at + Vector2(-w * 0.2, -h * 0.14), dark.darkened(0.4), dark.darkened(0.4), dark.darkened(0.4), dark.darkened(0.4))
+	var m := at + Vector2(0, -h * 0.34); var p := [Vector2(0, -h), Vector2(w * 0.62, -h * 0.66), Vector2(w, -h * 0.32), Vector2(w * 0.7, -h * 0.10), Vector2(-w * 0.7, -h * 0.10), Vector2(-w, -h * 0.32), Vector2(-w * 0.62, -h * 0.66)]
+	for i in 7: flat(m, at + p[i], at + p[(i + 1) % 7], dark if i < 3 else lit)

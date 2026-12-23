@@ -18,7 +18,7 @@ func _ready() -> void:
 	(g.feature("crew") as Crew).opened = true; if when != "early": (g.feature("crew") as Crew).settle(1.0)
 	g.goal_step(); g.boosts(); r.bank = r.rate() * 100.0; r.charges = 2.4; goals.look(); if not "many" in a: goals.collect_all()
 	main.world.set_yard(main._owned(), true); main._people(); main._week(); main.speech.visible = false; if main.big: main.vista.set_road(g.road.size())
-	if "many" not in a and main.big: await snap(tag + "_quiet", 1.0); main._speak(1, "I hear you're after the Dry Creek payroll. I open safes, and I can start today."); await snap(tag + "_speech"); main.speech.visible = false
+	if "many" not in a and main.big: await snap(tag + "_quiet", 1.0); main._speak(1, "I hear you want to beat the Goblin Chief. I know locks and wards. I can start today."); await snap(tag + "_speech"); main.speech.visible = false
 	if "many" not in a and when != "early": g.shifts_worked += 2; g.clicks += 260
 	await snap(tag + "_lit"); main._toggle("goals"); await snap(tag + "_panel"); var p: GoalsPanel = main.panels.find_children("*", "GoalsPanel", true, false)[0]
 	if p.rows[0].button.visible: p.rows[0].button.pressed.emit(); for i in 5: await snap("%s_one%d" % [tag, i], 0.05)

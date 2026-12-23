@@ -29,152 +29,152 @@
 		"go": "Start",
 		"classes": [
 			{
-				"name": "Gunslinger",
-				"emblem": "star",
-				"raid": "+10% Guns on raids",
+				"name": "Ranger",
+				"emblem": "bow",
+				"raid": "+10% Weapons on raids",
 				"daily": "Clicks earn twice as much"
 			},
 			{
-				"name": "Safecracker",
-				"emblem": "spade",
-				"raid": "+10% Tools on raids",
+				"name": "Mage",
+				"emblem": "staff",
+				"raid": "+10% Magic on raids",
 				"daily": "Raids pay 20% more"
 			},
 			{
-				"name": "Rider",
-				"emblem": "horseshoe",
-				"raid": "+10% Horses on raids",
-				"daily": "Small jobs are ready 25% sooner"
+				"name": "Knight",
+				"emblem": "shield",
+				"raid": "+10% Armor on raids",
+				"daily": "Quests are ready 25% sooner"
 			}
 		]
 	},
 	"names": {
 		"given": [
-			"Josiah",
-			"Clementine",
+			"Rowan",
+			"Clara",
 			"Mateo",
 			"Rosa",
-			"Ezra",
-			"Harriet",
+			"Edwin",
+			"Hanna",
 			"Luis",
 			"Cora",
-			"Elijah",
+			"Elias",
 			"Josefa",
-			"Caleb",
-			"Minnie",
-			"Gideon",
+			"Tobin",
+			"Minna",
+			"Gareth",
 			"Lena",
 			"Tomas",
 			"Ida",
-			"Abel",
+			"Aldo",
 			"Esther",
 			"Ramon",
 			"Greta",
-			"Solomon",
+			"Simon",
 			"Mei",
 			"Patrick",
-			"Winnie"
+			"Wren"
 		]
 	},
 	"opening": [
-		"Somebody robbed a railroad payroll. The railroad blamed your gang, but you didn't do it.",
-		"The railroad blamed your gang. You didn't do it, but nobody asked you.",
-		"There's a reward out for you. The old gang has split up, and you're hiding in the hills.",
-		"Build up a hideout here, {name}, and find a new gang. You have a crowbar and an old strongbox.",
-		"Then rob the payroll train at Dry Creek, and find out who robbed the last one."
+		"Ten years ago the guild fought the Black Dragon and lost. After that it broke up.",
+		"The members went home, and the guild hall has been locked ever since.",
+		"Now there are monsters on the roads again, and nobody is left to fight them.",
+		"Open the hall again, {name}, and find new members. You have a lockpick and an old chest.",
+		"Then beat the Goblin Chief at Millbrook, and find out why the monsters came back."
 	],
 	"goals": [
 		{
 			"id": "stone",
-			"title": "Break into the strongbox",
-			"help": "Click the strongbox to get cash."
+			"title": "Open the treasure chest",
+			"help": "Click the chest to get gold."
 		},
 		{
 			"id": "pick",
-			"title": "Buy a better crowbar",
-			"help": "Click Crowbar below. Every click then pays more."
+			"title": "Buy a better lockpick",
+			"help": "Click Lockpick below. Every click then pays more."
 		},
 		{
 			"id": "pick5",
-			"title": "Get the Strongbox to level 5",
-			"help": "Click the Strongbox card. It earns cash by itself."
+			"title": "Get the Treasure chest to level 5",
+			"help": "Click its card below. It earns gold by itself."
 		},
 		{
 			"id": "cart",
 			"title": "Open your second business",
-			"help": "Click the Wagon card below."
+			"help": "Click the Farm card below."
 		},
 		{
 			"id": "crew",
-			"title": "Get your first gang member",
+			"title": "Get your first member",
 			"help": "People join as you upgrade your businesses."
 		},
 		{
 			"id": "saw",
-			"title": "Open a card table",
-			"help": "Click the Card table card below."
+			"title": "Open a food stall",
+			"help": "Click the Food stall card below."
 		},
 		{
 			"id": "shift",
-			"title": "Do a small job",
+			"title": "Do a quest",
 			"help": "It pays 3 minutes of income at once."
 		},
 		{
 			"id": "gang",
-			"title": "Get a gang of three",
+			"title": "Get a guild of three",
 			"help": "You need three people for a raid."
 		},
 		{
 			"id": "prep",
 			"title": "Get ready for your first raid",
-			"help": "Open Raid. Buy Guns, Tools or Horses."
+			"help": "Open Raid. Buy Weapons, Magic or Armor."
 		}
 	],
 	"arrivals": {
-		"Ada Crane": "I hear you're after the Dry Creek payroll. I open safes, and I can start today.",
-		"Walt Pruitt": "I drive wagons. That one of yours pulls to the left. I can fix it.",
-		"Silas Boone": "You've got a card table and nobody who knows how to use it. I do.",
-		"Nell Ortega": "There's good water up here. Give me a still and I'll make you something that sells.",
-		"Otis Brandt": "I'm a gunsmith. Is there any work going? I don't mind nights.",
-		"Kit Tully": "You'll need better horses if you're robbing trains. I steal them. I brought one to show you.",
-		"Delia Marsh": "You've got a pile of stolen watches and nobody to sell them. I can get you a fair price.",
-		"Ike Ransom": "I've robbed stages on this road for twenty years. Can you use me?",
-		"Mabel Rusk": "The sheriff asked me where you were. I sent him north. I'm good at that, if you need somebody.",
-		"Rufus Eads": "I used to work the railroad's telegraph. I can find out when the money moves.",
-		"Asa Merritt": "I work with blasting powder. I was only passing through, but it looks like you could use a hand."
+		"Ada": "I hear you want to beat the Goblin Chief. I know locks and wards. I can start today.",
+		"Walt": "I drive wagons. That one of yours pulls to the left. I can fix it.",
+		"Silas": "You've got a food stall and nobody who can cook. I can. I shoot, too.",
+		"Nell": "You've got wheat and no baker. Give me an oven and I'll make you bread that sells.",
+		"Otis": "I'm a blacksmith. Is there any work going? I don't mind nights.",
+		"Kit": "You'll need better horses if you're going on raids. I look after them. I brought one to show you.",
+		"Delia": "You've got a box of old rings and nobody to sell them. I can get you a fair price.",
+		"Ike": "I've guarded coaches here for twenty years. Can you use me?",
+		"Mabel": "Somebody asked me what goes on here. I sent him home happy. I'm good at that, if you need it.",
+		"Rufus": "I kept watch in the old tower for thirty years. I'll see trouble coming.",
+		"Asa": "I'm a miner. I was only passing through, but it looks like you could use a hand."
 	},
 	"cards": [
-		"The gang opens stolen strongboxes. Earns cash on its own.",
-		"Hauls more of what the gang takes with every trip.",
-		"Wins money from people passing through.",
-		"Makes moonshine to sell to the saloons in town.",
-		"Melts down stolen gold and silver so it can be sold.",
-		"Keeps stolen horses until somebody buys them.",
-		"Prints false banknotes, day and night.",
-		"Repairs rifles and sells new ones.",
-		"Sells drinks and picks up news from travelers.",
-		"Sells what the gang brings in, a little at a time.",
-		"Listens in on the wire for payroll shipments.",
-		"Changes the brands on cattle and sells them.",
-		"Ships crates by wagon and train. Nobody asks what's inside.",
-		"Rents rooms to rich travelers passing through.",
-		"Digs silver out of the hills behind the hideout.",
-		"Runs cards and roulette all night, every night.",
-		"Pumps oil out of the ground and sells it by the barrel.",
-		"Keeps other people's money and lends it out at interest.",
-		"Buys land the railroad needs, then sells it to them.",
-		"Carries freight and passengers on your own line."
+		"Your guild opens the chests it finds. Earns gold by itself.",
+		"Grows wheat and vegetables, and sells them in town.",
+		"Sells hot food to people passing through.",
+		"Bakes bread for the inn and the shops in town.",
+		"Cuts stone for houses, walls and roads.",
+		"Keeps horses and rents them to travelers.",
+		"Makes tools and swords, day and night.",
+		"Brews potions and sells them.",
+		"Rents rooms, serves supper and picks up news.",
+		"Sells goods from the whole valley, every day.",
+		"Teaches magic to students, who pay for it.",
+		"Sends out boats and sells the fish they catch.",
+		"Loads and unloads ships from other countries.",
+		"Puts on a play every evening and sells the seats.",
+		"Digs gems out of the hills behind the town.",
+		"Holds sword fights every evening and sells seats.",
+		"Digs gold out of the mountain and melts it into bars.",
+		"Keeps other people's gold and lends it out at interest.",
+		"Makes the coins that the whole country pays with.",
+		"Griffins carry people and goods over the mountains."
 	],
 	"ui": {
 		"next": "Click to continue",
 		"skip": "Skip",
-		"stone": "Click the strongbox. %d of 10.",
-		"pick": "You need $%s for a better crowbar. Click the strongbox to get it.",
+		"stone": "Click the chest. %d of 10.",
+		"pick": "You need %s gold for a better lockpick. Click the chest to get it.",
 		"crew": "Upgrades to go before somebody joins you: %d.",
 		"crew_near": "Someone is on their way to join you.",
-		"gather": "Strongbox  ·  click for cash",
+		"gather": "Treasure chest  ·  click for gold",
 		"not_saved": "Your game could not be saved. Check that your disk isn't full.",
 		"not_kept": "The old save file could not be backed up, so nothing was changed. Check that your disk isn't full.",
-		"twice": "Twelve Riders is already running."
+		"twice": "Guildhold is already running."
 	}
 }

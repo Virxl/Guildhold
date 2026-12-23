@@ -1,5 +1,5 @@
 extends Node
-## Pictures of the page Upgrades: check shot_shop --save=user://shotshop.json start few mid late perks move buy tips [strip] [--window=1280x720]
+## Pictures of the page Upgrades: check shot_shop --save=user://shotshop.json start few mid late perks prestige buy tips [strip] [--window=1280x720]
 var main: Node; var g: Game; var r: Rules; var raid: Raid; var tag := ""
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func snap(n: String, t := 0.5) -> void: await wait(t); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/shop_%s%s.png" % [n, tag])
@@ -28,7 +28,11 @@ func _ready() -> void:
 	if "perks" in a:
 		var p: Perks = g.feature("perks"); await stand([120, 110, 100, 90, 77, 60, 44, 31, 12], 90.0, 11, 5, 7, [20, 5]); for id in ["long", "first", "keep", "night", "night"]: p.learn(id)
 		shop().refresh(); shop().roll.go(9999.0, false); await snap("perks"); shop().roll.go(roundf(shop().bands[-1].y) + 8.0, false); await snap("perks2")
-	if "move" in a: await stand([120, 110, 100, 90, 77, 60, 44, 31, 12], 90.0, 11, 5, 1, [20, 5]); r.life = 1e22; await snap("move", 1.4)
+	if "prestige" in a:        # on the way there, ready, asked once more, the moment itself and the perks after it
+		await stand([48, 41, 33, 24, 16, 6], 240.0, 7, 2, 0, [7, 2]); await snap("next"); main.panels.open("rebuild"); await snap("pr_need")
+		await stand([120, 110, 100, 90, 77, 60, 44, 31, 12], 90.0, 11, 5, 0, [20, 5]); raid.stars.assign([3, 2, 1, 1, 1]); r.rank = 1; g.boosts(); shop().refresh(); await snap("ready", 1.6); main.panels.open("rebuild"); await snap("pr_ready"); main.over().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Prestige")[0].pressed.emit(); await snap("pr_ask")
+		main._do("rebuild", 0); await snap("pr_moment", 1.0); await snap("pr_moment2", 1.4); if main.crown: await main.crown.done
+		await snap("pr_perks"); main.over().shut(false); await snap("pr_after")
 	if "buy" in a:
 		await stand([48, 41, 33, 24, 16, 6], 480.0, 7, 0, 0, [7, 2]); for k: String in ["s4", "s3", "crowbar"]: shop()._buy(shop().cards[k])
 		for i in 5: await snap("buy%d" % i, 0.05 if i == 0 else 0.16)
@@ -36,7 +40,7 @@ func _ready() -> void:
 	if "tips" in a:
 		await stand([48, 41, 33, 24, 16, 6], 240.0, 7, 0, 1, [7, 2]); var x := 20.0; var y := 20.0
 		for k: String in ["s0", "s5", "s6", "s9", "crowbar", "luck", "guns", "tools", "fresh"]:
-			var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", Kit.flat(Color("1e1511"), 6, Pal.LINE, 10, 5)); c.add_child(shop().goods.tip(shop().cards[k])); main.add_child(c); await get_tree().process_frame; if y + c.size.y > 700.0: y = 20.0; x += 310.0
+			var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", Kit.flat(Color("0d1428"), 7, Pal.GOLD_D, 10, 5)); c.add_child(shop().goods.tip(shop().cards[k])); main.add_child(c); await get_tree().process_frame; if y + c.size.y > 700.0: y = 20.0; x += 310.0
 			c.position = Vector2(x, y); y += c.size.y + 10.0
 		await snap("tips")
 	print("DONE"); get_tree().quit()
