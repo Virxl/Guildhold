@@ -10,7 +10,7 @@ func fresh() -> Game:
 	for f in ["user://test_events.json", "user://test_events.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 	var g := Game.new(c); g.path = "user://test_events.json"; g.start(); return g
 func yard() -> Game:
-	var g := fresh(); g.crew = 11; g.rules.best = 5; g.rules.bank = 1e6; ev(g).open = 4000.0
+	var g := fresh(); g.crew = 11; g.rules.best = 5; g.rules.bank = 1e9; ev(g).open = 4000.0
 	for i in 6: g.rules.lv[i] = 20
 	return g
 func ev(g: Game) -> Events: return g.feature("events")

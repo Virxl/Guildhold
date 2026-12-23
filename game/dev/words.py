@@ -11,7 +11,7 @@ SINCE = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
 
 FORBIDDEN = {
     "the old calendar": r"\bweek(s|ly|end|ends)?\b|\b(sun|mon|tues|wednes|thurs|fri|satur)days?\b|\bdeadlines?\b",
-    "old words": r"\bshifts?\b|\bgold bars?\b|\bfavou?rs?\b|\bheists?\b|\bjob plans?\b|\bscouting\b|\bgetaway\b|\bgear\b|\beffort\b|\bmarks?\b|\bhalf an hour of\b",
+    "old words": r"\bshifts?\b|\bgold bars?\b|\bfavou?rs?\b|\bheists?\b|\bjob plans?\b|\bscouting\b|\bgetaway\b|\beffort\b|\bmarks?\b|\bhalf an hour of\b",
     "a raid called a job": r"\b(this|the|our|your|last|next|big|a|week's) job\b",
     "a small job called a raid": r"\b(every|each) raid (earns|gives|pays)\b",
     "leaving the game": r"\bcome back\b|\bcoming back\b|\b(close|leave|quit) the game\b|\bwhile (you're|you are|you were) (away|gone|out)\b|\b(once|when|after) you('ve| have) been away\b|\byou've been gone\b|\bwhile you sleep\b|\btomorrow\b|\bsee you\b|\banother day\b",
@@ -19,7 +19,6 @@ FORBIDDEN = {
 }
 # file and path: why it may stay
 ALLOWED = {
-    "content.json ui.away_title": "the title of the card that says what you got",
     "talk.json player.1.remark.2.says": "a job as in work: Ada's aunt would have hired you",
 }
 # People, places and things in the stories that are not in the gang and have no town of their own.

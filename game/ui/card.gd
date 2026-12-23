@@ -1,56 +1,5 @@
-class_name StationCard extends PanelContainer
-## Everything about one business, right beside it: what it does, what it makes, and the one button to upgrade it.
-
-signal buy(k: int, n: int)
-
-const WIDE := 332.0
-var game: Game
-var k := -1
-var name_: Label
-var line: Label
-var now_: Label
-var then: Label
-var level: Label
-var doubles: Label
-var thin: Kit.Thin
-var one: Kit.Buy
-var need: Label
-var side := -1                       # 1 when it stands beside the business. Settled when it opens, so that it does not jump
-
-
-func setup(g: Game) -> void:
-	game = g; visible = false; mouse_filter = MOUSE_FILTER_STOP; add_theme_stylebox_override("panel", Kit.panel()); custom_minimum_size.x = WIDE
-	var v := Kit.col(8); add_child(Kit.pad(v, 20, 14, 20, 18)); add_child(Kit.Trim.new()); var h := Kit.row(6); v.add_child(h); name_ = Kit.text("", 23, Pal.CREAM, "serif"); name_.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(name_); var x := Kit.Icon.new("close", "Close"); x.pressed.connect(shut); h.add_child(x)
-	line = Kit.wrap("", 14, Pal.MUTED); v.add_child(line); v.add_child(Kit.gap(0, 1))
-	var r := Kit.row(8); now_ = Kit.text("", 19, Pal.CREAM, "bold"); then = Kit.text("", 19, Pal.GOOD, "bold"); r.add_child(now_); r.add_child(then); v.add_child(r)
-	var h2 := Kit.row(8); level = Kit.text("", 14, Pal.MUTED); h2.add_child(level); h2.add_child(Kit.push()); doubles = Kit.text("", 14, Pal.MUTED); h2.add_child(doubles); v.add_child(h2); thin = Kit.Thin.new(5.0, Color("c0a79b")); v.add_child(thin); v.add_child(Kit.gap(0, 2))
-	one = Kit.Buy.new(); one.custom_minimum_size = Vector2(0, 48); one.pressed.connect(func() -> void: buy.emit(k, Panels.buy_count(game.rules, k))); v.add_child(one); need = Kit.text("", 14, Pal.MUTED); v.add_child(need)
-
-
-func show_station(i: int) -> void:
-	k = i; side = -1; var fresh := not visible; visible = true; refresh(); reset_size()
-	if fresh: modulate.a = 0.0; create_tween().tween_property(self, "modulate:a", 1.0, 0.15)
-
-
-func shut() -> void: visible = false; k = -1
-
-
-func refresh() -> void:
-	if not visible or k < 0: return
-	var r := game.rules; var lv := r.lv[k]; var n := Panels.buy_count(r, k); name_.text = game.content.stations[k].name; line.text = game.first.cards[k]; line.visible = lv == 0; var price := r.price_n(k, n); var can := r.can_afford(k, n)
-	now_.visible = lv > 0; now_.text = Kit.cash(r.station_rate(k)); then.text = ("→ %s a second" if lv > 0 else "Makes %s a second") % Kit.cash(r.station_rate_after(k, n) if r.price(k) < Rules.MAX_VALUE else r.station_rate(k)); var left := r.to_next_doubling(k); level.text = Hud.words.level % lv; doubles.text = Hud.words.doubles % (lv + left); level.get_parent().visible = lv > 0; thin.visible = lv > 0; thin.put(1.0 - left / float(Rules.DOUBLE_EVERY))
-	one.put("Open" if lv == 0 else "Upgrade to level %d" % (lv + n), Kit.cost(price), "go" if can else "wait")
-	var short := price - r.bank; need.visible = not can; if not can: need.text = "%s more needed%s" % [Kit.cost(short), "" if r.rate() <= 0.0 else ", about %s" % Game.span(ceilf(short / r.rate()))]
-
-
-## Above the building, so the ground next to it stays free; beside it when there is no room above. top is the building's highest point.
-func place(at: Vector2, half: float, top: float, box: Rect2) -> void:
-	reset_size(); var x := at.x - size.x * 0.32; var y := top - size.y - 10.0
-	if side < 0: side = int(y < box.position.y)
-	if side == 1:
-		x = at.x + half + 14.0; y = at.y - size.y * 0.62
-		if x + size.x > box.end.x: x = at.x - half - 14.0 - size.x
-	position = Vector2(clampf(x, box.position.x, maxf(box.position.x, box.end.x - size.x)), clampf(y, box.position.y, maxf(box.position.y, box.end.y - size.y))).round()
+class_name StationCard
+## The step you are on, and what somebody has to say.
 
 
 ## The step you are on, in one line and one line of help. Clicking it shows you where.
@@ -73,10 +22,10 @@ class Plaque extends Button:
 ## Somebody has something to say: their face, their name and one line.
 class Speech extends PanelContainer:
 	var until := 0.0
-	func _init() -> void: visible = false; mouse_filter = MOUSE_FILTER_STOP; add_theme_stylebox_override("panel", Kit.panel()); custom_minimum_size.x = 392
+	func _init() -> void: visible = false; mouse_filter = MOUSE_FILTER_STOP; add_theme_stylebox_override("panel", Kit.panel()); custom_minimum_size.x = 200
 	func say(m: Dictionary, line_: String) -> void:
 		for c in get_children(): remove_child(c); c.queue_free()
-		var h := Kit.row(14); add_child(Kit.pad(h, 14, 13, 18, 13)); add_child(Kit.Trim.new()); h.add_child(Kit.Face.new(m, 72)); var v := Kit.col(2); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v); var n := Kit.row(8); v.add_child(n); n.add_child(Kit.text(m.name, 15, Pal.CREAM, "bold")); n.add_child(Kit.text(m.trade, 14, Pal.FAINT)); var l := Kit.wrap(line_, 16, Pal.CREAM, "serif"); l.custom_minimum_size.x = 272; v.add_child(l)
+		var all := Kit.col(7); add_child(Kit.pad(all, 12, 11, 12, 12)); var h := Kit.row(9); all.add_child(h); h.add_child(Kit.Face.new(m, 42)); var v := Kit.col(-1); v.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(v); v.add_child(Kit.text(m.name, 14, Pal.CREAM, "bold")); v.add_child(Kit.text(str(m.get("trade", "")), 14, Pal.MUTED)); var l := Kit.wrap(line_, 15, Pal.CREAM, "serif"); l.custom_minimum_size.x = 176; all.add_child(l)
 		visible = true; reset_size(); modulate.a = 0.0; create_tween().tween_property(self, "modulate:a", 1.0, 0.3); until = Time.get_ticks_msec() / 1000.0 + 14.0
 	func _process(_d: float) -> void: if visible and Time.get_ticks_msec() / 1000.0 > until: visible = false
 	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed: visible = false; accept_event()

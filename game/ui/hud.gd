@@ -102,3 +102,36 @@ class Coins extends Control:
 			if c.t < 0.0: continue
 			var u: float = c.t * c.t * (3.0 - 2.0 * c.t); var p: Vector2 = (c.a as Vector2).lerp(c.b, u) + Vector2(c.side * sin(PI * u), -c.up * sin(PI * u) * (1.0 - u)); var squeeze := absf(cos(c.t * 11.0)) * 0.75 + 0.25
 			draw_set_transform(p, 0.0, Vector2(squeeze, 1.0)); draw_circle(Vector2.ZERO, 7.0, Color("f0bd62"), true, -1, true); draw_arc(Vector2.ZERO, 5.0, 0, TAU, 18, Color("a8712c"), 1.2, true); draw_set_transform(Vector2.ZERO)
+
+
+## One page in the menu: its picture, its name, and how things stand there.
+class Row extends Button:
+	var kind := ""; var word := ""; var status := ""; var on := false; var mark := false; var lit := false; var icon_: Kit.Icon
+	func _init(k: String, w: String, tip: String) -> void:
+		kind = k; word = w; tooltip_text = tip; Hud._bare(self); custom_minimum_size = Vector2(0, 46); focus_mode = FOCUS_NONE
+		icon_ = Kit.Icon.new(k, ""); icon_.mouse_filter = MOUSE_FILTER_IGNORE; icon_.position = Vector2(12, 7); add_child(icon_)
+	func say(s: String, hot := false) -> void: if s != status or hot != lit: status = s; lit = hot; queue_redraw()
+	func _draw() -> void:
+		var over := is_hovered(); icon_.main = on or over; icon_.queue_redraw()
+		if on or over: draw_rect(Rect2(Vector2.ZERO, size), Color("4a3427", 0.95 if on else 0.55))
+		if on: draw_rect(Rect2(0, 0, 3, size.y), Pal.EMBER)
+		draw_string(Kit.sans(true), Vector2(60, size.y / 2 + 6), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Pal.CREAM if on or over else Pal.MUTED); var x := size.x - 14.0
+		if mark: draw_circle(Vector2(x - 4, size.y / 2), 4.5, Pal.EMBER, true, -1, true); x -= 16.0
+		if status != "": draw_string(Kit.sans(lit), Vector2(0, size.y / 2 + 5), status, HORIZONTAL_ALIGNMENT_RIGHT, x, 14, Pal.EMBER if lit else Pal.MUTED)
+
+
+## The menu on the left: who you are, your cash, and the pages.
+class Side extends Control:
+	var game: Game; var cash: Label; var rate: Label; var purse: Control; var rows := Kit.col(0); var who := Control.new(); var was := ""
+	func setup(g: Game) -> void:
+		game = g; mouse_filter = MOUSE_FILTER_STOP; who.mouse_filter = MOUSE_FILTER_IGNORE; add_child(who)
+		purse = Kit.row(10); purse.position = Vector2(14, 82); add_child(purse); purse.add_child(Kit.Bundle.new(0.8)); var v := Kit.col(-3); purse.add_child(v); cash = Kit.text("$0", 27, Pal.CREAM, "serif"); rate = Kit.text("", 14, Pal.EMBER, "bold"); v.add_child(cash); v.add_child(rate)
+		rows.position = Vector2(0, 164); add_child(rows); resized.connect(func() -> void: rows.size.x = size.x - 1.0); rows.size.x = 223.0
+	func put(g: Game) -> void:
+		var raid: Raid = g.feature("raid"); (rows.get_child(1) as Row).say("" if not raid.open() else "Ready" if raid.ready() else "%d%%" % int(raid.share() * 100.0), raid.ready()); (rows.get_child(2) as Row).say("%d" % (g.crew + 1))
+		var done: int = (g.feature("goals") as Goals).list().filter(func(x: Dictionary) -> bool: return x.done).size(); (rows.get_child(3) as Row).say("%d done" % done if done > 0 else "", done > 0)
+		var key := str(g.me); if key == was: return
+		was = key; for c in who.get_children(): who.remove_child(c); c.queue_free()
+		var m: Dictionary = g.members()[0]; m.i = 0; var h := Kit.row(10); h.position = Vector2(14, 14); who.add_child(h); h.add_child(Kit.Face.new(m, 52)); var v := Kit.col(0); v.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(v); v.add_child(Kit.text(str(g.me.name) if g.me.name != "" else "You", 17, Pal.CREAM, "bold")); v.add_child(Kit.text(g.role_name(g.me.role), 14, Pal.MUTED))
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("241812")); draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 170), Vector2(0, 170)]), PackedColorArray([Color("3a281d"), Color("3a281d"), Color("241812"), Color("241812")])); draw_rect(Rect2(size.x - 2, 0, 2, size.y), Color("6f5643")); draw_rect(Rect2(14, 154, size.x - 30, 1), Pal.LINE)

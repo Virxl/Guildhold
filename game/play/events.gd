@@ -208,4 +208,4 @@ func running() -> String:
 
 func panel(where: String, box: Control, _panels: Panels) -> void:
 	if where != "away" or not now.get("back", false) or game.settings.strip: return
-	var l := Kit.wrap(data.away, 14, Pal.CREAM.darkened(0.06)); box.add_child(l); box.move_child(l, maxi(0, box.get_child_count() - 2))        # above the button
+	var l := Kit.wrap(data.away, 14, Pal.CREAM.darkened(0.06)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(l); box.move_child(l, maxi(0, box.get_child_count() - 2)); var air := Kit.gap(0, 12); box.add_child(air); box.move_child(air, l.get_index() + 1)        # above the button

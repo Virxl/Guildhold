@@ -1,19 +1,24 @@
 class_name Rules
 extends RefCounted
 
-# Workshop
+# Businesses. Each new one makes at least four times as much as the one before. Costs and earnings rise evenly from one to the next, without a jump.
 const STATIONS: int = 20
 const COST0: float = 10.0
-const COST_STEP: float = 16.0
-const COST_ACCEL: float = 1.25
-const COST_GROWTH: float = 1.13
+const COST_STEP: float = 4.6                 # a new business costs this many times the last one
+const COST_ACCEL: float = 1.2                # and this grows a little with every business
 const OUT0: float = 0.5
-const OUT_STEP: float = 9.0
-const DOUBLE_EVERY: int = 25
-const DOUBLE_FACTOR: float = 2.0
-const DOUBLE_LOOKAHEAD: int = 8
+const OUT_STEP: float = 4.0
+const OUT_ACCEL: float = 1.04
+# Levels. Every level adds at least a quarter to what the business makes, the first ones much more, and every tenth half as much again on top.
+# Nothing ever slows a level down: only the prices hold the pace.
+const LEVEL_FACTOR: float = 1.25
+const DOUBLE_EVERY: int = 10                 # the milestones
+const JUMP_FACTOR: float = 1.5
+const COST_GROWTH: float = 1.85              # what the next level costs against the last
+const DOUBLE_LOOKAHEAD: int = 3
+const TOO_SMALL: float = 0.05                # a purchase that adds less than this share of all income is not suggested first
+const WAIT_WEIGHT: float = 30.0               # how much a wait counts against a purchase when one is suggested
 const BULK_BANK_FRACTION: float = 0.05
-const CHEAPEST_FIRST: bool = false
 
 # Renewal
 const INSIGHT_UNIT: float = 3.0e7
@@ -22,16 +27,10 @@ const INSIGHT_BONUS: float = 0.05
 const FIRST_INSIGHT: int = 10
 const RENEWAL_FACTOR: float = 1.25
 const EARLY_RENEWAL_FACTOR: float = 3.0      # while insight still grows fast, wait for a rebuild worth having
-const MATURE_INSIGHT: int = 10000000000
+const MATURE_INSIGHT: float = 1.0e10
+const MOST_INSIGHT: float = 1.0e250          # a whole number, but kept as a float: an int ran full after some weeks, and moving did nothing any more
 
-# The first yard: seven stations priced by hand, so that every purchase of the first hours is a decision.
-# Rebuilding brings the ordinary prices. Yards begun before this keep the old ones (see _legacy).
-const OPENING_COST: Array[float] = [24.0, 80.0, 275.0, 900.0, 3000.0, 30000.0, 500000.0]
-const OPENING_UNIT: Array[float] = [0.5, 0.75, 1.25, 2.5, 5.0, 30.0, 1500.0]
-const OPENING_GROWTH: float = 1.25
-const OPENING_WAIT: float = 200.0
-const FIRST_BENCH_PRICE: float = 0.40
-const FIRST_YARD_WAIT: float = 25.0
+const FIRST_BENCH_PRICE: float = 0.40        # hideouts from the first version, see _legacy
 const INSIGHT_OFFSET: int = 20
 const HEAD_START: float = 2.0
 const START_LEVEL: int = 1
@@ -61,6 +60,13 @@ const EARLY_FACTOR: float = 5.0
 const HIGHEST_FACTOR: float = 1.25
 const PLAN_PRICE_FACTOR: float = 0.80
 
+# Until version 0.3 a level added a fixed amount, with a doubling every 25 levels, and the first hideout had figures of its own.
+# A save from then keeps its levels and its income to the cent: see _from_old_curve.
+const CURVE: int = 2
+const OLD_DOUBLE_EVERY: int = 25
+const OLD_OUT_STEP: float = 9.0
+const OLD_OPENING_UNIT: Array[float] = [0.5, 0.75, 1.25, 2.5, 5.0, 30.0, 1500.0]
+
 # Units and numerical safety limits
 const SECONDS_PER_HOUR: float = 3600.0
 const MINUTES_PER_HOUR: float = 60.0
@@ -81,9 +87,9 @@ var life: float = 0.0:
 
 var lv: PackedInt32Array = PackedInt32Array()
 
-var insight: int = 0:
+var insight: float = 0.0:
 	set(value):
-		var clean: int = clampi(value, 0, MAX_COUNT)
+		var clean: float = floorf(minf(_safe_float(value), MOST_INSIGHT))
 		if insight != clean:
 			insight = clean
 			_dirty = true
@@ -135,16 +141,17 @@ var plan2: int = 0:                     # a second plan at the same time
 			plan2 = value
 			_dirty = true
 
-# Station data for the prices now in force.
+# Station data.
 var _legacy: bool = false
-var _growth: float = 0.0
 var _base: PackedFloat64Array = PackedFloat64Array()
 var _unit: PackedFloat64Array = PackedFloat64Array()
-var _bulk_factors: PackedFloat64Array = PackedFloat64Array()
+# What a business from before the present curve makes against a new one of the same level. 1 for all others, and for everything after a move.
+var _scale: PackedFloat64Array = PackedFloat64Array()
 
 # Cached quotes and production.
 var _quoted_lv: PackedInt32Array = PackedInt32Array()
 var _quoted_best: int = -1
+var _quoted_scale: PackedFloat64Array = PackedFloat64Array()
 var _level_prices: PackedFloat64Array = PackedFloat64Array()
 var _level_units: PackedFloat64Array = PackedFloat64Array()
 var _prices: PackedFloat64Array = PackedFloat64Array()
@@ -166,6 +173,11 @@ func _init() -> void:
 	_cheaper.fill(1.0)
 	_base.resize(STATIONS)
 	_unit.resize(STATIONS)
+	_scale.resize(STATIONS)
+	_scale.fill(1.0)
+	for k: int in range(STATIONS):
+		_base[k] = COST0 * pow(COST_STEP, k) * pow(COST_ACCEL, float(k * (k - 1)) / 2.0)
+		_unit[k] = OUT0 * pow(OUT_STEP, k) * pow(OUT_ACCEL, float(k * (k - 1)) / 2.0)
 	_quoted_lv.resize(STATIONS)
 	_quoted_lv.fill(-1)
 	_level_prices.resize(STATIONS)
@@ -175,30 +187,6 @@ func _init() -> void:
 	_paybacks.resize(STATIONS)
 
 	_refresh()
-
-
-func _opening() -> bool:
-	return not _legacy and renewals == 0
-
-
-func _set_prices(growth: float) -> void:
-	_growth = growth
-	_quoted_lv.fill(-1)
-
-	for k: int in range(STATIONS):
-		var exponent: float = float(k * (k - 1)) / 2.0
-		_base[k] = COST0 * pow(COST_STEP, k) * pow(COST_ACCEL, exponent)
-		_unit[k] = OUT0 * pow(OUT_STEP, k)
-		if _opening() and k < OPENING_COST.size():
-			_base[k] = OPENING_COST[k]
-			_unit[k] = OPENING_UNIT[k]
-
-	_bulk_factors.resize(DOUBLE_EVERY + 1)
-	_bulk_factors[0] = 0.0
-	var term: float = 1.0
-	for n: int in range(1, DOUBLE_EVERY + 1):
-		_bulk_factors[n] = _bulk_factors[n - 1] + term
-		term *= _growth
 
 
 static func _safe_float(value: float) -> float:
@@ -260,6 +248,53 @@ static func _next_doubling(level: int) -> int:
 	return DOUBLE_EVERY - level % DOUBLE_EVERY
 
 
+## What a level multiplies the business by on top, if it is a milestone. 1 if not.
+static func jump_at(level: int) -> float:
+	if level <= 0 or level % DOUBLE_EVERY != 0:
+		return 1.0
+	return JUMP_FACTOR
+
+
+## What a business of this level makes, against one of level 1.
+static func strength(level: int) -> float:
+	if level <= 0:
+		return 0.0
+	return _mul((_power(LEVEL_FACTOR, level) - 1.0) / (LEVEL_FACTOR - 1.0), _power(JUMP_FACTOR, level / DOUBLE_EVERY))
+
+
+## A business from an older save can be weaker or stronger than its level says. This many levels, and its prices follow the strength.
+func _ahead(k: int) -> int:
+	if _scale[k] == 1.0:
+		return 0
+	return mini(lv[k] - 1, _levels_ahead(k))
+
+
+func _levels_ahead(k: int) -> int:
+	return roundi(-log(_scale[k]) / (log(LEVEL_FACTOR) + log(JUMP_FACTOR) / float(DOUBLE_EVERY)))
+
+
+## The next levels of a weak business from an older save all cost as much as its second, until its level has caught up. This many of the next n do.
+func _alike(k: int, n: int) -> int:
+	return 1 if _scale[k] == 1.0 else clampi(_levels_ahead(k) + 2 - lv[k], 1, n)
+
+
+func _cost(k: int, n: int) -> float:
+	var same: int = _alike(k, n)
+	return _add(_mul(_prices[k], float(same - 1)), _bulk_cost(_prices[k], n - same + 1))
+
+
+## The levels and the income of a save stay as they were before the present curve.
+func _from_old_curve() -> void:
+	var opening: bool = not _legacy and renewals == 0
+	for k: int in range(STATIONS):
+		if lv[k] <= 0:
+			continue
+		var unit: float = OLD_OPENING_UNIT[k] if opening and k < OLD_OPENING_UNIT.size() else OUT0 * pow(OLD_OUT_STEP, k)
+		var made: float = _mul(_mul(unit, float(lv[k])), _power(2.0, lv[k] / OLD_DOUBLE_EVERY))
+		var now: float = _mul(_unit[k], strength(lv[k]))
+		_scale[k] = clampf(made / now, 1.0e-290, 1.0e290)
+
+
 func _normalise_levels() -> void:
 	if lv.size() != STATIONS:
 		lv.resize(STATIONS)
@@ -295,34 +330,23 @@ func _price_factor() -> float:
 func _bulk_cost(single: float, n: int) -> float:
 	if n <= 0:
 		return 0.0
-	if n <= DOUBLE_EVERY:
-		return _mul(single, _bulk_factors[n])
-
-	var growth: float = _power(_growth, n)
+	if n == 1:
+		return single
+	var growth: float = _power(COST_GROWTH, n)
 	if growth >= MAX_VALUE:
 		return MAX_VALUE
-
-	var factor: float = (growth - 1.0) / (_growth - 1.0)
-	return _mul(single, factor)
+	return _mul(single, (growth - 1.0) / (COST_GROWTH - 1.0))
 
 
 # With PLAN_HIGHEST the bonus sits on whichever station earns most, so a purchase can never lower income.
 func _output_gain(k: int, n: int) -> float:
-	var level: int = lv[k]
-	var extra_units: float = float(n)
-
-	if n == _next_doubling(level):
-		extra_units = (
-			float(level) * (DOUBLE_FACTOR - 1.0)
-			+ float(n) * DOUBLE_FACTOR
-		)
-
 	var early: float = _early_factor(k)
-	var gain: float = _mul(_mul(_level_units[k], extra_units), early)
+	var before: float = _mul(_mul(_level_units[k], strength(lv[k])), early)
+	var after: float = _mul(_mul(_level_units[k], strength(lv[k] + n)), early)
+	var gain: float = after - before
 
 	if _has_plan(PLAN_HIGHEST):
-		var top_raw: float = _mul(_mul(_level_units[_top], float(lv[_top])), _early_factor(_top))
-		var after: float = _add(_mul(_mul(_level_units[k], float(level)), early), gain)
+		var top_raw: float = _mul(_mul(_level_units[_top], strength(lv[_top])), _early_factor(_top))
 		gain = _add(gain, maxf(0.0, after - top_raw) * (HIGHEST_FACTOR - 1.0))
 
 	return _mul(gain, _multiplier)
@@ -331,17 +355,13 @@ func _output_gain(k: int, n: int) -> float:
 func _refresh() -> void:
 	# Packed arrays can be edited directly by callers. Comparing the snapshot
 	# also detects element changes that would bypass a property setter.
-	if not _dirty and best == _quoted_best and lv == _quoted_lv:
+	if not _dirty and best == _quoted_best and lv == _quoted_lv and _scale == _quoted_scale:
 		return
 
 	_normalise_levels()
 
-	var growth: float = OPENING_GROWTH if _opening() else COST_GROWTH
-	if growth != _growth:
-		_set_prices(growth)
-
 	_multiplier = _mul(
-		1.0 + INSIGHT_BONUS * float(insight),
+		1.0 + INSIGHT_BONUS * insight,
 		_power(1.0 + TOOL_BONUS, tools)
 	)
 
@@ -353,9 +373,8 @@ func _refresh() -> void:
 
 		# Only changed levels need their exponential terms recalculated.
 		if level != _quoted_lv[k]:
-			_level_prices[k] = _mul(_base[k], _power(_growth, level))
-			var doubles: int = floori(float(level) / float(DOUBLE_EVERY))
-			_level_units[k] = _mul(_mul(_unit[k], _power(DOUBLE_FACTOR, doubles)), _boost[k])
+			_level_prices[k] = _mul(_base[k], _power(COST_GROWTH, level - _ahead(k)))
+		_level_units[k] = _mul(_mul(_unit[k], _scale[k]), _boost[k])
 
 		if _level_prices[k] >= MAX_VALUE:
 			_prices[k] = MAX_VALUE
@@ -365,13 +384,13 @@ func _refresh() -> void:
 	_top = 0
 	var most: float = 0.0
 	for k: int in range(STATIONS):
-		var raw: float = _mul(_mul(_level_units[k], float(lv[k])), _early_factor(k))
+		var raw: float = _mul(_mul(_level_units[k], strength(lv[k])), _early_factor(k))
 		if raw > most:
 			most = raw
 			_top = k
 
 	for k: int in range(STATIONS):
-		var raw: float = _mul(_level_units[k], float(lv[k]))
+		var raw: float = _mul(_level_units[k], strength(lv[k]))
 		_rates[k] = _mul(_mul(raw, _production_factor(k)), _multiplier)
 		_total_rate = _add(_total_rate, _rates[k])
 
@@ -385,7 +404,7 @@ func _refresh() -> void:
 		var nearby: int = _next_doubling(level)
 
 		if level > 0 and nearby <= DOUBLE_LOOKAHEAD and nearby <= MAX_LEVEL - level:
-			var bulk: float = _bulk_cost(_prices[k], nearby)
+			var bulk: float = _cost(k, nearby)
 			var bulk_payback: float = _ratio(bulk, _output_gain(k, nearby))
 			payback = minf(payback, bulk_payback)
 
@@ -393,6 +412,7 @@ func _refresh() -> void:
 
 	_quoted_lv = lv.duplicate()
 	_quoted_best = best
+	_quoted_scale = _scale.duplicate()
 	_dirty = false
 
 
@@ -440,14 +460,23 @@ func price_n(k: int, n: int) -> float:
 	_refresh()
 	if n > MAX_LEVEL - lv[k]:
 		return MAX_VALUE
-	return _bulk_cost(_prices[k], n)
+	return _cost(k, n)
 
 
+## How many levels until the next milestone.
 func to_next_doubling(k: int) -> int:
 	if not _valid_station(k):
 		return 0
 	_refresh()
 	return _next_doubling(lv[k])
+
+
+## What the business makes is multiplied by this at its next milestone.
+func next_jump_factor(k: int) -> float:
+	if not _valid_station(k):
+		return 1.0
+	_refresh()
+	return jump_at(lv[k] + _next_doubling(lv[k]))
 
 
 func best_buy() -> Dictionary:
@@ -461,16 +490,9 @@ func best_buy() -> Dictionary:
 		if lv[k] >= MAX_LEVEL or _prices[k] >= MAX_VALUE:
 			continue
 
-		var score: float = _prices[k]
-		if not CHEAPEST_FIRST:
-			score = _paybacks[k]
-			if _prices[k] > bank:
-				var wait: float = _ratio(_prices[k] - bank, _total_rate)
-				if _opening():
-					wait = _mul(wait, OPENING_WAIT)
-				elif renewals == 0 and best >= 2 and best <= 3:
-					wait = _mul(wait, FIRST_YARD_WAIT)
-				score = _add(score, wait)
+		var score: float = _mul(_paybacks[k], 1.0 + _ratio(TOO_SMALL * _total_rate, _output_gain(k, 1)))
+		if _prices[k] > bank:
+			score = _add(score, _mul(_ratio(_prices[k] - bank, _total_rate), WAIT_WEIGHT))
 
 		if chosen < 0 or score < lowest_score:
 			chosen = k
@@ -480,7 +502,7 @@ func best_buy() -> Dictionary:
 		return {"k": -1, "n": 0, "cost": 0.0}
 
 	var n: int = _next_doubling(lv[chosen])
-	var cost: float = _bulk_cost(_prices[chosen], n)
+	var cost: float = _cost(chosen, n)
 
 	if n > MAX_LEVEL - lv[chosen] or cost > BULK_BANK_FRACTION * bank:
 		n = 1
@@ -498,7 +520,7 @@ func can_afford(k: int, n: int = 1) -> bool:
 	if k > best + 1 or n > MAX_LEVEL - lv[k]:
 		return false
 
-	var cost: float = _bulk_cost(_prices[k], n)
+	var cost: float = _cost(k, n)
 	return cost < MAX_VALUE and bank >= cost
 
 
@@ -506,7 +528,7 @@ func buy(k: int, n: int = 1) -> bool:
 	if not can_afford(k, n):
 		return false
 
-	var cost: float = _bulk_cost(_prices[k], n)
+	var cost: float = _cost(k, n)
 	bank -= cost
 	lv[k] += n
 	best = maxi(best, k)
@@ -560,24 +582,22 @@ func use_charges() -> Dictionary:
 	return {"count": count, "supplies": earn(float(count) * JOB_PAYS * shift_factor)}
 
 
-func insight_total() -> int:
+func insight_total() -> float:
 	if life <= 0.0:
-		return 0
+		return 0.0
 
 	var total: float = pow(life / INSIGHT_UNIT, INSIGHT_POW)
-	return int(minf(total, float(MAX_COUNT)))
+	return floorf(minf(total, MOST_INSIGHT))
 
 
 func can_renew() -> bool:
-	var total: int = insight_total()
+	var total: float = insight_total()
 
 	if renewals == 0:
 		return total >= FIRST_INSIGHT and total > insight
 
-	var required: int = (
-		ceili((EARLY_RENEWAL_FACTOR if insight < MATURE_INSIGHT else RENEWAL_FACTOR) * float(INSIGHT_OFFSET + insight))
-		- INSIGHT_OFFSET
-	)
+	var factor: float = EARLY_RENEWAL_FACTOR if insight < MATURE_INSIGHT else RENEWAL_FACTOR
+	var required: float = ceilf(factor * (float(INSIGHT_OFFSET) + insight)) - float(INSIGHT_OFFSET)
 	return total >= required and total > insight
 
 
@@ -593,18 +613,20 @@ func renew(new_plan: int = PLAN_NONE) -> bool:
 		return false
 
 	var starting_bank: float = start_supplies()
-	var new_insight: int = insight_total()
+	var new_insight: float = insight_total()
 
 	insight = new_insight
 	renewals = mini(renewals + 1, MAX_COUNT)
 	plan = new_plan
 
 	for k: int in range(STATIONS):
-		var kept: int = floori(float(lv[k]) * keep_share)
+		var kept: int = floori(float(mini(lv[k], lv[k] - _ahead(k))) * keep_share)
 		if k > best - start_built:
 			kept = maxi(kept, mini(START_LEVEL, lv[k]))
 		lv[k] = kept
 	lv[0] = maxi(lv[0], 1)
+	_scale.fill(1.0)
+	_quoted_lv.fill(-1)        # a kept level can cost something else now
 	best = 0
 	bank = starting_bank
 
@@ -627,7 +649,9 @@ func to_dict() -> Dictionary:
 		"marks": marks,        # gold bars, from before raids gave stars. Kept, but nothing uses them
 		"charges": charges,
 		"effort_week": 0.0,        # versions up to 0.2 do not open a save without it
-		"plan": plan
+		"plan": plan,
+		"curve": CURVE,
+		"scale": Array(_scale)
 	}
 
 
@@ -639,7 +663,7 @@ func from_dict(d: Variant) -> Rules:
 	_legacy = data.get("legacy_economy", data.has("lv")) == true
 	bank = _read_number(data.get("bank", 0.0))
 	life = _read_number(data.get("life", 0.0))
-	insight = _read_count(data.get("insight", 0))
+	insight = _read_number(data.get("insight", 0))
 	renewals = _read_count(data.get("renewals", 0))
 	tools = _read_count(data.get("tools", 0))
 	marks = _read_number(data.get("marks", 0.0))
@@ -661,7 +685,16 @@ func from_dict(d: Variant) -> Rules:
 
 	lv[0] = maxi(lv[0], 1)
 
+	_scale.fill(1.0)
+	if data.has("lv") and _read_count(data.get("curve", 0)) < CURVE:
+		_from_old_curve()
+	elif data.get("scale") is Array:
+		for k: int in range(mini(STATIONS, data.scale.size())):
+			var had: float = _read_number(data.scale[k])
+			_scale[k] = clampf(had, 1.0e-290, 1.0e290) if had > 0.0 else 1.0
+
 	# Ownership determines best. Never trust a stale or corrupt saved index.
+	_quoted_lv.fill(-1)
 	_dirty = true
 	_refresh()
 	return self

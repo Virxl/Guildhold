@@ -39,7 +39,7 @@ var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, fol
 
 
 # what sits on top of the yard: see play/feature.gd
-const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals"]
+const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks"]
 var features: Array[Feature] = []
 
 
@@ -80,25 +80,32 @@ const GUN := 0
 const SAFE := 1
 const RIDER := 2
 const OLD_TRADES: Array[int] = [GUN, RIDER, SAFE, GUN, RIDER, SAFE]        # gambler, rustler, prospector, bounty hunter, ranch hand, barkeeper
-const CLICK := 0.1                  # a click on the strongbox earns this many seconds of income, and $1 at the least
+const CLICK := 0.006                # a click on the strongbox starts from $1 and this many seconds of income: see play/clicks.gd
 const CLICKS := 12                  # this many clicks a second count, and no more
 
 func role_name(i: int) -> String: return first.maker.classes[i].name
 func set_role(i: int) -> void: me.role = clampi(i, 0, 2); boosts()
 ## How fast the next small job comes while you play. 1 is one every JOB_HERE seconds.
 func job_speed() -> float: return (1.25 if made and me.role == RIDER else 1.0) * (1.0 + float(feature("perks").value("quick")) / 100.0)
-func click_worth() -> float: return maxf(1.0, rules.rate() * CLICK) * (2.0 if made and me.role == GUN else 1.0) * (1.0 + float(feature("perks").value("long")) / 100.0)
+## What an ordinary click earns. A lucky one earns more, see lucky.
+func click_worth() -> float: var c: Clicks = feature("clicks"); return Rules._mul(c.base() * (2.0 if made and me.role == GUN else 1.0) * (1.0 + float(feature("perks").value("long")) / 100.0), c.factor())
 
 
+var lucky := false                  # whether the last click was a lucky one
 var _second := 0
 var _clicked := 0
 ## One click on the strongbox. Says what it earned: nothing, if a machine is doing the clicking.
 func click() -> float:
 	var s := int(Time.get_ticks_msec() / 1000)
 	if s != _second: _second = s; _clicked = 0
-	_clicked += 1
+	_clicked += 1; lucky = false
 	if _clicked > CLICKS: return 0.0
-	var x := click_worth(); rules._credit(x); clicks += 1; return x
+	return strike()
+## The click itself, without the limit.
+func strike() -> float:
+	var c: Clicks = feature("clicks"); var x := click_worth(); lucky = c.roll()
+	if lucky: x = Rules._mul(x, c.pays())
+	rules._credit(x); clicks += 1; return x
 
 
 func now() -> float: return Time.get_unix_time_from_system() + skip
@@ -179,14 +186,18 @@ func levels() -> int:
 ## The next of the eleven comes when the yard has work for them, and never two at once.
 func crew_due(away := false) -> bool:
 	if crew >= 11: return false
-	if road.size() > 0 or rules.renewals > 0: return true
+	if road.size() > 0 or rules.renewals > 0: return away or now() - crew_at >= RAIDED_GAP        # everybody has heard of you by now
 	if now() - crew_at > 20 * 3600.0: return true        # word gets round, even if you only look in once a day
 	return (away or now() - crew_at >= ARRIVE_GAP) and upgrades() >= ARRIVE[crew]
 
 
 const ARRIVE_GAP := 45.0
-const ARRIVE: Array[int] = [6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46]       # upgrades made before each of the eleven comes
+const RAIDED_GAP := 90.0
+const ARRIVE: Array[int] = [5, 8, 11, 14, 17, 21, 25, 29, 33, 37, 41]       # upgrades made before each of the eleven comes
 func upgrades() -> int: return levels() - (Rules.STATIONS - Array(rules.lv).count(0))
+
+
+func _crowbar() -> int: return (feature("clicks") as Clicks).level("crowbar")
 
 
 ## Has this step of the first hours been done?
@@ -194,8 +205,8 @@ func goal_done(id: String) -> bool:
 	var r := rules; var raid: Raid = feature("raid")
 	if road.size() > 0: return true        # whoever has done a raid knows the way
 	match id:
-		"stone": return clicks >= 10 or r.lv[0] > 1 or r.best > 0
-		"pick": return r.lv[0] >= 2 or r.best > 0
+		"stone": return clicks >= 10 or r.lv[0] > 1 or r.best > 0 or _crowbar() > 0
+		"pick": return _crowbar() > 0 or r.best > 0        # an older save may have businesses and no crowbar
 		"pick5": return r.lv[0] >= 5 or r.best > 0
 		"cart": return r.best >= 1
 		"crew": return crew >= 1
@@ -218,7 +229,7 @@ func goal_open(id: String) -> bool:
 func goal_help(g: Dictionary) -> String:
 	match g.id:
 		"stone": return Hud.words.goals.stone % mini(clicks, 10)
-		"pick": if not rules.can_afford(0, 1): return Hud.words.goals.pick % Kit.cost(rules.price(0))
+		"pick": var c: Clicks = feature("clicks"); if not c.can_buy("crowbar"): return Hud.words.goals.pick % Kit.cost(c.price("crowbar"))
 		"crew", "gang": var left := ARRIVE[mini(crew, 10)] - upgrades(); return Hud.words.goals.people % left if left > 0 else Hud.words.goals.near
 	return g.help
 
@@ -228,7 +239,7 @@ func goal_share(id: String) -> float:
 	var r := rules
 	match id:
 		"stone": return clicks / 10.0
-		"pick": return r.bank / r.price(0)
+		"pick": return r.bank / (feature("clicks") as Clicks).price("crowbar")
 		"pick5": return (r.lv[0] - 1) / 4.0
 		"cart": return r.bank / r.price(1)
 		"crew": return upgrades() / float(ARRIVE[0])
@@ -438,7 +449,7 @@ static func price(x: float) -> String: return "%d" % ceili(x) if x < 1000.0 else
 static func fmt(x: float) -> String:
 	if x < 10.0: return "%.1f" % x if fmod(x, 1.0) > 0.05 else "%d" % int(x)
 	if x < 1000.0: return "%d" % int(x)
-	var e := int(floorf(log(x) / log(1000.0) + 1e-9)); var names := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
+	var e := int(floorf(log(x) / log(1000.0) + 1e-9)); var names := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc", "Vg"]
 	if e < names.size():
 		var v := x / pow(1000.0, e)
 		return ("%.2f" if v < 10 else ("%.1f" if v < 100 else "%.0f")) % v + " " + names[e]

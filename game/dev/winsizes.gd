@@ -8,6 +8,6 @@ func _ready() -> void:
 	g.rules.best = 19; g.rules.life = 1e24; g.rules.renewals = 1
 	for i in 7: g.road.append({n = i, star = 1, cash = 100.0, bags = 0, at = g.now()})
 	g.week_n = 7; ok(g.save(), "ready")
-	await get_tree().process_frame; main = load("res://main.tscn").instantiate(); main.inside = true; get_parent().add_child(main); get_tree().current_scene = main; await wait(1.5); g = main.game; var w: Window = main.get_window(); ok(main.world.stations.size() == 20 and main.vista.marks.size() == 7, "a full yard")
+	await get_tree().process_frame; main = load("res://main.tscn").instantiate(); main.inside = true; get_parent().add_child(main); get_tree().current_scene = main; await wait(1.5); g = main.game; var w: Window = main.get_window(); ok(main.world.stations.size() == 20 and main.vista.marks.size() == 7, "a full yard: %d businesses, %d marks" % [main.world.stations.size(), main.vista.marks.size()])
 	for z: Vector2i in [Vector2i(1600, 900), Vector2i(960, 560), Vector2i(1024, 1040), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(1080, 1920), Vector2i(960, 2160), Vector2i(3440, 600)]: w.size = z; await wait(0.4); await shape("%dx%d" % [z.x, z.y])
 	print("RESULT %d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)

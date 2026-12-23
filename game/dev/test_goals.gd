@@ -20,7 +20,7 @@ func old(g: Game) -> void:
 func _init() -> void:
 	var g := fresh(); var f: Goals = g.feature("goals"); var r := g.rules
 	# the tracks themselves
-	ok(f.tracks.size() in range(10, 15), "ten to fourteen tracks: %d" % f.tracks.size()); var ids := {}
+	ok(f.tracks.size() in range(10, 17), "ten to sixteen tracks: %d" % f.tracks.size()); var ids := {}
 	for t: Dictionary in f.tracks:
 		ids[t.id] = true; ok(t.says.count("%s") == 1 and f._now(t.id) >= 0.0 and f.had.has(t.id), "words and a count for " + t.id); ok(t.gift.has("income") != t.gift.has("train"), "one lasting reward for " + t.id); ok(int(t.every) >= 1 and t.minutes[0] > 0 and t.minutes[2] <= 15, "sensible pay for " + t.id)
 		var before := 0.0; var ends := false; r.life = 1e6
@@ -33,7 +33,7 @@ func _init() -> void:
 			if not good(p): ok(false, "%s: step %d pays %s" % [t.id, i, p])
 			if f.says(t, s).contains("%") or f.reward_text(p) == "": ok(false, "%s: words for step %d" % [t.id, i])
 			if t.id == "open" and s > Rules.STATIONS: ok(false, "more businesses than there are")
-		ok(ends == (t.id == "open") or t.has("times"), "%s goes on, or ends where the game does" % t.id); ok(t.id != "open" or before == Rules.STATIONS, "the last business is a goal")
+		ok(ends == (t.id in ["open", "luck"]) or t.has("times"), "%s goes on, or ends where the game does" % t.id); ok(t.id != "open" or before == Rules.STATIONS, "the last business is a goal"); ok(t.id != "luck" or before == float(Clicks._up("luck").most), "and the last level of luck")
 	ok(ids.size() == f.tracks.size(), "every id once")
 	ok(Goals.count(1500) == "1,500" and Goals.count(999) == "999" and Goals.count(250000) == "250,000" and Goals.cash(1e7) == "$10 M" and Goals.cash(1000) == "$1 K" and Goals.cash(1.25e9) == "$1.25 B" and Goals.cash(40) == "$40", "numbers in words: %s %s" % [Goals.count(250000), Goals.cash(1e7)])
 	# nothing before the first of the gang comes

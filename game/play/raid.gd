@@ -13,12 +13,15 @@ const STAR_NEED: Array[float] = [1.0, 1.25, 1.5]  # what each star asks for, aga
 const NEED: Array[int] = [12, 18, 22, 27, 33, 41, 51, 62, 74, 87, 100, 114]        # what each of the twelve asks for, before the leanings below
 const NEED_STEP := 14                            # and every one after the twelfth
 const LEAN := {train = [1.15, 1.0, 0.85], bank = [1.0, 1.15, 0.85], coach = [1.0, 0.85, 1.15], bridge = [0.85, 1.15, 1.0], boat = [1.15, 0.85, 1.0], mine = [0.85, 1.0, 1.15]}
-const COST0 := 40.0                              # the first training
-const COST_GROWTH := 1.55
+const PACK := 3                                  # training is bought this many points at a time
+const COST0 := 13000.0                          # the first three
+const COST_EARLY := 2.2                          # what the next three cost against the last, for the first few times
+const EARLY := 2
+const COST_GROWTH := 4.6                         # and from then on
 const CLASS_BONUS := 0.10
 const RAID_PAY := 0.20                           # what a safecracker adds to the cash
-const PAY_FIRST := 15.0                          # minutes of income the first raid pays
-const PAY_STEP := 2.5
+const PAY_FIRST := 4.0                           # minutes of income the first raid pays
+const PAY_STEP := 3.0
 const PAY_MOST := 45.0
 const BAGS := 10                                 # money bags to click on while a raid goes on
 const BAG := 0.05                                # what each adds
@@ -27,17 +30,21 @@ const LEVELS_EACH := 4                           # everybody in the gang adds 1,
 const MOST := 100000
 
 var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/raid.json"))
-var lv: Array[int] = [0, 0, 0]                   # training bought
+var lv: Array[int] = [0, 0, 0]                   # training, bought or won
+var paid: Array[int] = [0, 0, 0]                 # how often it was bought. Only this raises the price
 var stars: Array[int] = []                       # for each target, how many of its stars you have
 var aim := -1                                    # the target you chose to go back to, or -1 for the next new one
 
 
 func id() -> String: return "raid"
-func reset() -> void: lv = [0, 0, 0]; stars.clear(); aim = -1
-func to_dict() -> Dictionary: return {lv = lv, stars = stars, aim = aim}
+func reset() -> void: lv = [0, 0, 0]; paid = [0, 0, 0]; stars.clear(); aim = -1
+func to_dict() -> Dictionary: return {lv = lv, paid = paid, stars = stars, aim = aim}
 func from_dict(d: Dictionary) -> void:
 	reset(); stars.resize(mini(game.week_n, MOST)); stars.fill(1)        # every target behind you has been robbed once
 	if d.get("lv") is Array: for i in mini(BARS, d.lv.size()): lv[i] = clampi(int(_num(d.lv[i])), 0, MOST)
+	for i in BARS:        # before the price was counted by purchases it was 40 x 1.55 to the power of the training: nobody pays more now
+		if d.get("paid") is Array: paid[i] = clampi(int(_num(d.paid[i])), 0, MOST) if i < d.paid.size() else 0
+		else: while paid[i] < lv[i] and _price(paid[i] + 1) <= 40.0 * pow(1.55, minf(lv[i], 1000.0)) * 4.95: paid[i] += 1
 	if d.get("stars") is Array: for i in mini(stars.size(), d.stars.size()): stars[i] = clampi(int(_num(d.stars[i])), 1, STARS)
 	choose(int(Game._n(d, "aim", -1)))
 static func _num(v: Variant) -> float: return float(v) if (v is float or v is int) and is_finite(float(v)) else 0.0
@@ -87,21 +94,28 @@ func share(n := -1) -> float:
 
 # ---- training
 
-func cost(bar: int, many := 1) -> float: return minf(Rules.MAX_VALUE, COST0 * pow(COST_GROWTH, lv[bar]) * (pow(COST_GROWTH, many) - 1.0) / (COST_GROWTH - 1.0))
+## The price after so many purchases.
+static func _price(times: int) -> float: return Rules._mul(Rules._mul(COST0, pow(COST_EARLY, mini(times, EARLY))), Rules._power(COST_GROWTH, times - EARLY))
+## What so many points cost together. They come in threes, so 1 costs as much as 3.
+func cost(bar: int, many := PACK) -> float:
+	var sum := 0.0
+	for i in ceili(many / float(PACK)):
+		sum = Rules._add(sum, _price(paid[bar] + i)); if sum >= Rules.MAX_VALUE: break
+	return sum
 
 
-## How many the button buys: as many as you can pay for, but no more than this raid needs. At least one, so that there is always a price to show.
+## How many the button buys: as many as you can pay for, but no more than this raid needs. Three at least, so that every press is felt.
 func buy_count(bar: int) -> int:
-	var most := maxi(1, short(bar)); var n := 1
-	while n < most and game.rules.bank >= cost(bar, n + 1): n += 1
-	return n
+	var most := maxi(1, ceili(short(bar) / float(PACK))); var n := 1
+	while n < most and game.rules.bank >= cost(bar, (n + 1) * PACK): n += 1
+	return n * PACK
 
 
-func can_train(bar: int, many := 1) -> bool: return open() and game.rules.bank >= cost(bar, many) and lv[bar] + many <= MOST
-func train(bar: int, many := 1) -> bool:
+func can_train(bar: int, many := PACK) -> bool: return open() and game.rules.bank >= cost(bar, many) and cost(bar, many) < Rules.MAX_VALUE and lv[bar] + many <= MOST
+func train(bar: int, many := PACK) -> bool:
 	if bar < 0 or bar >= BARS or many < 1 or not can_train(bar, many): return false
-	game.rules.bank -= cost(bar, many); lv[bar] += many
-	for f in game.features: f.trained(bar, many)
+	var packs := ceili(many / float(PACK)); game.rules.bank -= cost(bar, many); lv[bar] += packs * PACK; paid[bar] += packs
+	for f in game.features: f.trained(bar, packs * PACK)
 	return true
 
 

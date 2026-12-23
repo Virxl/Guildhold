@@ -12,18 +12,20 @@
 	},
 	"tracks": [
 		{"id": "open", "says": "Open %s businesses", "steps": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], "minutes": [2, 1, 15], "every": 4, "gift": {"income": 1}},
-		{"id": "level", "says": "Get any business to level %s", "steps": [10, 25, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100], "add": 25, "minutes": [1, 0.5, 10], "every": 5, "gift": {"income": 1}},
+		{"id": "level", "short": "Business to level %s", "says": "Get any business to level %s", "steps": [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100], "add": 10, "minutes": [1, 0.5, 10], "every": 5, "gift": {"income": 1}},
 		{"id": "upgrades", "says": "Buy %s upgrades", "steps": [25, 50, 75, 100, 150, 200, 240, 255, 270, 285, 300, 315, 330, 350, 375, 400, 500, 650, 800, 1000], "times": [1.5, 2, 3, 5, 7.5, 10], "minutes": [1, 0.25, 6], "every": 8, "gift": {"income": 1}},
-		{"id": "jobs", "one": "Do a small job", "says": "Do %s small jobs", "steps": [1, 3, 5, 7, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 65, 70, 75, 80, 85, 90, 95, 100], "add": 10, "minutes": [1, 0.25, 6], "every": 8, "gift": {"income": 1}},
-		{"id": "clicks", "says": "Click the strongbox %s times", "steps": [150, 300, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 9000, 10000], "add": 2000, "minutes": [1, 0.25, 5], "every": 6, "gift": {"income": 1}},
-		{"id": "cash", "says": "Make %s in total", "cash": true, "steps": [5000, 20000, 50000, 100000, 200000, 500000, 1000000, 10000000, 100000000, 500000000, 1000000000, 1500000000, 2000000000, 3000000000, 4000000000, 5000000000, 7000000000, 10000000000, 30000000000, 100000000000], "times": [3, 10], "minutes": [1, 0.5, 10], "every": 8, "gift": {"income": 1}},
+		{"id": "jobs", "short": "Do %s small jobs", "one": "Do a small job", "says": "Do %s small jobs", "steps": [1, 3, 5, 7, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 65, 70, 75, 80, 85, 90, 95, 100], "add": 10, "minutes": [1, 0.25, 6], "every": 8, "gift": {"income": 1}},
+		{"id": "clicks", "short": "Click %s times", "says": "Click the strongbox %s times", "steps": [150, 300, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 9000, 10000], "add": 2000, "minutes": [1, 0.25, 5], "every": 6, "gift": {"income": 1}},
+		{"id": "crowbar", "short": "Crowbar to level %s", "says": "Get the Crowbar to level %s", "steps": [5, 10, 15, 20, 25, 30], "add": 5, "minutes": [2, 0.5, 8], "every": 4, "gift": {"income": 1}},
+		{"id": "luck", "short": "Lucky clicks to level %s", "one": "Buy Lucky clicks", "says": "Get Lucky clicks to level %s", "steps": [1, 3, 5, 7, 10], "minutes": [2, 1, 6], "every": 5, "gift": {"income": 1}},
+		{"id": "cash", "short": "Make %s in total", "says": "Make %s in total", "cash": true, "steps": [5000, 20000, 50000, 100000, 200000, 500000, 1000000, 10000000, 100000000, 500000000, 1000000000, 1500000000, 2000000000, 3000000000, 4000000000, 5000000000, 7000000000, 10000000000, 30000000000, 100000000000], "times": [3, 10], "minutes": [1, 0.5, 10], "every": 8, "gift": {"income": 1}},
 		{"id": "guns", "says": "Get Guns to %s", "steps": [5, 8, 11, 14, 17, 20, 24, 28, 30, 32, 34, 36, 38, 40], "add": 5, "minutes": [1, 0.25, 5], "every": 6, "gift": {"train": [1, 0, 0]}},
 		{"id": "tools", "says": "Get Tools to %s", "steps": [5, 8, 11, 14, 17, 20, 24, 28, 30, 32, 34, 36, 38, 40], "add": 5, "minutes": [1, 0.25, 5], "every": 6, "gift": {"train": [0, 1, 0]}},
 		{"id": "horses", "says": "Get Horses to %s", "steps": [5, 8, 11, 14, 17, 20, 24, 28, 30, 32, 34, 36, 38, 40], "add": 5, "minutes": [1, 0.25, 5], "every": 6, "gift": {"train": [0, 0, 1]}},
 		{"id": "stars", "one": "Get your first star", "says": "Get %s stars", "steps": [1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 21, 24, 27, 30, 33, 36], "add": 3, "minutes": [3, 1, 15], "every": 6, "gift": {"train": [1, 1, 1]}},
-		{"id": "three", "one": "Get all 3 stars on a target", "says": "Get all 3 stars on %s targets", "steps": [1, 2, 3], "add": 1, "minutes": [5, 1, 15], "every": 3, "gift": {"income": 1}},
-		{"id": "bags", "says": "Pick up %s money bags", "steps": [5, 15, 30, 50, 75, 100], "add": 25, "minutes": [2, 0.5, 8], "every": 3, "gift": {"income": 1}},
-		{"id": "gang", "says": "Get a gang member to level %s", "steps": [3, 4, 5, 6, 7, 8, 9, 10], "add": 1, "minutes": [3, 1, 15], "every": 3, "gift": {"train": [1, 1, 1]}},
+		{"id": "three", "short": "3 stars on %s targets", "short_one": "3 stars on a target", "one": "Get all 3 stars on a target", "says": "Get all 3 stars on %s targets", "steps": [1, 2, 3], "add": 1, "minutes": [5, 1, 15], "every": 3, "gift": {"income": 1}},
+		{"id": "bags", "short": "Get %s money bags", "says": "Pick up %s money bags", "steps": [5, 15, 30, 50, 75, 100], "add": 25, "minutes": [2, 0.5, 8], "every": 3, "gift": {"income": 1}},
+		{"id": "gang", "short": "Gang member to level %s", "says": "Get a gang member to level %s", "steps": [3, 4, 5, 6, 7, 8, 9, 10], "add": 1, "minutes": [3, 1, 15], "every": 3, "gift": {"train": [1, 1, 1]}},
 		{"id": "moves", "one": "Move the hideout", "says": "Move the hideout %s times", "steps": [1, 2, 3], "add": 1, "minutes": [5, 0, 5], "every": 2, "gift": {"income": 1}}
 	],
 	"ui": {
@@ -39,6 +41,9 @@
 		"income_short": "+%d%% income",
 		"and": " and ",
 		"lasting": "+%d%% income for good from goals so far.",
-		"reward": "Reward: %s"
+		"reward": "Reward: %s",
+		"raised": "Goals have raised your income by %d%%.",
+		"pays": "Reward",
+		"collect_some": "Collect the reward"
 	}
 }

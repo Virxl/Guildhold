@@ -91,28 +91,28 @@
 		},
 		{
 			"id": "pick",
-			"title": "Upgrade your crowbar",
-			"help": "Click the crowbar, then Upgrade."
+			"title": "Buy a better crowbar",
+			"help": "Click Crowbar below. Every click then pays more."
 		},
 		{
 			"id": "pick5",
-			"title": "Get the crowbar to level 5",
-			"help": "Every level earns more cash a second."
+			"title": "Get the Strongbox to level 5",
+			"help": "Click the Strongbox card. It earns cash by itself."
 		},
 		{
 			"id": "cart",
 			"title": "Open your second business",
-			"help": "Click the marked plot, then Open."
+			"help": "Click the Wagon card below."
 		},
 		{
 			"id": "crew",
 			"title": "Get your first gang member",
-			"help": "People join as your hideout grows."
+			"help": "People join as you upgrade your businesses."
 		},
 		{
 			"id": "saw",
 			"title": "Open a card table",
-			"help": "Click the next marked plot, then Open."
+			"help": "Click the Card table card below."
 		},
 		{
 			"id": "shift",
@@ -144,7 +144,7 @@
 		"Asa Merritt": "I work with blasting powder. I was only passing through, but it looks like you could use a hand."
 	},
 	"cards": [
-		"Opens crates and strongboxes. Earns cash on its own.",
+		"The gang opens stolen strongboxes. Earns cash on its own.",
 		"Hauls more of what the gang takes with every trip.",
 		"Wins money from people passing through.",
 		"Makes moonshine to sell to the saloons in town.",
@@ -169,11 +169,10 @@
 		"next": "Click to continue",
 		"skip": "Skip",
 		"stone": "Click the strongbox. %d of 10.",
-		"pick": "You need $%s for an upgrade. The crowbar earns some on its own.",
+		"pick": "You need $%s for a better crowbar. Click the strongbox to get it.",
 		"crew": "Upgrades to go before somebody joins you: %d.",
 		"crew_near": "Someone is on their way to join you.",
 		"gather": "Strongbox  ·  click for cash",
-		"sharpen": "Crowbar  ·  level %d  ·  click to upgrade",
 		"not_saved": "Your game could not be saved. Check that your disk isn't full.",
 		"not_kept": "The old save file could not be backed up, so nothing was changed. Check that your disk isn't full.",
 		"twice": "Twelve Riders is already running."

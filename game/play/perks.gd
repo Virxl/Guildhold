@@ -162,30 +162,8 @@ static func about(s: float) -> String:
 func panel(where: String, box: Control, panels: Panels) -> void:
 	match where:
 		"rebuild":
-			if game.rules.renewals > 0: var b := Kit.button(Hud.words.move.perks, "soft", 14); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.pressed.connect(func() -> void: panels.open("perks")); box.add_child(b)
-		"perks": _list(box, panels)
-
-
-## Every perk there is to get now, the cheapest first. What is finished or not open yet stays out of the way.
-func _list(box: Control, panels: Panels) -> void:
-	var w: Dictionary = data.words; var mine: Dictionary = Hud.words.move; var r := game.rules; panels._head(mine.perk_head, mine.perk_sub % left() if can_spend() else mine.perk_none % [left(), int(data.experience)])
-	var list := Kit.col(0); var some: Array = data.perks.filter(func(p: Dictionary) -> bool: return open(p) and not full(p)); var order: Array = data.perks; some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return price(a) < price(b) or (price(a) == price(b) and order.find(a) < order.find(b)))
-	for p: Dictionary in some:
-		if list.get_child_count() > 0: list.add_child(Kit.rule())
-		list.add_child(Kit.pad(_row(p, panels), 0, 9, 0, 9))
-	var ready_ := r.can_renew(); box.add_child(panels._scroll(list, minf(panels.room - (48.0 if ready_ else 0.0), 72.0 * some.size()))); var h := Kit.row(8)
-	if ready_: var back := Kit.link(w.back_rebuild); back.pressed.connect(func() -> void: panels.open("rebuild")); h.add_child(back)
-	h.add_child(Kit.push())
-	if can_refund(): var b := Kit.button(w.refund % spent(), "quiet", 14); b.pressed.connect(func() -> void: if refund(): panels.open("perks")); h.add_child(b)
-	if ready_: box.add_child(Kit.rule()); box.add_child(h)
-	else: h.free()
-	panels.live.append(func() -> void: if r.can_renew() != ready_: panels.open.call_deferred("perks"))
-
-
-func _row(p: Dictionary, panels: Panels) -> Control:
-	var w: Dictionary = data.words; var n := int(levels[p.id]); var h := Kit.row(12); var t := Kit.col(2); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t); t.add_child(Kit.text(p.name, 16, Pal.CREAM, "bold")); t.add_child(Kit.wrap(says(p), 14, Pal.MUTED))
-	var b := Kit.Buy.new(); b.custom_minimum_size.x = 132; b.put(w.learn if n == 0 else w.more, w.cost % price(p), "soft" if can_buy(p) else "wait"); b.tooltip_text = "" if can_buy(p) else w.short % [price(p) - left()]
-	b.pressed.connect(func() -> void: if learn(p.id): panels.open("perks")); h.add_child(b); return h
+			if game.rules.renewals > 0: var b := Kit.button(Hud.words.move.perks, "soft", 14); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.custom_minimum_size.y = 36; b.pressed.connect(func() -> void: panels.open("perks")); box.add_child(b)
+		"perks": var p := PerksPanel.new(); box.add_child(p); p.setup(self, panels)        # see ui/perks_panel.gd
 
 
 ## What it does, in numbers: now, and with one more level.

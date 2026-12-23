@@ -4,17 +4,17 @@
  "away_after": 300,
  "strength": 1.0,
  "numbers": {
-  "cheap": [0.20, 0.20, 0.20],
-  "feed":  [0.06, 0.05, 0.04],
-  "own":   [0.08, 0.08, 0.20],
-  "away":  [0.10, 0.10, 0.25],
-  "shift": [0.10, 0.10, 0.10]
+  "cheap": [0.20, 0.20, 0.25],
+  "feed":  [0.15, 0.15, 0.20],
+  "own":   [0.25, 0.25, 0.50],
+  "away":  [0.25, 0.25, 0.50],
+  "shift": [0.20, 0.20, 0.25]
  },
  "lines": {"own": "%d%% more from this business.", "feed": "%d%% more from %s.", "cheap": "Upgrades here cost %d%% less.", "away": "%d%% more while you're not clicking.", "shift": "Every small job earns %d%% more."},
  "ui": {"choose": "Choose an improvement", "level": "level %d", "last": "last time", "again": "Same improvements as last time (%d)", "rest": "Let the gang choose the rest (%d)", "keeps": "It stays until you move the hideout.", "now": "That is $%s a second right now.", "not_yet": "You haven't opened that one yet.", "away": "Counts once you haven't clicked for %d minutes.", "next": "At level %d you choose: %s, or %s.", "from": "%s: %d%% more from here.", "earned": "+$%s of that came from improvements"},
- "short": ["the crowbar", "the wagon", "the card table", "the still", "the smelter", "the horse corral", "the print shop", "the gunsmith", "the saloon", "the general store", "the telegraph office", "the cattle ranch", "the freight yard", "the hotel", "the silver mine", "the gambling hall", "the oil well", "the private bank", "the land office", "the railroad"],
+ "short": ["the strongbox", "the wagon", "the card table", "the still", "the smelter", "the horse corral", "the print shop", "the gunsmith", "the saloon", "the general store", "the telegraph office", "the cattle ranch", "the freight yard", "the hotel", "the silver mine", "the gambling hall", "the oil well", "the private bank", "the land office", "the railroad"],
  "stations": [
-  [[["Spare crowbars", "cheap"], ["Carry boxes to the wagon", "feed", 1]], [["Heavier crowbar", "own"], ["Night lantern", "away"]], [["Copper pipe for the still", "feed", 3], ["A crowbar for every job", "shift"]]],
+  [[["Spare tools", "cheap"], ["Carry boxes to the wagon", "feed", 1]], [["Heavier hammer", "own"], ["Night lantern", "away"]], [["Copper pipe for the still", "feed", 3], ["A drill for every job", "shift"]]],
   [[["Spare wheels", "cheap"], ["Bring players from town", "feed", 2]], [["Deeper wagon bed", "own"], ["Second driver", "away"]], [["Haul ore to the smelter", "feed", 4], ["Pair of mules", "own"]]],
   [[["Buy cards by the case", "cheap"], ["Serve moonshine at the table", "feed", 3]], [["Higher stakes", "own"], ["Late-night dealer", "away"]], [["Take horses as bets", "feed", 5], ["Second table", "own"]]],
   [[["Grow your own corn", "cheap"], ["Swap whiskey for coal", "feed", 4]], [["Bigger copper pot", "own"], ["Slow overnight batch", "away"]], [["Corn mash for the horses", "feed", 5], ["Second still", "own"]]],

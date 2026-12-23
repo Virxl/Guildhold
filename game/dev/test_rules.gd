@@ -13,6 +13,8 @@ func _init() -> void:
 	_test_prices_and_output()
 	_test_bulk_prices()
 	_test_purchases()
+	_test_levels_are_felt()
+	_test_old_curve()
 	_test_suggestions()
 	_test_away_time()
 	_test_live_play()
@@ -58,6 +60,16 @@ func _check_float(label: String, actual: float, expected: float) -> void:
 		)
 
 
+## What a level is worth, added up one by one. rules.gd does it in one step.
+func _worth(level: int) -> float:
+	var sum: float = 0.0
+	var step: float = 1.0
+	for i: int in range(level):
+		sum += step
+		step *= 1.25
+	return sum * pow(1.5, floorf(level / 10.0))
+
+
 func _finite_nonnegative(value: float) -> bool:
 	return is_finite(value) and value >= 0.0
 
@@ -88,52 +100,53 @@ func _test_initial_state() -> void:
 func _test_prices_and_output() -> void:
 	var r: GameRules = GameRules.new()
 
-	_check_float("Station zero next price is 10 times 1.13", r.price(0), 30.0)
-	_check_float("Station one base price", r.price(1), 80.0)
-	_check_float("Station two base price", r.price(2), 275.0)
-	_check_float("The first yard's bench is cheap", r.price(3), 900.0)
+	_check_float("Station zero next price is 10 times 1.85", r.price(0), 18.5)
+	_check_float("Station one base price", r.price(1), 46.0)
+	_check_float("Station two base price", r.price(2), 253.92)
+	_check_float("Station three base price", r.price(3), 1681.96608)
 	r.renewals = 1
-	_check_float("Station three base price", r.price(3), 80000.0)
+	_check_float("and it is the same after a move", r.price(3), 1681.96608)
 	r.renewals = 0
 	_check_float("Unowned station has no production", r.station_rate(1), 0.0)
-	_check_float("Initial two-level price", r.price_n(0, 2), 67.5)
+	_check_float("Initial two-level price", r.price_n(0, 2), 18.5 + 34.225)
 
 	r.lv[0] = 2
-	_check_float("Level two next price", r.price(0), 37.5)
-	_check_float("Level two production", r.station_rate(0), 1.0)
+	_check_float("Level two next price", r.price(0), 34.225)
+	_check_float("Level two production", r.station_rate(0), 1.125)
 
 	r.lv[1] = 1
 	r.lv[2] = 1
 	r.lv[3] = 1
-	_check_float("Station one unit production", r.station_rate(1), 0.75)
-	_check_float("Station two unit production", r.station_rate(2), 1.25)
-	_check_float("Station three unit production", r.station_rate(3), 2.5)
-	_check_float("Production sums all stations", r.rate(), 5.5)
-	_check_float("Station one second level price", r.price(1), 100.0)
+	_check_float("Station one unit production", r.station_rate(1), 2.0)
+	_check_float("Station two unit production", r.station_rate(2), 8.32)
+	_check_float("Station three unit production", r.station_rate(3), 35.995648)
+	_check_float("Production sums all stations", r.rate(), 47.440648)
+	_check_float("Station one second level price", r.price(1), 85.1)
 
-	r.lv[0] = 24
-	_check_float("Production immediately before doubling", r.station_rate(0), 12.0)
-	_check("One level until doubling", r.to_next_doubling(0) == 1)
+	r.lv[0] = 9
+	_check_float("Production immediately before the milestone", r.station_rate(0), 0.5 * _worth(9))
+	_check("One level until the milestone", r.to_next_doubling(0) == 1)
+	_check_float("The milestone is worth half as much again", r.next_jump_factor(0), 1.5)
 
-	r.lv[0] = 25
-	_check_float("Production at first doubling", r.station_rate(0), 25.0)
-	_check("Next doubling resets to 25 levels", r.to_next_doubling(0) == 25)
+	r.lv[0] = 10
+	_check_float("Production at the first milestone", r.station_rate(0), 0.5 * _worth(10))
+	_check("Next milestone is 10 levels away", r.to_next_doubling(0) == 10)
 
-	r.lv[0] = 49
-	_check_float("Production before second doubling", r.station_rate(0), 49.0)
+	r.lv[0] = 19
+	_check_float("Production before the second milestone", r.station_rate(0), 0.5 * _worth(19))
 
-	r.lv[0] = 50
-	_check_float("Production at second doubling", r.station_rate(0), 100.0)
+	r.lv[0] = 20
+	_check_float("Production at the second milestone", r.station_rate(0), 0.5 * _worth(20))
 
 	r.insight = 10
 	r.tools = 2
 	_check_float("Insight and tools multiply", r.mult(), 1.7496)
-	_check_float("Station output includes permanent bonuses", r.station_rate(0), 174.96)
-	_check_float("Permanent bonuses leave prices unchanged", r.price(1), 100.0)
+	_check_float("Station output includes permanent bonuses", r.station_rate(0), 0.5 * _worth(20) * 1.7496)
+	_check_float("Permanent bonuses leave prices unchanged", r.price(1), 85.1)
 
 	_check_float("Negative station price is safe", r.price(-1), 0.0)
 	_check_float("Out-of-range station production is safe", r.station_rate(20), 0.0)
-	_check("Invalid station has no doubling", r.to_next_doubling(20) == 0)
+	_check("Invalid station has no milestone", r.to_next_doubling(20) == 0 and r.next_jump_factor(20) == 1.0 and r.next_jump_factor(-1) == 1.0)
 
 
 func _test_bulk_prices() -> void:
@@ -205,7 +218,7 @@ func _test_purchases() -> void:
 	_check_float("Exact purchase exhausts bank", r.bank, 0.0)
 	_check("Purchase increases level", r.lv[0] == 2)
 	_check_float("Purchase does not increase lifetime output", r.life, 0.0)
-	_check_float("Purchase refreshes production", r.rate(), 1.0)
+	_check_float("Purchase refreshes production", r.rate(), 1.125)
 
 	r.bank = 10000.0
 	var cost: float = r.price_n(1, 3)
@@ -213,12 +226,95 @@ func _test_purchases() -> void:
 	_check_float("Bulk purchase deducts exact cost", r.bank, 10000.0 - cost)
 	_check("New station updates best", r.best == 1)
 	_check("Bulk purchase adds all levels", r.lv[1] == 3)
-	_check_float("New station contributes production", r.rate(), 3.25)
+	_check_float("New station contributes production", r.rate(), 1.125 + 2.0 * 3.8125)
 	_check("Next station unlocks", r.can_afford(2, 1))
 	_check("Buying next station succeeds", r.buy(2, 1))
 	_check("Highest owned station advances", r.best == 2)
 	_check("Buying earlier station succeeds", r.buy(0, 1))
 	_check("Earlier purchase preserves highest station", r.best == 2)
+
+
+## Every level has to be worth having, and a milestone clearly more. No wall between two businesses either.
+func _test_levels_are_felt() -> void:
+	var weakest: float = INF
+	var weakest_jump: float = INF
+	for level: int in range(1, 300):
+		var gain: float = GameRules.strength(level + 1) / GameRules.strength(level)
+		if (level + 1) % 10 == 0:
+			weakest_jump = minf(weakest_jump, gain)
+		else:
+			weakest = minf(weakest, gain)
+	_check("Every level adds at least a quarter to its business", weakest >= 1.25 - 1e-9)
+	_check("Every tenth adds at least 87 percent", weakest_jump >= 1.875 - 1e-9)
+
+	var r: GameRules = GameRules.new()
+	var even: bool = true
+	var last: float = 0.0
+	for k: int in range(1, 20):
+		var step: float = r.price(k) / (r.price(k - 1) if k > 1 else 10.0)
+		if k > 1 and (step < last or step > last * 1.25):
+			even = false
+		last = step
+	_check("Opening prices rise evenly", even)
+	r.lv.fill(1)
+	var richer: bool = true
+	for k: int in range(1, 20):
+		if r.station_rate(k) < r.station_rate(k - 1) * 4.0 - 1e-9:
+			richer = false
+	_check("Each business makes at least four times the last", richer)
+
+
+## A save from before the curve changed keeps its levels and its income.
+func _test_old_curve() -> void:
+	var levels: Array = [60, 50, 40, 26, 9]
+	for renewals: int in [0, 1]:
+		var units: Array = [0.5, 0.75, 1.25, 2.5, 5.0] if renewals == 0 else [0.5, 4.5, 40.5, 364.5, 3280.5]
+		var expected: float = 0.0
+		for k: int in range(5):
+			expected += float(units[k]) * float(levels[k]) * pow(2.0, floorf(float(levels[k]) / 25.0))
+		var old: Dictionary = {"legacy_economy": false, "bank": 3.38e8, "life": 1.0e9, "lv": levels, "renewals": renewals}
+		var r: GameRules = GameRules.new()
+		r.from_dict(old)
+		_check_float("Old income stays, %d moves" % renewals, r.rate(), expected)
+		_check("Old levels stay, %d moves" % renewals, Array(r.lv).slice(0, 5) == levels)
+		_check_float("Old cash stays, %d moves" % renewals, r.bank, 3.38e8)
+
+		var again: GameRules = GameRules.new()
+		again.from_dict(JSON.parse_string(JSON.stringify(r.to_dict(), "", true, true)))
+		_check_float("and is not worked out twice, %d moves" % renewals, again.rate(), expected)
+		_check_float("nor the prices, %d moves" % renewals, again.price(0), r.price(0))
+
+		var before: float = r.station_rate(4)
+		r.bank = r.price(4)
+		_check("A next level can be bought, %d moves" % renewals, r.buy(4, 1))
+		_check("and is worth at least a quarter, %d moves" % renewals, r.station_rate(4) >= before * 1.25)
+
+		# loading another save into the same object must not leave prices from the last one
+		var plain: Dictionary = again.to_dict()
+		plain["scale"] = []
+		var reference: GameRules = GameRules.new()
+		reference.from_dict(plain)
+		again.from_dict(plain)
+		_check_float("Prices follow a new scale at the same levels, %d moves" % renewals, again.price(0), reference.price(0))
+
+	# buying several at once costs as much as one after another, also for a business that starts far behind
+	for l: int in [1, 2, 3, 9, 26, 60]:
+		for k: int in [0, 1, 4]:
+			var some: Array = [5, 5, 5, 5, 5]
+			some[k] = l
+			var one: GameRules = GameRules.new()
+			one.from_dict({"legacy_economy": false, "bank": 1.0e200, "life": 1.0e9, "lv": some, "renewals": 1})
+			for n: int in [2, 5, 12]:
+				var quoted: float = one.price_n(k, n)
+				var sum: float = 0.0
+				for i: int in range(n):
+					sum += one.price(k)
+					one.buy(k, 1)
+				_check("%d levels of business %d from level %d: %s at once, %s one by one" % [n, k, one.lv[k] - n, quoted, sum], absf(quoted - sum) <= sum * 1.0e-6)
+
+	var broken: GameRules = GameRules.new()
+	broken.from_dict({"curve": 2, "lv": [5, 5], "scale": [NAN, -3.0, "x", INF, 1.0e308]})
+	_check("A broken scale is ignored", _finite_nonnegative(broken.rate()) and broken.rate() > 0.0 and _finite_nonnegative(broken.price(0)))
 
 
 func _test_suggestions() -> void:
@@ -227,44 +323,52 @@ func _test_suggestions() -> void:
 
 	_check("Initial suggestion is station zero", int(suggestion["k"]) == 0)
 	_check("Initial suggestion buys one level", int(suggestion["n"]) == 1)
-	_check_float("Initial suggestion quotes next price", suggestion["cost"], 30.0)
+	_check_float("Initial suggestion quotes next price", suggestion["cost"], 18.5)
 
-	r.lv[0] = 4
-	r.bank = 0.0
+	r.lv[1] = 1
+	r.bank = 20.0
 	suggestion = r.best_buy()
 	_check("Waiting time favors affordable progress", int(suggestion["k"]) == 0)
 
-	r.bank = 160.0
+	r.bank = 300.0
 	suggestion = r.best_buy()
-	_check("Payback favors station one when funded", int(suggestion["k"]) == 1)
+	_check("Payback favors station two when funded", int(suggestion["k"]) == 2)
 	_check("Expensive suggestion stays at one level", int(suggestion["n"]) == 1)
-	_check_float("Station one suggestion cost", suggestion["cost"], 80.0)
+	_check_float("Station two suggestion cost", suggestion["cost"], 253.92)
 
-	r.renewals = 1
-	r.lv[0] = 23
+	# near a milestone a business is judged by what it makes once it is there, further away by its next level
+	r = GameRules.new()
+	r.lv[0] = 8
+	r.rate()
+	var alone: float = r.price(0) / (r.station_rate_after(0) - r.station_rate(0))
+	_check_float("Nearby milestone improves the suggestion", r._paybacks[0], r.price_n(0, 2) / (r.station_rate_after(0, 2) - r.station_rate(0)))
+	_check("by a clear amount", r._paybacks[0] < alone * 0.7)
+	r.lv[0] = 6
+	r.rate()
+	_check_float("A milestone four levels off does not", r._paybacks[0], r.price(0) / (r.station_rate_after(0) - r.station_rate(0)))
+	r = GameRules.new()
+	r.lv.fill(8)
 	r.bank = 1000.0
-	suggestion = r.best_buy()
-	_check("Nearby doubling improves the suggestion", int(suggestion["k"]) == 0)
-	_check("Nearby doubling still respects bulk budget", int(suggestion["n"]) == 1)
+	_check("Nearby milestone still respects bulk budget", int(r.best_buy()["n"]) == 1)
 
 	r = GameRules.new()
-	var bulk: float = r.price_n(0, 24)
+	var bulk: float = r.price_n(1, 10)
 	r.bank = bulk / 0.05 * 0.99
 	suggestion = r.best_buy()
-	_check("Above five percent of bank buys one", int(suggestion["n"]) == 1)
+	_check("Above five percent of bank buys one", int(suggestion["k"]) == 1 and int(suggestion["n"]) == 1)
 
 	r.bank = bulk / 0.05 * 1.01
 	suggestion = r.best_buy()
-	_check("Below five percent buys to next doubling", int(suggestion["n"]) == 24)
+	_check("Below five percent buys to the next milestone", int(suggestion["n"]) == 10)
 	_check_float("Suggested bulk cost is accurate", suggestion["cost"], bulk)
 	_check("Suggested bulk can be purchased", r.buy(suggestion["k"], suggestion["n"]))
-	_check("Suggested bulk reaches first doubling", r.lv[0] == 25)
+	_check("Suggested bulk reaches the first milestone", r.lv[1] == 10)
 
 	r = GameRules.new()
-	r.lv[0] = 24
-	r.bank = 1000000.0
+	r.lv.fill(9)
+	r.bank = 1.0e100
 	suggestion = r.best_buy()
-	_check("One level from doubling suggests one", int(suggestion["n"]) == 1)
+	_check("One level from a milestone suggests one", int(suggestion["n"]) == 1)
 
 	r = GameRules.new()
 	r.bank = 1.0e100
@@ -404,7 +508,7 @@ func _test_renewal() -> void:
 	r.charges = 2.75
 	r.bank = 999999.0
 
-	_check_float("Old production before renewal", r.rate(), 1.35)
+	_check_float("Old production before renewal", r.rate(), 2.7)
 
 	before = r.to_dict()
 	_check("Invalid renewal plan rejected", not r.renew(4))
@@ -415,7 +519,7 @@ func _test_renewal() -> void:
 	_check("First renewal grants ten insight", r.insight == 10)
 	_check("Renewal counter advances", r.renewals == 1)
 	_check("Renewal selects requested plan", r.plan == 1)
-	_check_float("Head start uses two hours of old output", r.bank, 9720.0)
+	_check_float("Head start uses two hours of old output", r.bank, 19440.0)
 	_check_float("Head start leaves lifetime output unchanged", r.life, old_life)
 	_check("Renewal resets highest station", r.best == 0)
 	_check("Renewal restores first station", r.lv[0] == 1)
@@ -457,14 +561,14 @@ func _test_renewal() -> void:
 	_check_float("Second head start includes old plan", r.bank, prior_rate * 7200.0)
 	_check_float("Second head start preserves life", r.life, old_life)
 	_check_float("Previous production plan expires", r.rate(), 2.43)
-	_check_float("New discount plan applies", r.price(0), 9.04)
+	_check_float("New discount plan applies", r.price(0), 14.8)
 
 
 func _test_tools() -> void:
 	var r: GameRules = GameRules.new()
 	r.tools = 1
 	_check_float("One star multiplies income by 1.08", r.rate(), 0.54)
-	_check_float("and leaves prices alone", r.price(0), 30.0)
+	_check_float("and leaves prices alone", r.price(0), 18.5)
 	r.tools = 3
 	_check_float("Stars compound", r.mult(), 1.259712)
 
@@ -495,8 +599,8 @@ func _test_plans() -> void:
 		_check_float("Plan one station %d price" % k, r.price(k), baseline_prices[k])
 
 	_check_float("Plan one leaves global multiplier unchanged", r.mult(), baseline_mult)
-	_check_float("Plan one multiplies station four", r.station_rate(4), 25.0)
-	_check_float("Plan one includes station five", r.station_rate(5), 150.0)
+	_check_float("Plan one multiplies station four", r.station_rate(4), 5.0 * 128.0 * pow(1.04, 6.0))
+	_check_float("Plan one includes station five", r.station_rate(5), 5.0 * 512.0 * pow(1.04, 10.0))
 
 	r.plan = 2
 	for k: int in range(20):
@@ -509,12 +613,12 @@ func _test_plans() -> void:
 		_check_float("Plan two station %d price" % k, r.price(k), baseline_prices[k])
 
 	_check_float("Plan two leaves global multiplier unchanged", r.mult(), baseline_mult)
-	_check_float("Plan two boosts only highest owned station", r.rate(), baseline_total + 7.5)
+	_check_float("Plan two boosts only highest owned station", r.rate(), baseline_total + 0.25 * 512.0 * pow(1.04, 10.0))
 
 	r.bank = r.price(6)
 	_check("Plan two can open a higher station", r.buy(6, 1))
-	_check_float("Old highest loses plan two bonus", r.station_rate(5), 30.0)
-	_check_float("New highest receives plan two bonus", r.station_rate(6), 1875.0)
+	_check_float("Old highest loses plan two bonus", r.station_rate(5), 512.0 * pow(1.04, 10.0))
+	_check_float("New highest receives plan two bonus", r.station_rate(6), 1.25 * 2048.0 * pow(1.04, 15.0))
 
 	r = GameRules.new()
 	r.plan = 2
@@ -522,7 +626,7 @@ func _test_plans() -> void:
 	r.bank = 160.0
 	r.buy(1, 1)
 	_check_float("Plan two transfers off station zero", r.station_rate(0), 0.5)
-	_check_float("Plan two transfers onto station one", r.station_rate(1), 0.9375)
+	_check_float("Plan two transfers onto station one", r.station_rate(1), 2.5)
 
 	r = GameRules.new()
 	for k: int in range(6):
@@ -548,7 +652,7 @@ func _test_plans() -> void:
 	r.plan = 3
 	r.bank = 25.0
 	_check("Plan three discount affects affordability", r.can_afford(0, 1))
-	_check_float("Plan three bulk discount", r.price_n(0, 2), 67.5 * 0.80)
+	_check_float("Plan three bulk discount", r.price_n(0, 2), 52.725 * 0.80)
 
 	r.charges = 1.0
 	var rally: Dictionary = r.use_charges()
@@ -710,12 +814,12 @@ func _test_numeric_limits() -> void:
 
 	_check("Huge levels fit packed integer storage", r.lv[0] == 2147483647)
 	_check("Huge tool count is bounded", r.tools == GameRules.MAX_COUNT)
-	_check("Huge insight count is bounded", r.insight == GameRules.MAX_COUNT)
+	_check("Huge insight count is bounded", r.insight == GameRules.MOST_INSIGHT)
 	_check("Huge multiplier remains finite", _finite_nonnegative(r.mult()))
 	_check("Huge production remains finite", _finite_nonnegative(r.rate()))
 	_check("Huge price remains finite", _finite_nonnegative(r.price(0)))
 	_check("Huge bulk quote remains finite", _finite_nonnegative(r.price_n(3, 1000000000)))
-	_check("Huge insight calculation remains bounded", r.insight_total() <= GameRules.MAX_COUNT)
+	_check("Huge insight calculation remains bounded", r.insight_total() <= GameRules.MOST_INSIGHT)
 	_check("Maximum-level purchase rejected", not r.buy(0, 1))
 
 	for k: int in range(20):
@@ -782,33 +886,33 @@ func _test_cache_invalidation() -> void:
 	_check("Repeated cached queries are deterministic", stable)
 
 	r.lv[0] = 25
-	_check_float("Direct level mutation refreshes cached production", r.rate(), 25.0)
+	_check_float("Direct level mutation refreshes cached production", r.rate(), 0.5 * _worth(25))
 	_check("Direct level mutation refreshes cached price", r.price(0) > initial_price)
 
 	r.lv[1] = 1
-	_check_float("Direct ownership mutation refreshes total production", r.rate(), 25.75)
+	_check_float("Direct ownership mutation refreshes total production", r.rate(), 0.5 * _worth(25) + 2.0)
 	_check("Direct ownership mutation refreshes best", r.best == 1)
 
 	r.insight = 10
-	_check_float("Direct insight mutation refreshes production", r.rate(), 38.625)
+	_check_float("Direct insight mutation refreshes production", r.rate(), (0.5 * _worth(25) + 2.0) * 1.5)
 
 	r.tools = 1
-	_check_float("Direct tools mutation refreshes production", r.rate(), 41.715)
+	_check_float("Direct tools mutation refreshes production", r.rate(), (0.5 * _worth(25) + 2.0) * 1.62)
 
-	_check_float("Price cache update leaves production unchanged", r.rate(), 41.715)
+	_check_float("Price cache update leaves production unchanged", r.rate(), (0.5 * _worth(25) + 2.0) * 1.62)
 
 	r.plan = 1
-	_check_float("Plan mutation refreshes production", r.rate(), 208.575)
+	_check_float("Plan mutation refreshes production", r.rate(), (0.5 * _worth(25) + 2.0) * 8.1)
 	r.plan = 0
-	_check_float("Removing plan restores production", r.rate(), 41.715)
+	_check_float("Removing plan restores production", r.rate(), (0.5 * _worth(25) + 2.0) * 1.62)
 
 
 	r.lv = PackedInt32Array([1, 2, 3])
-	_check_float("Replacement level array refreshes production", r.rate(), 9.315)
+	_check_float("Replacement level array refreshes production", r.rate(), (0.5 + 2.0 * 2.25 + 8.32 * 3.8125) * 1.62)
 	_check("Replacement array normalized to twenty levels", r.lv.size() == 20)
 	_check("Replacement array refreshes best", r.best == 2)
 
 	r.from_dict({})
 	_check_float("Loading defaults clears old production cache", r.rate(), 0.5)
-	_check_float("Loading defaults clears old price cache", r.price(0), 30.0)
+	_check_float("Loading defaults clears old price cache", r.price(0), 18.5)
 	_check("Loading defaults clears old ownership cache", r.best == 0)

@@ -30,7 +30,7 @@ The gang, in this order (index 0 to 10; the order, `kind`, and all ids stay as t
 
 Kinds of work (`crew.json` kinds, 0 to 4): Safes and blasting [0, 4, 14, 16]; Riding and driving [1, 5, 11, 12, 19]; Cards and talk [2, 8, 13, 15]; Trading [3, 9, 17, 18]; Tools and machines [6, 7, 10].
 
-The 20 businesses, in order: Crowbar, Wagon, Card table, Still, Smelter, Horse corral, Print shop, Gunsmith, Saloon, General store, Telegraph office, Cattle ranch, Freight yard, Hotel, Silver mine, Gambling hall, Oil well, Private bank, Land office, Railroad. (0 is a strongbox you click and a crowbar you upgrade. 6 prints false banknotes. 10 listens in for payroll shipments.)
+The 20 businesses, in order: Strongbox, Wagon, Card table, Still, Smelter, Horse corral, Print shop, Gunsmith, Saloon, General store, Telegraph office, Cattle ranch, Freight yard, Hotel, Silver mine, Gambling hall, Oil well, Private bank, Land office, Railroad. (0 is a strongbox you click and a crowbar you upgrade. 6 prints false banknotes. 10 listens in for payroll shipments.)
 
 You can have been: Gambler (emblem `spade`), Rustler (`horseshoe`), Prospector (`pick`), Bounty hunter (`star`), Ranch hand (`rope`), Barkeeper (`bottle`).
 

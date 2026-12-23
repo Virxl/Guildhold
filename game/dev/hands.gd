@@ -18,9 +18,6 @@ func find(t: String) -> Button:
 	for b: Node in main.panels.find_children("*", "Button", true, false): if b.is_visible_in_tree() and (b as Button).text.begins_with(t): return b
 	return null
 func levels(g: Game) -> int: return Array(g.rules.lv).reduce(func(a: int, x: int) -> int: return a + x)
-func find_buy() -> Button:
-	for b: Node in main.panels.find_children("*", "Button", true, false): if b is Kit.Buy and (b as Kit.Buy).kind != "wait": return b
-	return null
 func _ready() -> void:
 	for f in ["user://hands.json", "user://hands.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 	(load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); await get_tree().create_timer(0.4).timeout
@@ -35,9 +32,9 @@ func _ready() -> void:
 		var poly: PackedVector2Array = main.get_window().mouse_passthrough_polygon; ok(Geometry2D.is_point_in_polygon(r.get_center() * main.K, poly) and not Geometry2D.is_point_in_polygon(Vector2(100, 100), poly), "%s takes clicks, the desktop above does not" % k); await snap(k)
 		await click(mid(main.icons[k])); ok(not main.panels.visible, "%s closes on a second click" % k)
 	await click(mid(main.clock)); ok(main.panels.kind == "raid", "the raid opens from the bar"); await key(KEY_ESCAPE)
-	g.rules.bank = 1e6; await key(KEY_2); ok(main.panels.kind == "yard", "2 opens the hideout"); await wait(0.3); var had: int = levels(g); await click(mid(find_buy())); ok(levels(g) > had, "a level bought from the list"); await key(KEY_ESCAPE); ok(not main.panels.visible, "Escape closes")
+	g.rules.bank = 1e30; await key(KEY_1); ok(main.panels.kind == "yard", "1 opens the upgrades"); await wait(0.3); var had: int = levels(g); main.panels.shop.point("s0"); await wait(0.4); await click(mid(main.panels.shop.cards.s0)); ok(levels(g) > had, "a level bought from its card"); await key(KEY_ESCAPE); ok(not main.panels.visible, "Escape closes")
 	g.rules.charges = 3.2; await wait(0.4); b = g.rules.life; await click(mid(main.shifts)); ok(g.rules.life > b and g.rules.charges < 1.0, "small jobs are done"); await wait(0.4); ok(main.shifts.visible and main.shifts.n == 0, "and the next one is on its way")
-	g.rules.life = 1e10; await wait(0.4); await key(KEY_2); await wait(0.3); await click(mid(find("Take a look"))); await wait(0.3); ok(main.panels.kind == "rebuild", "the move opens"); main.panels.wants.emit("rebuild", 2); await wait(0.3); ok(g.rules.renewals == 1 and main.panels.kind == "perks", "moved, and there are perks to choose"); await snap("perks"); await key(KEY_ESCAPE)
+	g.rules.life = 1e10; await wait(0.4); await key(KEY_1); await wait(0.3); main.panels.shop.roll.go(0.0, false); await wait(0.4); await click(mid(main.panels.shop.move)); await wait(0.3); ok(main.panels.kind == "rebuild", "the move opens"); main.panels.wants.emit("rebuild", 2); await wait(0.3); ok(g.rules.renewals == 1 and main.panels.kind == "perks", "moved, and there are perks to choose"); await snap("perks"); await key(KEY_ESCAPE)
 	await click(mid(main.icons.fold)); await wait(0.2); ok(g.settings.folded and not main.pic.visible, "the scene folds away"); await click(mid(main.icons.fold)); ok(main.pic.visible, "and comes back")
 	# a raid: its cash is yours at once, and the scene plays again next time if you leave in the middle
 	main._do("ready", null); await wait(0.4); ok(main.clock.text == Hud.words.start, "the bar says it can start"); await snap("ready"); main._do("raid", null); await wait(1.0); ok(not main.watching.is_empty() and g.road.size() == 2, "the raid goes on"); g.save()

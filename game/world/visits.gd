@@ -15,7 +15,7 @@ var seen := -1
 
 func setup(m: Control) -> void:
 	main = m; game = m.game; ev = game.feature("events"); vista = m.vista; vista.fx.add_child(visitor); vista.fx.move_child(visitor, 0); sign_.visible = false; sign_.z_index = 4; vista.fx.add_child(sign_)
-	line = m._shadowed(Kit.text("", 14, Pal.MUTED)); line.position = Vector2(80, 82); m.hud.add_child(line); offer = Offer.new(); offer.position = Vector2(24, 112); m.add_child(offer); offer.chose.connect(func(i: int) -> void: _take(i)); seen = ev.serial if ev.now.is_empty() else -1
+	line = m._shadowed(Kit.text("", 14, Pal.MUTED)); line.position = Vector2(main.SIDE + 20.0, 100); m.hud.add_child(line); offer = Offer.new(); offer.position = Vector2(main.SIDE + 16.0, 14); m.add_child(offer); offer.chose.connect(func(i: int) -> void: _take(i)); seen = ev.serial if ev.now.is_empty() else -1
 
 
 ## The sign is up and asks to be seen.
@@ -30,7 +30,7 @@ func tick() -> void:
 	visitor.visible = visitor.state != "" and not busy
 	sign_.visible = visitor.ready_() and not ev.quiet and not ev.now.is_empty() and not offer.visible
 	if sign_.visible: sign_.motion = game.settings.motion; sign_.kind = ev.now.kind; sign_.position = visitor.position - Vector2(0, 84 if ev.now.kind == "trader" or ev.now.get("back", false) else 74); sign_.queue_redraw()
-	if offer.visible and (busy or main.card.visible or main.speech.visible or main.panels.visible): offer.shut()
+	if offer.visible and (busy or main.pop.visible or main.opener != "yard"): offer.shut()
 	if offer.visible: offer.refresh(ev)
 	if ev.paid > 0.0 and not busy: main._float("+" + Kit.cash(ev.paid), Vector2(Visitor.STOP.x, Visitor.STOP.y - 50)); main.sound.say("coin"); ev.paid = 0.0
 	var s := ev.running(); if s != line.text: line.text = s
@@ -54,8 +54,7 @@ func press(by_key := false) -> void:
 	if offer.visible: offer.shut(); return
 	game.touch(); if ev.now.is_empty(): return
 	if not ev.asks(): _take(0); return
-	main.card.shut(); main.speech.visible = false
-	if main.panels.visible: main.panels.shut()
+	main.speech.visible = false; main._go("yard")
 	main.sound.say("tick"); var m: Dictionary
 	if ev.now.kind == "hand": m = game.members()[ev.now.who]; m.i = ev.now.who
 	else: var p := visitor.who; m = {name = ev.title(), trade = "", cloak = p.cloak, flame = Pal.EMBER, i = 40 + ev.serial % 40}

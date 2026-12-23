@@ -5,7 +5,7 @@ A single-player idle game set in the Old West. The railroad blames your gang for
 The rules and the words of this version are in `RAIDS.md` in the folder above. The story and the people are in `WESTERN.md`; its weekly calendar no longer holds.
 
 ## How to play
-1. Click the strongbox for your first cash, then upgrade the crowbar. The bar at the bottom says what to do next.
+1. Click the strongbox for your first cash, then buy a better crowbar. A sign at the top says what to do next.
 2. Open businesses and upgrade them. They make cash every second. As the hideout grows, people join your gang.
 3. Open **Raid** and spend cash on **Guns, Tools and Horses**. Your gang adds to all three. Small jobs pay some extra cash.
 4. When all three bars are full, press **Start the raid**. A raid never fails. It pays a lot of cash and gives you a star, and every star raises your income for good.
@@ -42,7 +42,7 @@ To try things out quickly, use "Playtest tools" in the settings. "Ready for raid
 | `play/raid.gd` | Targets, stars, the three strengths and what a raid pays |
 | `play/crew.gd`, `perks.gd`, `events.gd`, `improve.gd` | The gang's levels and work, perks, visitors on the road, improvements that businesses get by themselves |
 | `play/orders.gd` | Not in use. It keeps what older saves have earned |
-| `ui/` | Panels, buttons, the card of a business, the character screens, sound |
+| `ui/` | The pages (`shop*` is the grid of upgrades, `raid_*` the raid, `gang_page`, `goals_*`), small panels, the pictures on the cards (`thumb*`), the character screens, sound |
 | `world/` | The drawn scene: land, businesses, people, targets, the raid |
 | `content.json` | Names of businesses, the gang, the twelve targets and the plans for moving |
 | `first.json` | Character screens, classes, the opening, the first steps, what people say when they join |

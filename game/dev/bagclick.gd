@@ -9,9 +9,9 @@ func run(to: float) -> float:
 	return s
 func raid(n: int, again := false, star := 1) -> void:
 	entry = {n = n, star = star, cash = 1e6, bags = 0, at = g.now()}; g.road.append(entry); main._show_raid(entry, again); show_ = main.world.show_; show_.rush = 0.0; await wait(0.8)
-func over() -> void:
+func ended() -> void:
 	show_.rush = 0.0; show_.finish(); await wait(0.6)
-	if main.panels.visible: main.panels.shut()
+	if main.over().visible: main.over().shut()
 	for i in 60: if not main.watching.is_empty(): await wait(0.1)
 	await wait(0.9); ok(main.watching.is_empty() and main.world.show_ == null and main.world.folk.visible and main.bar_row.visible, "the hideout is back"); g.road.clear()
 func _ready() -> void:
@@ -38,23 +38,23 @@ func bags() -> void:
 		many = int(entry.bags); await click(c); ok(int(entry.bags) - many <= 1, "one click, one bag")
 		got = int(entry.bags)
 	ok(got == 10, "ten bags in a raid: %d" % got); show_._bag(show_.door, Vector2(main.world.middle().x, main.world.ground), 0.0, 99.0); await get_tree().process_frame; b = show_.bags[-1]; var full := g.rules.bank; await click(at(b)); ok(int(entry.bags) == 10 and g.rules.bank - full < 50000.0, "an eleventh pays nothing")
-	show_.finish(); await wait(0.8); ok(main.panels.visible and main.panels.kind == "lit", "then the card with the result"); await over()
+	show_.finish(); await wait(0.8); ok(main.over().visible and main.over().kind == "lit", "then the card with the result"); await ended()
 
 func again() -> void:
 	await raid(0, true); run(16.0); await get_tree().process_frame; ok(show_.bags.is_empty(), "no bags when you watch it again"); main._hover(); ok(not main.tag.visible, "and no hint"); var b := g.rules.bank
 	for x in range(100, int(main.W), 90): await click(main._to_ui(Vector2(main._to_world(Vector2(x, 0)).x, main.world.ground)))
-	ok(g.rules.bank - b < 50000.0 and int(entry.bags) == 0, "clicks pay nothing"); show_.finish(); await wait(0.5); ok(main.panels.kind != "lit" or not main.panels.visible, "and no card"); await over()
+	ok(g.rules.bank - b < 50000.0 and int(entry.bags) == 0, "clicks pay nothing"); show_.finish(); await wait(0.5); ok(main.over().kind != "lit" or not main.over().visible, "and no card"); await ended()
 
 func still() -> void:
 	await raid(0); var s := run(3.0); await wait(0.1); ok(show_.bags.size() == 10, "all ten bags lie there: %d" % show_.bags.size())
 	for i in 10: if not show_.bags.is_empty(): await click(at(show_.bags[0]))
-	ok(int(entry.bags) == 10, "and can be clicked: %d" % int(entry.bags)); s += run(99.0); ok(s < 13.0, "it is short: %.1f s" % s); await over()
+	ok(int(entry.bags) == 10, "and can be clicked: %d" % int(entry.bags)); s += run(99.0); ok(s < 13.0, "it is short: %.1f s" % s); await ended()
 
 func hurry() -> void:
 	await raid(1); show_.rush = 1.0; await wait(0.5); await key(KEY_ESCAPE); ok(show_.rush > 1.0, "Escape speeds it up"); var t := Time.get_ticks_msec(); while show_.going and Time.get_ticks_msec() - t < 15000: await get_tree().process_frame
-	ok(not show_.going, "and it ends soon: %.1f s" % ((Time.get_ticks_msec() - t) / 1000.0)); await over()
+	ok(not show_.going, "and it ends soon: %.1f s" % ((Time.get_ticks_msec() - t) / 1000.0)); await ended()
 
 ## Every target, with few and many people.
 func length() -> void:
 	for i in 6:
-		g.crew = [3, 11, 5, 3, 11, 7][i]; main._people(); await wait(0.1); await raid(i, false, 1 + i % 3); var s := run(99.0); ok(s > 24.5 and s < 30.5, "target %d lasts %.1f s" % [i, s]); print("  target %d, %d people: %.1f s" % [i, g.crew + 1, s]); await over()
+		g.crew = [3, 11, 5, 3, 11, 7][i]; main._people(); await wait(0.1); await raid(i, false, 1 + i % 3); var s := run(99.0); ok(s > 24.5 and s < 30.5, "target %d lasts %.1f s" % [i, s]); print("  target %d, %d people: %.1f s" % [i, g.crew + 1, s]); await ended()

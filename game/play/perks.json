@@ -77,7 +77,7 @@
 				40
 			],
 			"name": "Double income after a move",
-			"says": "After a move, your hideout makes twice as much for the first %s minutes you play."
+			"says": "After a move, income is doubled for the first %s minutes you play."
 		},
 		{
 			"id": "first",
@@ -233,7 +233,7 @@
 				0.35
 			],
 			"name": "More for many businesses",
-			"says": "The whole hideout makes %s%% more for each business at level 25 or higher."
+			"says": "All income is %s%% higher for each business at level 25 or higher."
 		},
 		{
 			"id": "deep",

@@ -70,6 +70,11 @@ func overall(i: int) -> int:
 	var sum := 0.0
 	for x in hours[i]: sum += x
 	return 1 + int(floorf(CLIMB * sqrt(sum) + 1e-9))
+## How far they are from that level to the next, from 0 to 1.
+func progress(i: int) -> float:
+	var sum := 0.0; var l := overall(i); var a := pow((l - 1) / CLIMB, 2.0); var b := pow(l / CLIMB, 2.0)
+	for x in hours[i]: sum += x
+	return clampf((sum - a) / (b - a), 0.0, 1.0)
 func bonus(i: int, c: int) -> float: return GAIN * level(i, c)
 ## The work they are doing now, at a station or practising.
 func work_of(i: int) -> int: return kind_of[at[i]] if at[i] >= 0 else int(words.people[i].trade)
@@ -188,34 +193,21 @@ func posts() -> Dictionary:
 func mark(where: String) -> bool: return where == "company" and opened and not seen
 
 
-## Three columns, one for each class: who is in it, and what they add to a raid.
-func people(m: Array, panels: Panels) -> void:
-	seen = true; var drawn := [version, game.crew]; var box := panels.body; panels.live.append(func() -> void: if [version, game.crew] != drawn: panels.open.call_deferred("company"))
-	var w: Dictionary = Hud.words.gang_panel; var raid: Raid = game.feature("raid"); var cols := Kit.row(14); box.add_child(Kit.pad(cols, 0, 4, 0, 0))
-	for c in 3:
-		var v := Kit.col(4); v.custom_minimum_size.x = 164; v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cols.add_child(v); if c < 2: var line := Kit.rule(); line.custom_minimum_size = Vector2(1, 0); cols.add_child(line)
-		var h := Kit.row(7); h.add_child(Kit.Mark.new(game.first.maker.classes[c].emblem, Pal.MUTED, 20)); h.add_child(Kit.text(w.many[c], 15, Pal.CREAM, "bold")); v.add_child(h); v.add_child(Kit.text(w.adds % [raid.words.bars[c].name, raid.gang(c)], 18, Pal.EMBER, "bold")); v.add_child(Kit.gap(0, 3)); var some := false
-		for i in game.crew + 1: if m[i].role == c: m[i].i = i; v.add_child(_person(m[i], i, panels)); some = true
-		if not some: v.add_child(Kit.text(w.nobody, 14, Pal.FAINT))
-	box.add_child(Kit.rule()); var foot := Kit.row(10); box.add_child(foot); var mine := Kit.text(w.you % game.role_name(game.me.role), 15); mine.size_flags_vertical = Control.SIZE_SHRINK_CENTER; foot.add_child(mine); foot.add_child(Kit.push()); var b := Kit.button(w.change, "soft", 14); b.pressed.connect(func() -> void: panels.open("class")); foot.add_child(b)
-	if game.crew < N: box.add_child(Kit.wrap(w.more_one if game.crew == N - 1 else w.more % (N - game.crew), 14, Pal.MUTED))
-
-
-## Click somebody and they say something. Your own row leads to your class.
-func _person(p: Dictionary, i: int, panels: Panels) -> Button:
-	var b := Button.new(); b.custom_minimum_size = Vector2(0, 54); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; Kit.card(b, i == 0); if i > 0: b.add_theme_stylebox_override("normal", Kit.flat(Color(1, 1, 1, 0), 4)); b.tooltip_text = p.trade
-	var h := Kit.row(9); h.add_child(Kit.Face.new(p, 44)); var v := Kit.col(-1); v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.add_child(Kit.text(p.name, 14, Pal.CREAM, "bold")); v.add_child(Kit.text(Hud.words.gang_panel.self if i == 0 else Hud.words.gang_panel.level % overall(i - 1), 14, Pal.MUTED)); h.add_child(v); var pad := Kit.pad(h, 5, 0, 2, 0); pad.set_anchors_preset(Control.PRESET_FULL_RECT); b.add_child(pad)
-	for q: Control in [pad, h, v]: q.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.pressed.connect(func() -> void: if i == 0: panels.open("class") else: panels.wants.emit("ask", i)); return b
+## The page with all twelve: see ui/gang_page.gd.
+var page: GangPage
+func people(_m: Array, panels: Panels) -> void: seen = true; page = GangPage.new(); panels.body.add_child(page); page.setup(self, panels)
+## Lets somebody you have clicked on that page speak from their own card. False if the words belong in their usual place.
+func place_speech(s: StationCard.Speech) -> bool: return is_instance_valid(page) and page.is_inside_tree() and page.place(s)
 
 
 ## The three classes to choose from, at any time and for nothing.
 func classes(panels: Panels) -> void:
-	var w: Dictionary = Hud.words.gang_panel; panels._head(w["class"], w.class_help)
+	var w: Dictionary = Hud.words.gang_panel; panels._head(w["class"], w.class_help); panels.custom_minimum_size.x = 780.0; var grid := PageBits.Tiles.new(3, 262.0, 12.0); var all: Array[Control] = []; panels.body.add_child(grid)
 	for i in 3:
-		var c: Dictionary = game.first.maker.classes[i]; var b := Button.new(); b.custom_minimum_size = Vector2(0, 96); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; Kit.card(b, game.me.role == i)
-		var h := Kit.row(16); h.add_child(Kit.Mark.new(c.emblem, Pal.EMBER if game.me.role == i else Pal.MUTED, 38)); var v := Kit.col(1); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.add_child(Kit.text(c.name, 19, Pal.CREAM, "serif")); v.add_child(Kit.text(c.raid, 15, Pal.CREAM.darkened(0.08))); v.add_child(Kit.text(c.daily, 15, Pal.CREAM.darkened(0.08))); h.add_child(v); if game.me.role == i: h.add_child(Kit.Tick.new())
-		var pad := Kit.pad(h, 18, 0, 18, 0); pad.set_anchors_preset(Control.PRESET_FULL_RECT); b.add_child(pad)
-		for q: Control in [pad, h, v]: q.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.pressed.connect(func() -> void: panels.wants.emit("role", i); panels.open("company")); panels.body.add_child(b)
-	var back := Kit.link(w.back); back.pressed.connect(func() -> void: panels.open("company")); panels.body.add_child(back)
+		var c: Dictionary = game.first.maker.classes[i]; var on: bool = game.me.role == i; var b := Button.new(); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; Kit.card(b, on)
+		var v := Kit.col(0); v.add_child(PageBits.Medal.new("e:" + str(c.emblem), 78.0, Color("f3c98a") if on else PageBits.GOLD)); v.add_child(Kit.gap(0, 10)); v.add_child(PageBits.centred(Kit.text(c.name, 24, Pal.CREAM, "serif"))); v.add_child(Kit.gap(0, 10))
+		for s: String in [c.raid, c.daily]: v.add_child(PageBits.centred(Kit.wrap(s, 15, Pal.CREAM.darkened(0.06)))); v.add_child(Kit.gap(0, 3))
+		v.add_child(PageBits.down()); v.add_child(PageBits.mark(w.class_on, true) if on else PageBits.mark(w.class_pick)); PageBits.fill(b, v)
+		b.pressed.connect(func() -> void: panels.wants.emit("role", i); panels.open("company")); all.append(b)
+	grid.put(all)
+	if panels.back == null: var back := Kit.link(w.back); back.pressed.connect(func() -> void: panels.open("company")); panels.body.add_child(back)

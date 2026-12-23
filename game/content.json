@@ -1,8 +1,8 @@
 {
 	"stations": [
 		{
-			"name": "Crowbar",
-			"line": "Opens crates and strongboxes."
+			"name": "Strongbox",
+			"line": "The gang opens stolen strongboxes."
 		},
 		{
 			"name": "Wagon",
@@ -255,7 +255,7 @@
 	],
 	"ui": {
 		"welcome_1": "Click the strongbox to get cash.",
-		"welcome_2": "Upgrade your crowbar below to earn faster.",
+		"welcome_2": "Buy a better crowbar below, and every click pays more.",
 		"away_title": "Welcome back",
 		"rebuild_title": "Move your hideout?",
 		"lit": "The raid is done."

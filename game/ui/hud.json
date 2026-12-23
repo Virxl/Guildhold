@@ -15,12 +15,12 @@
 	"job_help": "A small job pays 3 minutes of income at once. A new one is ready every few minutes, and up to %d can wait.",
 	"tap": "Click here",
 	"box": "Strongbox  ·  each click earns %s",
-	"doubles": "doubles at %d",
+	"doubles": "×%s at level %d",
 	"level": "Level %d",
 	"goals": {
 		"stone": "Click it to get cash. %d of 10 clicks.",
 		"pick": "Click the strongbox until you have %s.",
-		"people": "People join as you upgrade. %d upgrades to go.",
+		"people": "People join as you upgrade businesses. %d to go.",
 		"near": "Someone is on their way to you now."
 	},
 	"title": {
@@ -41,12 +41,19 @@
 		"change": "Change class",
 		"more": "%d more people will join as your hideout grows.",
 		"more_one": "1 more person will join as your hideout grows.",
-		"self": "That's you",
+		"self": "You",
 		"nobody": "Nobody yet",
 		"level": "Level %d",
 		"class": "Change class",
 		"class_help": "It costs nothing, and you can change it again at any time.",
-		"back": "Back to the gang"
+		"back": "Back to the gang",
+		"class_on": "Your class",
+		"class_pick": "Choose",
+		"later": "Joins later",
+		"after": "After %d more upgrades",
+		"after_one": "After 1 more upgrade",
+		"soon": "On the way to you",
+		"adds_tip": "%s adds 1 on raids, and 1 more for every %d levels."
 	},
 	"move": {
 		"ready": "You can move the hideout",
@@ -57,10 +64,27 @@
 		"perks": "Choose perks",
 		"perk_head": "Perks",
 		"perk_sub": "You have %d experience to spend. Perks last for good.",
-		"perk_none": "You have %d experience. Every move earns %d more."
+		"perk_none": "You have %d experience. Every move earns %d more.",
+		"perk_spent": "Finished",
+		"choose": "Move with this plan",
+		"choose_two": "Pick this plan",
+		"picked": "Picked",
+		"income": "income for good",
+		"exp": "experience for perks"
 	},
 	"settings": {
 		"more": "More settings",
-		"less": "Fewer settings"
+		"less": "Fewer settings",
+		"sound": "Sound",
+		"display": "Display",
+		"game": "Game",
+		"advanced": "Other",
+		"tools": "Playtest tools",
+		"playing": "Character"
+	},
+	"away": {
+		"sub": "You were away for %s.",
+		"made": "Your hideout made",
+		"rate": "It makes %s a second now."
 	}
 }

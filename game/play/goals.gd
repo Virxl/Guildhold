@@ -57,6 +57,7 @@ func _now(track: String) -> float:
 		"upgrades": return game.levels() - 1
 		"jobs": return game.shifts_worked
 		"clicks": return game.clicks
+		"crowbar", "luck": return (game.feature("clicks") as Clicks).level(track)
 		"cash": return r.life
 		"guns", "tools", "horses": return raid.have(BARS[track])
 		"stars": return raid.all_stars()
@@ -81,6 +82,7 @@ func shown(t: Dictionary) -> bool:
 	match t.id:
 		"guns", "tools", "horses", "stars": return (game.feature("raid") as Raid).open()
 		"three", "bags": return game.road.size() > 0
+		"luck": return (game.feature("clicks") as Clicks).open("luck")
 		"gang": return game.crew >= Raid.FROM_CREW
 		"moves": return game.rules.renewals > 0 or game.rules.can_renew()
 	return true
@@ -146,6 +148,7 @@ func eta(g: Dictionary) -> float:
 		"upgrades": return left * float(num.upgrade_seconds)
 		"jobs": return maxf(0.0, left - floorf(r.charges)) * Rules.JOB_HERE
 		"clicks": return left * float(num.click_seconds)
+		"crowbar", "luck": return _wait((game.feature("clicks") as Clicks).price(g.id, maxi(1, int(left))))
 		"cash": return left / maxf(r.rate(), 1e-9)
 		"guns", "tools", "horses": return _wait(raid.cost(BARS[g.id], maxi(1, int(left))))
 		"stars": return _raid_eta() * left

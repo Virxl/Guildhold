@@ -2,7 +2,7 @@
 
 An idle game set in the Old West. A railroad blames your gang for a payroll robbery it staged itself. Build up a hideout, find eleven people, and rob twelve targets until you can prove it.
 
-![A hideout with fourteen businesses, and the next target](docs/hideout.png)
+![The upgrades page: cards for clicks, raid gear and businesses, below the hideout](docs/hideout.png)
 
 **This is an early test version.** It is single player: the gang is played by the computer. Online gangs are planned for later.
 
@@ -16,7 +16,8 @@ It needs 64-bit Windows 10 or 11.
 
 ## What to do
 
-- Click the strongbox for your first cash, then upgrade the crowbar. The bar at the bottom always says what to do next.
+- Click the strongbox for your first cash, or hold the button down. Then buy a better crowbar: every click pays more. A sign at the top always says what to do next.
+- Everything you can buy is on one page, **Upgrades**: better clicks, raid gear, businesses, and later the bonuses you buy with experience. Every 10th level of a business and every 5th of the crowbar gives an extra ×1.5.
 - Open businesses to earn more, and meet the people who join your gang.
 - Open **Raid** and spend cash on Guns, Tools and Horses. When all three bars are full, start the raid.
 - Each raid you win pays cash, raises your income for good and opens the next target. Go back to old targets for a second and third star.

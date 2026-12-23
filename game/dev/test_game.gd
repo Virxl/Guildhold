@@ -23,7 +23,7 @@ func _init() -> void:
 		ok(absf(g.rules.charges - q[1]) < 0.02, "four minutes of play bring %s jobs, got %f" % [q[1], g.rules.charges])
 	g = fresh(); g.skip += 600.0; g.advance(g.now()); ok(g.rules.charges < 300.0 / 240.0 + 300.0 / 1440.0 + 0.01, "and few when nobody is there"); g.rules.charges = 2.5; var took := g.take_shifts(); ok(took.count == 2 and g.shifts_worked == 2 and absf(took.supplies - 2 * 180.0 * g.rules.rate()) < 1e-6, "all that wait are done at once")
 	# clicks
-	g = fresh(); ok(g.click() == 1.0 and g.clicks == 1 and g.rules.bank == 1.0 and g.rules.life == 1.0, "a click is a dollar"); g.made = true; g.me.role = 0; ok(g.click_worth() == 2.0, "two for a gunslinger"); g.me.role = 1; g.rules.lv[2] = 200; ok(absf(g.click_worth() - g.rules.rate() * 0.1) < 1e-6, "and more later"); var paid := 0
+	g = fresh(); var first := g.click(); ok(absf(first - 1.0) < 0.01 and g.clicks == 1 and g.rules.bank == first and g.rules.life == first, "a click is a dollar"); g.made = true; g.me.role = 0; ok(absf(g.click_worth() - 2.0) < 0.02, "two for a gunslinger"); g.me.role = 1; g.rules.lv[2] = 40; ok(absf(g.click_worth() / pow(1.0 + g.rules.rate() * 0.006, 0.76) - 1.0) < 1e-6 and g.click_worth() > 100.0, "and more later"); var paid := 0
 	for i in 200: if g.click() > 0.0: paid += 1
 	ok(paid <= 3 * Game.CLICKS and paid >= Game.CLICKS - 2, "a machine that clicks gets nowhere: %d of 200" % paid)
 	# the story: pages come on time, wait for a choice, survive a save, and nothing is ever missed
@@ -41,12 +41,12 @@ func _init() -> void:
 	for f in DirAccess.get_files_at("user://"): if f.contains("_before_") and f.begins_with(g.path.get_file().trim_suffix(".json")): DirAccess.remove_absolute("user://" + f)
 	var m := g.members(); ok(m[0].name == "Wren" and m.size() == 12, "you are one of the twelve"); var flames := {}; var cloaks := {}
 	for x: Dictionary in m: flames[x.flame] = 1; cloaks[x.cloak] = 1
-	ok(flames.size() == 12 and cloaks.size() == 12, "and nobody else wears your colours"); g.clicks = 10; ok(g.goal_step().id == "stone" and g.goal_now().id == "pick", "steps follow one another"); g.rules.lv[0] = 5; g.goal_step(); ok(g.goal_now().id == "cart", "done early counts")
+	ok(flames.size() == 12 and cloaks.size() == 12, "and nobody else wears your colours"); g.clicks = 10; ok(g.goal_step().id == "stone" and g.goal_now().id == "pick", "steps follow one another"); g.rules.lv[0] = 5; g.goal_step(); ok(g.goal_now().id == "pick", "business levels are not a crowbar"); (g.feature("clicks") as Clicks).levels.crowbar = 1; g.goal_step(); ok(g.goal_now().id == "cart", "done early counts")
 	g.rules.lv[0] = 7; ok(not g.crew_due(), "nobody comes at once"); g.crew_at -= 50; ok(g.crew_due(), "then somebody does"); g.crew = 1; g.crew_at = g.now(); ok(not g.crew_due(), "one at a time"); g.crew_at -= 21 * 3600.0; ok(g.crew_due(), "and one a day even in a quiet yard")
 	ok(g.save(), "saved"); var o := Game.new(g.content); o.path = g.path; o.start(); ok(o.made and JSON.stringify(o.me) == JSON.stringify(g.me) and o.crew == 1 and o.met == g.met and not o.rules._legacy, "you are still you after loading")
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(g.path)); for k in ["made", "me", "crew", "crew_at", "met", "shifts_worked"]: d.erase(k)
-	d.rules.erase("legacy_economy"); d.started = g.now() - 4000.0; var f2 := FileAccess.open(g.path, FileAccess.WRITE); f2.store_string(JSON.stringify(d)); f2.close(); o = Game.new(g.content); o.path = g.path; o.start(); ok(not o.made and o.crew == 11 and o.rules._legacy and absf(o.rules.price(1) - 160.0) < 0.01, "a yard from before keeps its prices and its people")
-	o.rules.life = 1e10; ok(o.rules.renew(1) and absf(o.rules.price(1) - 160.0) < 0.01, "and rebuilding is the same for everyone"); var bad_ := {name = "x".repeat(99), skin = 99, flame = -4, role = "no"}; d.me = bad_; d.made = true; f2 = FileAccess.open(g.path, FileAccess.WRITE); f2.store_string(JSON.stringify(d)); f2.close(); o = Game.new(g.content); o.path = g.path; o.start(); ok(o.members().size() == 12 and o.me.name.length() <= 24 and o.me.skin < 7, "a damaged face does no harm")
+	d.rules.erase("legacy_economy"); d.started = g.now() - 4000.0; var f2 := FileAccess.open(g.path, FileAccess.WRITE); f2.store_string(JSON.stringify(d)); f2.close(); o = Game.new(g.content); o.path = g.path; o.start(); ok(not o.made and o.crew == 11 and o.rules._legacy and o.rules.price(1) <= 160.0, "a yard from before never pays more and keeps its people")
+	o.rules.life = 1e10; ok(o.rules.renew(1) and absf(o.rules.price(1) - Rules.new().price(1) * (0.8 if o.rules.plan == Rules.PLAN_DISCOUNT else 1.0)) < 0.01, "and rebuilding is the same for everyone"); var bad_ := {name = "x".repeat(99), skin = 99, flame = -4, role = "no"}; d.me = bad_; d.made = true; f2 = FileAccess.open(g.path, FileAccess.WRITE); f2.store_string(JSON.stringify(d)); f2.close(); o = Game.new(g.content); o.path = g.path; o.start(); ok(o.members().size() == 12 and o.me.name.length() <= 24 and o.me.skin < 7, "a damaged face does no harm")
 	g = fresh(); g.start(); var plain: String = g.week_info(0).homecoming; g.patterns[0] = "a"; var one_way: String = g.week_info(0).homecoming; g.patterns[0] = "b"; ok(plain != one_way and one_way != g.week_info(0).homecoming and g.week_info(0).has("tower") and g.week_info(0).clue == g.content.weeks[0].clue, "the homecoming shows what you chose")
 	for i in 12: for q in ["a", "b"]: ok(str(g.story.towns[i].home[q]).length() in range(20, 121), "home %d%s" % [i, q])
 	# starting over never loses the only good copy
@@ -54,9 +54,9 @@ func _init() -> void:
 	for file in DirAccess.get_files_at("user://"): if file.begins_with(g.path.get_file().trim_suffix(".json") + "_before_") and FileAccess.get_file_as_string("user://" + file).contains("\"bank\":777"): found = true
 	ok(found, "the good copy is kept")
 	# the words follow what you do
-	g = fresh(); g.start(); g.begin(who); g.clicks = 3; ok(g.goal_help(g.goal_now()).contains("3 of 10"), "it counts the blows"); g.clicks = 10; g.goal_step(); ok(g.goal_now().id == "pick" and g.goal_help(g.goal_now()).contains("30"), "it says what to save"); g.rules.bank = 40.0; ok(g.goal_help(g.goal_now()) == g.goal_now().help, "then what to do")
+	g = fresh(); g.start(); g.begin(who); g.clicks = 3; ok(g.goal_help(g.goal_now()).contains("3 of 10"), "it counts the blows"); g.clicks = 10; g.goal_step(); ok(g.goal_now().id == "pick" and g.goal_help(g.goal_now()).contains("13"), "it says what to save"); g.rules.bank = 40.0; ok(g.goal_help(g.goal_now()) == g.goal_now().help, "then what to do")
 	for x: Dictionary in g.first.goals: ok(not g.goal_help(x).contains("%"), "words for " + x.id)
-	g.rules.tools = 50; g.rules.lv[1] = 0; ok(absf(g.rules.station_rate_after(0) - g.rules.station_rate(0) * 2.0) < 0.001, "one more level of the pick doubles it at level 1")
+	g.rules.tools = 50; g.rules.lv[1] = 0; ok(absf(g.rules.station_rate_after(0) - g.rules.station_rate(0) * 2.25) < 0.001, "one more level of the strongbox more than doubles it at level 1")
 	# the eleven, and what they say
 	g = fresh(); g.start(); g.begin(who); g.crew = 11; var sum := 0; var nobody := true
 	for i in 3: g.road.append({n = i, star = 1, cash = 5.0, bags = 0, at = g.now()})
@@ -96,6 +96,6 @@ func _init() -> void:
 	for junk in ["", "[]", "{\"rules\":{\"bank\":\"x\",\"lv\":\"no\"},\"week_end\":\"soon\",\"road\":[1,{\"stage\":99}],\"settings\":{\"fps\":\"a\",\"size\":null},\"unseen\":7}"]:
 		for p: String in [g.path, g.path + ".bak"]: f = FileAccess.open(p, FileAccess.WRITE); f.store_string(junk); f.close()
 		h = Game.new(g.content); h.path = g.path; h.start(); h.visit(); ok(h.rules.rate() > 0 and h.settings.fps == 30, "rubbish save starts cleanly")
-	for p in [["%s" % Game.fmt(0), "0"], [Game.fmt(999.4), "999"], [Game.fmt(1000), "1.00 K"], [Game.fmt(1e6), "1.00 M"], [Game.fmt(999999), "1000 K"], [Game.fmt(1e40), "1.00e40"]]: ok(p[0] == p[1], "number %s should be %s" % p)
+	for p in [["%s" % Game.fmt(0), "0"], [Game.fmt(999.4), "999"], [Game.fmt(1000), "1.00 K"], [Game.fmt(1e6), "1.00 M"], [Game.fmt(999999), "1000 K"], [Game.fmt(1e40), "10.0 DDc"], [Game.fmt(1e33), "1.00 Dc"], [Game.fmt(1e80), "1.00e80"]]: ok(p[0] == p[1], "number %s should be %s" % p)
 	for p: String in [g.path, g.path + ".bak"]: DirAccess.remove_absolute(p)
 	print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)

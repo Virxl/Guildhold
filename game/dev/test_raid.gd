@@ -22,12 +22,12 @@ func _init() -> void:
 	# not before there are enough of you
 	g = fresh(2); r = of(g); g.rules.bank = 1e9; ok(not r.open() and not r.train(0) and not r.ready() and r.start().is_empty(), "two people are not enough"); g.crew = 3; ok(r.open() and r.train(0), "three are")
 	# training: what it costs is what it says, one by one or all at once
-	g = fresh(); r = of(g); g.rules.bank = 1e12; var five := r.cost(1, 5); var sum := 0.0
-	for i in 5: sum += r.cost(1); r.train(1)
-	ok(near(five, sum) and near(g.rules.bank, 1e12 - sum) and r.lv[1] == 5, "five at once cost the same as five"); ok(not r.train(3) and not r.train(-1) and not r.train(0, 0) and not r.train(0, -2), "nothing else can be trained")
-	g.rules.bank = 0.0; ok(r.buy_count(0) == 1 and not r.can_train(0), "no cash, no training"); g.rules.bank = r.cost(0, 3) + 0.01; ok(r.buy_count(0) == 3, "as many as you can pay for"); g.rules.bank = 1e30; ok(r.buy_count(0) == r.short(0) and r.train(0, r.buy_count(0)) and r.met(0) and r.have(0) == r.need(0, 0), "and no more than you need")
+	g = fresh(); r = of(g); g.rules.bank = 1e12; var many := r.cost(1, 9); var sum := 0.0; var points := r.lv[1]
+	for i in 3: sum += r.cost(1); r.train(1)
+	ok(near(many, sum) and near(g.rules.bank, 1e12 - sum) and r.lv[1] == points + 9 and r.paid[1] == 3, "three purchases at once cost the same as three"); ok(not r.train(3) and not r.train(-1) and not r.train(0, 0) and not r.train(0, -2), "nothing else can be trained")
+	g.rules.bank = 0.0; ok(r.buy_count(0) == Raid.PACK and not r.can_train(0), "no cash, no training"); g.rules.bank = r.cost(0, 3) + 0.01; ok(r.buy_count(0) == 3, "as many as you can pay for"); g.rules.bank = 1e30; ok(r.buy_count(0) == r.short(0) and r.train(0, r.buy_count(0)) and r.met(0) and r.have(0) == r.need(0, 0), "and no more than you need")
 	# a raid: only when all three are full; it pays, gives a star and opens the next
-	ok(not r.ready() and r.start().is_empty() and g.week_n == 0, "one is not enough"); fill(g); g.rules.lv[2] = 30; g.rules.best = 2; ok(r.ready() and r.share() == 1.0, "now it is ready"); var rate := g.rules.rate(); var bank := g.rules.bank; var pay := r.pay(0); g.made = false; ok(near(r.pay(0), 15.0 * 60.0 * rate), "a quarter of an hour of income"); g.made = true; pay = r.pay(0)
+	ok(not r.ready() and r.start().is_empty() and g.week_n == 0, "one is not enough"); fill(g); g.rules.lv[2] = 30; g.rules.best = 2; ok(r.ready() and r.share() == 1.0, "now it is ready"); var rate := g.rules.rate(); var bank := g.rules.bank; var pay := r.pay(0); g.made = false; ok(near(r.pay(0), Raid.PAY_FIRST * 60.0 * rate), "a few minutes of income"); g.made = true; pay = r.pay(0)
 	var heard := []; r.done.connect(func(e: Dictionary) -> void: heard.append(e)); var e := r.start(); ok(e.n == 0 and e.star == 1 and near(e.cash, pay) and near(g.rules.bank, bank + pay) and g.week_n == 1 and r.stars == [1] and g.road.size() == 1 and g.unseen == 0 and heard.size() == 1, "the first raid"); ok(near(g.rules.rate(), rate * 1.08), "and 8% more for good"); ok(r.target() == 1 and not r.ready(), "on to the next")
 	# bags
 	bank = g.rules.bank; var got := 0.0
