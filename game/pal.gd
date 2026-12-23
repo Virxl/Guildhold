@@ -23,7 +23,7 @@ const ROOF := Color("6e3f34")
 const CLOAKS: Array[Color] = [Color("a8452f"), Color("4b6d80"), Color("8c7038"), Color("5d7a55"), Color("8a4f5c"), Color("bd7a3a"), Color("56607f"), Color("7e4a36"), Color("5f7f78"), Color("a88d58"), Color("6d4f6e"), Color("4a4442")]
 const FLAMES: Array[Color] = [Color("ffa63d"), Color("5fc4ff"), Color("ff6d57"), Color("a9ea62"), Color("dd84ff"), Color("ffd05e"), Color("7c9aff"), Color("ff8a34"), Color("5eecc4"), Color("ffe04d"), Color("b985ff"), Color("86e27a")]
 
-const SKINS: Array[Color] = [Color("f2d2b4"), Color("e3b58c"), Color("cf9a6e"), Color("b47d55"), Color("916041"), Color("6d4631"), Color("4d3327")]
+const SKINS: Array[Color] = [Color("f2d2b4"), Color("e3b58c"), Color("cf9a6e"), Color("b47d55"), Color("916041"), Color("7a5038"), Color("63422f")]
 const HAIRS: Array[Color] = [Color("26201f"), Color("4a3226"), Color("7b4c2c"), Color("ad7a40"), Color("dab66f"), Color("a4482a"), Color("8d8a98"), Color("e2dedb")]
 
 static var _glow: GradientTexture2D

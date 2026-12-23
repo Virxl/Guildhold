@@ -73,9 +73,9 @@ class Part extends Art:
 		draw_colored_polygon(v, col)
 
 
-	## The head by itself: round, looking at you and a little to the right. Two eyes, a small mouth, nothing else. Its middle is 0, 0 and it is about ten wide.
+	## The head by itself: round, looking at you and a little to the right. Two dots and a line, nothing else. Its middle is 0, 0 and it is about ten wide.
 	func _head(behind: bool) -> void:
-		var skin := Pal.SKINS[look.get("skin", 1)]; var hair := Pal.HAIRS[look.get("tint", 1)]; var h: int = look.get("hair", 1); var hat: int = look.get("hat", 0); var beard: int = look.get("beard", 0); var edge := Color("20140f"); var low := hair.darkened(0.16); var light := hair.lightened(0.14)
+		var skin := Pal.SKINS[look.get("skin", 1)]; var hair := Pal.HAIRS[look.get("tint", 1)]; var h: int = look.get("hair", 1); var hat: int = look.get("hat", 0); var beard: int = look.get("beard", 0); var edge := Color("20140f"); var low := hair.darkened(0.16)
 		draw_set_transform(Vector2(0.3, -23.0), 0.0, Vector2.ONE * 0.96)
 		if behind:
 			oval(0, 0, 5.4, 5.3, edge)
@@ -84,13 +84,10 @@ class Part extends Art:
 			elif h == 6: oval(0, 0.6, 5.9, 5.5, edge); oval(0, 0.5, 5.5, 5.1, low)
 			return
 		oval(0, 0, 4.9, 4.8, skin)
-		# the face
-		for x: float in [-1.15, 2.35]: oval(x, 0.75, 0.62, 0.92, Color("1d1719")); oval(x + 0.2, 0.42, 0.2, 0.24, Color("fff6e8"))
-		for x: float in [-2.6, 3.7]: oval(x, 2.15, 0.75, 0.42, skin.lerp(Color("d9604c"), 0.30))
-		if beard > 0: band(4.95, 4.95 if beard == 1 else 7.4, 0.015, 0.485, [-4.1, 0.9, -3.5, 2.3, -2.2, 3.35, 0.0, 3.75 if beard == 1 else 3.6, 0.6, 3.6, 1.2, 3.75 if beard == 1 else 3.6, 2.9, 3.35, 4.0, 2.3, 4.4, 0.9], low)
-		var smile := PackedVector2Array()
-		for i in 9: smile.append(Vector2(0.6, 1.75) + Vector2.from_angle(lerpf(0.36, 0.14, i / 8.0) * TAU) * Vector2(1.0, 0.95))
-		draw_polyline(smile, skin.darkened(0.5), 0.3, true)
+		# the face: two dots and a line, like a stickman
+		if beard > 0: band(4.95, 5.0 if beard == 1 else 6.9, 0.045, 0.455, [-3.7, 2.2, -2.2, 3.3, 0.5, 3.75, 3.1, 3.3, 4.2, 2.2], hair)
+		var ink := Color("120c0c"); for x: float in [-1.2, 2.3]: oval(x, 0.1, 0.62, 0.62, ink)
+		line(-0.6, 2.3, 1.7, 2.3, ink, 0.46)
 		if masked:        # the scarf pulled up over the nose for a job
 			var cloth := clasp.lerp(Color("9a3b2a"), 0.45).darkened(0.08); band(5.1, 5.3, 0.0, 0.5, [-4.9, 0.7, -2.0, 1.5, 0.8, 1.15, 3.4, 1.4, 4.9, 0.7], cloth); band(5.1, 5.3, 0.30, 0.49, [-4.9, 0.8, -2.8, 1.5], cloth.lightened(0.14))
 		# hair
@@ -98,12 +95,10 @@ class Part extends Art:
 			if hat > 0 or h in [1, 4, 5]: band(5.15, 5.2, 0.53, 1.0, [4.5, -1.3, 3.0, -2.5, 0.4, -2.75, -2.2, -1.9, -4.0, -0.2], hair)
 			if hat == 0:
 				match h:
-					1: band(4.4, 4.5, 0.62, 0.80, [0.4, -3.5, -2.2, -2.9], light)
 					2:
-						for i in 9: var v := Vector2.from_angle(lerpf(0.47, 1.03, i / 8.0) * TAU) * Vector2(4.7, 4.6); dot(v.x, v.y, 1.75, hair if i % 2 == 0 else low)
-						for q: Array in [[-2.2, -3.0, 1.6], [0.3, -3.6, 1.7], [2.6, -3.1, 1.5]]: dot(q[0], q[1], q[2], hair.lightened(0.06) if q[0] < 0.0 else hair)
+						for i in 9: var v := Vector2.from_angle(lerpf(0.47, 1.03, i / 8.0) * TAU) * Vector2(4.7, 4.6); dot(v.x, v.y, 1.75, hair)
+						for q: Array in [[-2.2, -3.0, 1.6], [0.3, -3.6, 1.7], [2.6, -3.1, 1.5]]: dot(q[0], q[1], q[2], hair)
 					3: band(5.3, 5.3, 0.46, 1.03, [4.5, 0.2, 3.7, -1.4, 1.9, -2.9, 0.9, -4.0, -0.5, -2.7, -3.0, -1.4, -4.1, 0.6], hair)
-					4, 5: band(4.4, 4.5, 0.62, 0.78, [0.0, -3.5, -2.2, -2.9], light)
 					6: band(5.35, 5.3, 0.42, 1.08, [4.4, 1.6, 4.2, -0.8, 2.8, -2.0, 0.6, -2.4, -2.2, -2.0, -3.8, -0.8, -4.1, 1.6], hair)
 			if h == 4: for i in 4: oval(-4.6 - 0.25 * i, 2.6 + 2.1 * i, 1.35 - 0.12 * i, 1.35, hair if i % 2 == 0 else low)
 			elif h == 2 and hat in [1, 2, 3]: for x: float in [-4.6, 4.6]: dot(x, -0.6, 1.3, hair)
