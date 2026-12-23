@@ -1,0 +1,616 @@
+{
+	"rules": {
+		"crew": 3,
+		"after_minutes": 25,
+		"base": 3.0,
+		"least": 0.2,
+		"ready": [
+			0.7,
+			0.05
+		],
+		"weeks": [
+			0.03,
+			0.3
+		],
+		"empty": 0.1,
+		"alone": 0.4,
+		"need": [
+			4,
+			8
+		],
+		"you": [
+			3,
+			7,
+			10
+		],
+		"fits": [
+			1.0,
+			0.6
+		],
+		"trust": 2,
+		"steps": 2,
+		"practice": 12,
+		"easy": [
+			0.5,
+			0.9
+		],
+		"big": [
+			2.0,
+			1.3
+		]
+	},
+	"traits": {
+		"easy": "Easier, pays 10% less",
+		"big": "Pays 30% more, harder",
+		"trust": "+%d trust in the town",
+		"ready": "Readiness +2",
+		"learn": "Good practice for all"
+	},
+	"weak": [
+		"I don't know much about safes. I'll go slowly.",
+		"I'm not much of a rider, but I'll keep up.",
+		"I'm no great talker. I'll keep it short.",
+		"I don't know what things cost. I'll ask around.",
+		"I'm no good with machines. Show me once more."
+	],
+	"ui": {
+		"when": "Sunday 8 pm, in %s",
+		"ready": "Ready by Sunday: %d of 10",
+		"ready_tip": "The more hours everyone works, the better prepared you are. The job happens on Sunday either way.",
+		"none": "Pick one, then choose three people. If you don't, the gang picks for itself and brings in less: about %s of cash.",
+		"choose": "Choose someone",
+		"needs": "needs level %d",
+		"level": "level %d, needs %d",
+		"fits": [
+			"Good fit",
+			"Fair fit",
+			"Weak fit"
+		],
+		"take": "Expected: %s of cash",
+		"take_line": "About $%s. You can change the plan until Sunday.",
+		"best": "Best team",
+		"who": "Who should %s?",
+		"who_line": "%s, needs level %d. They keep running their business.",
+		"back": "Back to the plan",
+		"cell": "level %d",
+		"busy": "now: %s",
+		"you": "You",
+		"work": "Where will you help?",
+		"work_line": "The busiest part sets next week's bonus.",
+		"auto": "Help wherever the others are",
+		"result": "The plan: %s",
+		"result_auto": "Your gang chose: %s",
+		"result_many": "Your last %d jobs",
+		"paid": "+$%s",
+		"nobody": "%s: nobody was picked for this, so it went slowly.",
+		"got": {
+			"trust": "%s trusts you more. +%d trust.",
+			"learn": "All three got better at their work.",
+			"ready": "The extra time to get ready paid off."
+		},
+		"parts": {
+			"walls": "Upgrades cost 15% less",
+			"gate": "Raids earn 40 minutes",
+			"beacon": "Moves start with 4 hours"
+		},
+		"this_week": "This week: %s"
+	},
+	"ways": {
+		"train": [
+			{
+				"name": "Stop it at the water tower",
+				"line": "Get on while it stops to fill the tank.",
+				"trait": "easy",
+				"jobs": [
+					{
+						"name": "Take the engine",
+						"kind": 4,
+						"says": "I'll take the engine. I've run one before.",
+						"good": "kept the engine standing until everyone was off.",
+						"rough": "let the engine roll, and the gang had to run for it."
+					},
+					{
+						"name": "Open the safe",
+						"kind": 0,
+						"says": "Leave the safe to me. I need ten minutes.",
+						"good": "opened the safe before the tank was full.",
+						"rough": "needed three tries to open the safe."
+					},
+					{
+						"name": "Hold the horses",
+						"kind": 1,
+						"says": "The horses will be ready. Nobody walks home.",
+						"good": "had the horses waiting right by the track.",
+						"rough": "had to chase two horses down the track."
+					}
+				]
+			},
+			{
+				"name": "Board it from horseback",
+				"line": "Ride beside it and climb across.",
+				"trait": "big",
+				"jobs": [
+					{
+						"name": "Ride alongside",
+						"kind": 1,
+						"says": "Keep your horse close to the rail and don't look down.",
+						"good": "rode close enough for everyone to climb across.",
+						"rough": "fell back twice before anyone could climb across."
+					},
+					{
+						"name": "Blow the express door",
+						"kind": 0,
+						"says": "A small charge will do. I only want the lock.",
+						"good": "took the lock off the door and left the car standing.",
+						"rough": "used too much powder and singed half the money."
+					},
+					{
+						"name": "Calm the passengers",
+						"kind": 2,
+						"says": "I'll talk to the passengers. They'll stay in their seats.",
+						"good": "kept every passenger in their seat.",
+						"rough": "couldn't stop somebody from pulling the alarm cord."
+					}
+				]
+			},
+			{
+				"name": "Uncouple the last car",
+				"line": "It rolls to a stop. The train goes on.",
+				"trait": "ready",
+				"jobs": [
+					{
+						"name": "Buy the tickets",
+						"kind": 3,
+						"says": "Three seats in the last car. I'll pay in small coins.",
+						"good": "got three seats right beside the money car.",
+						"rough": "got seats at the wrong end of the train."
+					},
+					{
+						"name": "Pull the coupling",
+						"kind": 4,
+						"says": "One pin holds that car. I'll have it out in a minute.",
+						"good": "pulled the pin, and nobody up front felt it.",
+						"rough": "needed a hammer, and the whole train heard it."
+					},
+					{
+						"name": "Brake the loose car",
+						"kind": 1,
+						"says": "I'll stop the car right where the wagon is.",
+						"good": "stopped the car right beside the wagon.",
+						"rough": "stopped the car half a mile past the wagon."
+					}
+				]
+			}
+		],
+		"bank": [
+			{
+				"name": "Walk in at closing time",
+				"line": "Be the last customers of the day.",
+				"trait": "easy",
+				"jobs": [
+					{
+						"name": "Talk to the manager",
+						"kind": 2,
+						"says": "I'll ask about a loan. That takes them an hour.",
+						"good": "kept the manager busy with a loan the whole time.",
+						"rough": "ran out of questions, and the manager got nervous."
+					},
+					{
+						"name": "Open the vault",
+						"kind": 0,
+						"says": "I know this kind of vault. The lock is older than I am.",
+						"good": "opened the vault without a scratch on it.",
+						"rough": "got the vault open, but only half of it empty in time."
+					},
+					{
+						"name": "Drive the wagon",
+						"kind": 1,
+						"says": "I'll wait round the back with the wagon.",
+						"good": "had the wagon at the back door on time.",
+						"rough": "got the wagon stuck in the alley for a while."
+					}
+				]
+			},
+			{
+				"name": "Dig in from next door",
+				"line": "Rent the shop beside it and dig.",
+				"trait": "big",
+				"jobs": [
+					{
+						"name": "Rent the shop",
+						"kind": 3,
+						"says": "I'll say we sell hats. Nobody asks about hats.",
+						"good": "rented the shop cheaply, and nobody asked why.",
+						"rough": "paid too much for the shop, and people talked."
+					},
+					{
+						"name": "Dig the tunnel",
+						"kind": 4,
+						"says": "Twenty feet of dirt. I'll need props and a good shovel.",
+						"good": "dug straight to the vault in three nights.",
+						"rough": "dug into the bank's cellar first and had to start again."
+					},
+					{
+						"name": "Blow the vault floor",
+						"kind": 0,
+						"says": "One charge, straight up. Stand well back.",
+						"good": "opened the vault floor with one charge.",
+						"rough": "needed three charges and woke the whole street."
+					}
+				]
+			},
+			{
+				"name": "Pose as bank inspectors",
+				"line": "Take the money away for checking.",
+				"trait": "trust",
+				"jobs": [
+					{
+						"name": "Play the inspector",
+						"kind": 2,
+						"says": "I'll frown at everything. Inspectors always frown.",
+						"good": "frowned at the books until they handed over the keys.",
+						"rough": "forgot the inspector's name and had to make one up."
+					},
+					{
+						"name": "Print the papers",
+						"kind": 4,
+						"says": "Give me a real letter to copy and one night.",
+						"good": "printed papers that looked better than real ones.",
+						"rough": "spelled the bank's name wrong on the papers."
+					},
+					{
+						"name": "Buy the suits",
+						"kind": 3,
+						"says": "Dark suits, clean collars. I know who sells them.",
+						"good": "found three good suits at a fair price.",
+						"rough": "came back with three suits of the wrong size."
+					}
+				]
+			}
+		],
+		"coach": [
+			{
+				"name": "Block the road",
+				"line": "Put a tree across the road at the bend.",
+				"trait": "easy",
+				"jobs": [
+					{
+						"name": "Drop the tree",
+						"kind": 4,
+						"says": "I'll cut it so it falls right where we want it.",
+						"good": "dropped the tree right across the road.",
+						"rough": "dropped the tree the wrong way first."
+					},
+					{
+						"name": "Catch the horses",
+						"kind": 1,
+						"says": "The team will be scared. I'll hold them.",
+						"good": "calmed the team before the coach could turn.",
+						"rough": "had trouble holding the team, and the coach nearly turned."
+					},
+					{
+						"name": "Open the strongbox",
+						"kind": 0,
+						"says": "A coach box is a small lock. This won't take long.",
+						"good": "opened the strongbox right there on the road.",
+						"rough": "couldn't open the strongbox and had to carry it home."
+					}
+				]
+			},
+			{
+				"name": "Take it at full gallop",
+				"line": "Catch it on the open road.",
+				"trait": "big",
+				"jobs": [
+					{
+						"name": "Catch the lead horse",
+						"kind": 1,
+						"says": "I'll take the lead horse. The others will follow it.",
+						"good": "caught the lead horse on the first try.",
+						"rough": "needed three miles to catch the lead horse."
+					},
+					{
+						"name": "Talk to the driver",
+						"kind": 2,
+						"says": "I'll tell the driver what we want. Nobody needs to argue.",
+						"good": "got the driver to throw down the box.",
+						"rough": "argued with the driver for far too long."
+					},
+					{
+						"name": "Break the box loose",
+						"kind": 0,
+						"says": "It's bolted to the roof. A little powder will fix that.",
+						"good": "broke the box loose with one small charge.",
+						"rough": "blew a hole in the roof and dropped half the coins."
+					}
+				]
+			},
+			{
+				"name": "Ride along as passengers",
+				"line": "Buy three seats and empty the box.",
+				"trait": "learn",
+				"jobs": [
+					{
+						"name": "Buy the seats",
+						"kind": 3,
+						"says": "I'll get us the seats right above the box.",
+						"good": "got the three seats right above the box.",
+						"rough": "had to share the seats with a family of six."
+					},
+					{
+						"name": "Start a card game",
+						"kind": 2,
+						"says": "I'll bring a deck. Nobody looks up from a good hand.",
+						"good": "kept everyone looking at their cards.",
+						"rough": "won too much, and people started watching."
+					},
+					{
+						"name": "Get into the box",
+						"kind": 4,
+						"says": "I'll go in through the floor. Four screws, that's all.",
+						"good": "got into the box and closed it so nobody noticed.",
+						"rough": "dropped a screwdriver, and the guard looked in."
+					}
+				]
+			}
+		],
+		"bridge": [
+			{
+				"name": "Close it for repairs",
+				"line": "Put up a sign and stop everybody.",
+				"trait": "easy",
+				"jobs": [
+					{
+						"name": "Build the barrier",
+						"kind": 4,
+						"says": "Two posts, one beam and some red paint. It'll look real.",
+						"good": "built a barrier that everybody believed.",
+						"rough": "built a barrier that fell over in the wind."
+					},
+					{
+						"name": "Turn people away",
+						"kind": 2,
+						"says": "I'll tell them to come back tomorrow. Politely.",
+						"good": "sent everybody home without an argument.",
+						"rough": "got into an argument with a man and his goats."
+					},
+					{
+						"name": "Drive the work wagon",
+						"kind": 1,
+						"says": "Nobody stops a wagon full of planks. I'll drive.",
+						"good": "drove off with the money under a load of planks.",
+						"rough": "took a wrong turn with the money on board."
+					}
+				]
+			},
+			{
+				"name": "Climb up from below",
+				"line": "Go up the posts at night, under the guards.",
+				"trait": "big",
+				"jobs": [
+					{
+						"name": "Bring the boat",
+						"kind": 1,
+						"says": "I'll hold the boat steady. Mind the current.",
+						"good": "held the boat still under the bridge.",
+						"rough": "let the boat drift, and somebody got wet."
+					},
+					{
+						"name": "Rig the ropes",
+						"kind": 4,
+						"says": "I'll set the ropes. Trust the knots and don't hurry.",
+						"good": "set the ropes so well that it felt like stairs.",
+						"rough": "set one rope too short, and that cost an hour."
+					},
+					{
+						"name": "Open the pay box",
+						"kind": 0,
+						"says": "I'll work by feel. I don't need a lamp.",
+						"good": "opened the pay box in the dark.",
+						"rough": "needed a lamp for the pay box, and a guard saw it."
+					}
+				]
+			},
+			{
+				"name": "Take over the night watch",
+				"line": "Send the guard home and work until morning.",
+				"trait": "trust",
+				"jobs": [
+					{
+						"name": "Get the uniforms",
+						"kind": 3,
+						"says": "I know a man who sells old uniforms. He won't ask.",
+						"good": "got uniforms with all the buttons on.",
+						"rough": "got uniforms from the wrong railroad."
+					},
+					{
+						"name": "Send the guard home",
+						"kind": 2,
+						"says": "I'll say he can go home early. He'll be glad.",
+						"good": "sent the guard home happy.",
+						"rough": "needed half the night to get the guard to leave."
+					},
+					{
+						"name": "Crack the pay box",
+						"kind": 0,
+						"says": "We've got until morning. I'll take my time.",
+						"good": "cracked the pay box and locked it again after.",
+						"rough": "broke the lock, so they noticed at sunrise."
+					}
+				]
+			}
+		],
+		"boat": [
+			{
+				"name": "Join the card game",
+				"line": "Keep the owner busy at the table.",
+				"trait": "learn",
+				"jobs": [
+					{
+						"name": "Pay for a seat",
+						"kind": 3,
+						"says": "It costs a lot to sit down there. I'll get it for less.",
+						"good": "got a seat at the big table for half the price.",
+						"rough": "paid full price for a seat by the door."
+					},
+					{
+						"name": "Play the owner",
+						"kind": 2,
+						"says": "The owner cheats. So I'll know what's coming.",
+						"good": "kept the owner at the table until midnight.",
+						"rough": "lost every hand, and the owner went to bed early."
+					},
+					{
+						"name": "Open the cabin safe",
+						"kind": 0,
+						"says": "The safe is in the owner's cabin. I'll be quick.",
+						"good": "emptied the cabin safe between two hands.",
+						"rough": "only got the top drawer of the safe open."
+					}
+				]
+			},
+			{
+				"name": "Board from a rowboat",
+				"line": "Row out in the dark and climb the rail.",
+				"trait": "big",
+				"jobs": [
+					{
+						"name": "Row out there",
+						"kind": 1,
+						"says": "Short strokes and no talking. I'll get us there.",
+						"good": "rowed out there without a sound.",
+						"rough": "bumped the hull twice on the way in."
+					},
+					{
+						"name": "Jam the paddle wheel",
+						"kind": 4,
+						"says": "One iron bar in the right place and she stops.",
+						"good": "stopped the paddle wheel with one iron bar.",
+						"rough": "lost the first bar in the river."
+					},
+					{
+						"name": "Blow the safe",
+						"kind": 0,
+						"says": "I'll wait for the whistle. Nobody will hear a thing.",
+						"good": "blew the safe just as the whistle went.",
+						"rough": "missed the whistle, and everybody heard the bang."
+					}
+				]
+			},
+			{
+				"name": "Hide in the cargo",
+				"line": "Send crates aboard with the gang inside.",
+				"trait": "ready",
+				"jobs": [
+					{
+						"name": "Sell them the cargo",
+						"kind": 3,
+						"says": "I'll sell them piano parts. Nobody opens piano parts.",
+						"good": "sold them the crates, and got paid for it.",
+						"rough": "had to give the crates away in the end."
+					},
+					{
+						"name": "Build the crates",
+						"kind": 4,
+						"says": "Air holes, a latch on the inside. I've thought about it.",
+						"good": "built crates that opened quietly from the inside.",
+						"rough": "forgot the air holes and had to drill them later."
+					},
+					{
+						"name": "Drive to the landing",
+						"kind": 1,
+						"says": "I'll take the smooth road. You'll thank me in there.",
+						"good": "got the crates to the landing without a bump.",
+						"rough": "found every hole in the road to the landing."
+					}
+				]
+			}
+		],
+		"mine": [
+			{
+				"name": "Take the ore carts out",
+				"line": "Fill their carts and roll them downhill.",
+				"trait": "easy",
+				"jobs": [
+					{
+						"name": "Open the pay office",
+						"kind": 0,
+						"says": "One door and one small safe. That's a quiet night.",
+						"good": "opened the pay office with nobody around.",
+						"rough": "got the door open, but the safe took all night."
+					},
+					{
+						"name": "Fix the track",
+						"kind": 4,
+						"says": "Two rails are loose. I'll see to it before we load.",
+						"good": "fixed the track so the carts ran smoothly.",
+						"rough": "missed a loose rail, and one cart tipped over."
+					},
+					{
+						"name": "Drive the carts",
+						"kind": 1,
+						"says": "It's all downhill. I only have to brake.",
+						"good": "brought every cart down in one piece.",
+						"rough": "braked too late and ran into the fence."
+					}
+				]
+			},
+			{
+				"name": "Go in by the old shaft",
+				"line": "Nobody has used that way in for years.",
+				"trait": "big",
+				"jobs": [
+					{
+						"name": "Blast the shaft clear",
+						"kind": 0,
+						"says": "Small charges, one at a time. I want the roof to stay up.",
+						"good": "cleared the shaft and kept the roof up.",
+						"rough": "brought down more rock than there was before."
+					},
+					{
+						"name": "Work the winch",
+						"kind": 4,
+						"says": "The winch is rusty, but it'll hold. I'll grease it.",
+						"good": "got everybody and the silver up in good time.",
+						"rough": "had the winch jam with the silver halfway up."
+					},
+					{
+						"name": "Keep the guards talking",
+						"kind": 2,
+						"says": "I'll ask for directions. Then I'll ask again.",
+						"good": "kept the guards talking at the front gate.",
+						"rough": "bored the guards, and they went back to work."
+					}
+				]
+			},
+			{
+				"name": "Come as buyers",
+				"line": "Say you want to buy it. They'll show you.",
+				"trait": "trust",
+				"jobs": [
+					{
+						"name": "Make an offer",
+						"kind": 3,
+						"says": "I'll offer too much. That makes people friendly.",
+						"good": "made an offer that got every door opened.",
+						"rough": "offered too little and had to wait outside at first."
+					},
+					{
+						"name": "Ask the questions",
+						"kind": 2,
+						"says": "I'll ask where they keep the money. Buyers do.",
+						"good": "asked where the money was, and they pointed.",
+						"rough": "asked too many questions about the locks."
+					},
+					{
+						"name": "Get the wagon ready",
+						"kind": 1,
+						"says": "I'll park with the horses facing out.",
+						"good": "had the wagon loaded and gone before supper.",
+						"rough": "parked in the mud and lost half an hour."
+					}
+				]
+			}
+		]
+	}
+}

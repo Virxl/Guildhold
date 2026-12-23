@@ -1,0 +1,228 @@
+{
+	"title": {
+		"choose": "Choose a character",
+		"none": "Create a character to start",
+		"new": "New character",
+		"create": "Create",
+		"play": "Play",
+		"delete": "Delete",
+		"finish": "Finish character",
+		"unnamed": "Unnamed",
+		"unnamed_help": "Pick a character and name",
+		"week": "Week %d  ·  %s",
+		"today": "Played today",
+		"yesterday": "Played yesterday",
+		"days": "Played %d days ago",
+		"count": "%d of %d",
+		"quit": "Quit",
+		"sure": "Delete %s?",
+		"this": "this character",
+		"lost": "All progress for this character will be lost.",
+		"no": "Cancel",
+		"stuck": "This character could not be deleted. Another program may be using the file."
+	},
+	"maker": {
+		"title": "New character",
+		"name": "Name",
+		"back": "Back",
+		"shuffle": "Shuffle",
+		"go": "Start",
+		"trades": [
+			{
+				"name": "Gambler",
+				"emblem": "spade"
+			},
+			{
+				"name": "Rustler",
+				"emblem": "horseshoe"
+			},
+			{
+				"name": "Prospector",
+				"emblem": "pick"
+			},
+			{
+				"name": "Bounty hunter",
+				"emblem": "star"
+			},
+			{
+				"name": "Ranch hand",
+				"emblem": "rope"
+			},
+			{
+				"name": "Barkeeper",
+				"emblem": "bottle"
+			}
+		]
+	},
+	"names": {
+		"given": [
+			"Josiah",
+			"Clementine",
+			"Mateo",
+			"Rosa",
+			"Ezra",
+			"Harriet",
+			"Luis",
+			"Cora",
+			"Elijah",
+			"Josefa",
+			"Caleb",
+			"Minnie",
+			"Gideon",
+			"Lena",
+			"Tomas",
+			"Ida",
+			"Abel",
+			"Esther",
+			"Ramon",
+			"Greta",
+			"Solomon",
+			"Mei",
+			"Patrick",
+			"Winnie"
+		]
+	},
+	"opening": [
+		"A month ago, somebody robbed a railroad payroll and got away with all of it.",
+		"The railroad blamed your gang. You didn't do it, but nobody asked you.",
+		"Now there's a reward out for you. The old gang has split up, and you're hiding in the hills.",
+		"On Sunday the next payroll goes through Dry Creek. Rob it, and you may find out who robbed the last one.",
+		"You'll need a new gang, {name}. You have a crowbar, an old strongbox, and until Sunday."
+	],
+	"goals": [
+		{
+			"id": "stone",
+			"title": "Break into the strongbox",
+			"help": "Click the strongbox. Each click gives you $1."
+		},
+		{
+			"id": "pick",
+			"title": "Upgrade your crowbar",
+			"help": "Click the crowbar, then Upgrade. It earns cash on its own."
+		},
+		{
+			"id": "pick5",
+			"title": "Get the crowbar to level 5",
+			"help": "Keep upgrading the crowbar. Click the strongbox if you're short of cash."
+		},
+		{
+			"id": "cart",
+			"title": "Get a wagon",
+			"help": "Click the marked plot next to the crowbar, then Open."
+		},
+		{
+			"id": "crew",
+			"title": "Find your first gang member",
+			"help": "Someone is on their way to join you. Carry on until they arrive."
+		},
+		{
+			"id": "cart5",
+			"title": "Get the wagon to level 5",
+			"help": "Click the wagon to upgrade it."
+		},
+		{
+			"id": "saw",
+			"title": "Set up a card table",
+			"help": "Click the next marked plot, then Open."
+		},
+		{
+			"id": "rebuild",
+			"title": "Move the hideout",
+			"help": "Open Hideout and compare the three plans. There's no rush."
+		},
+		{
+			"id": "page",
+			"title": "Answer Ada's question",
+			"help": "Ada needs a decision about the job. Open Gang to answer."
+		},
+		{
+			"id": "shift",
+			"title": "Go on a raid",
+			"help": "Click Go on a raid. It gives you half an hour of cash right away."
+		},
+		{
+			"id": "part",
+			"title": "Choose what to work on",
+			"help": "Open Gang, then Job, and pick Scouting, Gear or Getaway."
+		},
+		{
+			"id": "bench",
+			"title": "Set up a still",
+			"help": "It goes on the plot after the card table."
+		},
+		{
+			"id": "kiln",
+			"title": "Build a smelter",
+			"help": "It goes on the next plot. Your hideout keeps earning while you save up."
+		},
+		{
+			"id": "crew11",
+			"title": "Get a full gang",
+			"help": "You need eleven people. The more you upgrade, the faster they come."
+		},
+		{
+			"id": "crane",
+			"title": "Build a horse corral",
+			"help": "It costs a lot. You can close the game and come back for it later."
+		},
+		{
+			"id": "double",
+			"title": "Double what a business makes",
+			"help": "Get any business to level %d. It makes twice as much every %d levels."
+		},
+		{
+			"id": "sunday",
+			"title": "Rob the Dry Creek payroll",
+			"help": "The job is on Sunday at 8 pm, even if you're not playing."
+		}
+	],
+	"arrivals": {
+		"Ada Crane": "I hear you're after the Dry Creek payroll. I open safes, and I can start today.",
+		"Walt Pruitt": "I drive wagons. That one of yours pulls to the left. I can fix it.",
+		"Silas Boone": "You've got a card table and nobody who knows how to use it. I do.",
+		"Nell Ortega": "There's good water up here. Give me a still and I'll make you something that sells.",
+		"Otis Brandt": "I'm a gunsmith. Is there any work going? I don't mind nights.",
+		"Kit Tully": "You'll need better horses if you're robbing trains. I steal them. I brought one to show you.",
+		"Delia Marsh": "You've got a pile of stolen watches and nobody to sell them. I can get you a fair price.",
+		"Ike Ransom": "I've robbed stages on this road for twenty years. Can you use me?",
+		"Mabel Rusk": "The sheriff asked me where you were. I sent him north. I'm good at that, if you need somebody.",
+		"Rufus Eads": "I used to work the railroad's telegraph. I can find out when the money moves.",
+		"Asa Merritt": "I work with blasting powder. I was only passing through, but it looks like you could use a hand."
+	},
+	"cards": [
+		"Opens crates and strongboxes. Keeps earning while you're away.",
+		"Hauls more of what the gang takes with every trip.",
+		"Wins money from people passing through.",
+		"Makes moonshine to sell to the saloons in town.",
+		"Melts down stolen gold and silver so it can be sold.",
+		"Keeps stolen horses until somebody buys them.",
+		"Prints false banknotes, day and night.",
+		"Repairs rifles and sells new ones.",
+		"Sells drinks and picks up news from travelers.",
+		"Sells what the gang brings in, a little at a time.",
+		"Listens in on the wire for payroll shipments.",
+		"Changes the brands on cattle and sells them.",
+		"Ships crates by wagon and train. Nobody asks what's inside.",
+		"Rents rooms to rich travelers passing through.",
+		"Digs silver out of the hills behind the hideout.",
+		"Runs cards and roulette all night, every night.",
+		"Pumps oil out of the ground and sells it by the barrel.",
+		"Keeps other people's money and lends it out at interest.",
+		"Buys land the railroad needs, then sells it to them.",
+		"Carries freight and passengers on your own line."
+	],
+	"ui": {
+		"next": "Click to continue",
+		"skip": "Skip",
+		"welcome": "Welcome",
+		"stone": "Click the strongbox. %d of 10.",
+		"pick": "You need $%s for an upgrade. The crowbar earns some on its own.",
+		"crew": "Upgrades to go before somebody joins you: %d.",
+		"crew_near": "Someone is on their way to join you.",
+		"gather": "Strongbox  ·  click for $1",
+		"sharpen": "Crowbar  ·  level %d  ·  click to upgrade",
+		"not_saved": "Your game could not be saved. Check that your disk isn't full.",
+		"not_kept": "The old save file could not be backed up, so nothing was changed. Check that your disk isn't full.",
+		"twice": "Twelve Riders is already running."
+	}
+}

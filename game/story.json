@@ -1,0 +1,328 @@
+{
+	"ui": {
+		"book": "Your decision",
+		"away": "%s wants a word. Open Gang.",
+		"closing": "Summit",
+		"return_trip": "Second time: %s",
+		"watch": "Once more: %s"
+	},
+	"towns": [
+		{
+			"town": "Dry Creek",
+			"maker": "Ada Crane",
+			"ask": "The money goes back to forty farms, and nobody can see us doing it. How do we hand it out?",
+			"a": [
+				"At each gate",
+				"I've sewn a farm's name on every sack. Walt will hang them on the gates on Sunday night.",
+				"The farmers in Dry Creek kept the sacks. They use them for seed."
+			],
+			"b": [
+				"In the church",
+				"I spoke to the minister. He'll leave the door open on Sunday, and he won't ask who came in.",
+				"The church in Dry Creek is never locked now. The minister says it did some good."
+			],
+			"back": [
+				"I'm teaching Kit to open locks. I learned from my aunt, and I ought to pass it on.",
+				"Kit opened one in four minutes this morning. It took me a month to get that fast."
+			],
+			"watch": "The last train has gone through. The fields are quiet.",
+			"home": {
+				"a": "Every farm gate in Dry Creek has a sack of money hanging on it.",
+				"b": "There are forty piles of money on the church floor. The farmers come in one by one."
+			}
+		},
+		{
+			"town": "Larkin",
+			"maker": "Mabel Rusk",
+			"ask": "I'm going into the bank to look around before Sunday. Who should I say I am?",
+			"a": [
+				"A widow",
+				"I said I had jewelry to store. The manager walked me past the vault and back.",
+				"The manager still tells people about the widow. Nobody in Larkin will help him find her."
+			],
+			"b": [
+				"An inspector",
+				"I said I had to check the locks. The manager showed me all of them and made me coffee.",
+				"The manager still tells people about the inspector. Nobody in Larkin will help him find her."
+			],
+			"back": [
+				"I wrote to my father. He hasn't spoken to me since I left home.",
+				"He wrote back. It was two lines, mostly about the weather. It's a start."
+			],
+			"watch": "The bank is closed and the street is empty. The saloon still has a lamp on.",
+			"home": {
+				"a": "The manager describes a widow to the sheriff. Eleven farmers say they never saw one.",
+				"b": "The manager describes an inspector to the sheriff. Eleven farmers say they never saw one."
+			}
+		},
+		{
+			"town": "Weller",
+			"maker": "Ike Ransom",
+			"ask": "We'll need fresh horses for the ride home from Weller. Where should I leave them?",
+			"a": [
+				"At the school",
+				"I put up a rail behind the school. The teacher saw me and said it could stay.",
+				"The rail behind the school is still there. The children tie their ponies to it."
+			],
+			"b": [
+				"At the old mill",
+				"The mill's empty and you can't see in from the road. I put in a trough for the horses.",
+				"Somebody has moved into the old mill in Weller. They kept your trough."
+			],
+			"back": [
+				"The first stage I ever robbed was on this road. I was so nervous I dropped the money.",
+				"I met that driver in town today. He's retired. He remembered me, and we had a drink."
+			],
+			"watch": "The evening stage has gone through. Weller is quiet.",
+			"home": {
+				"a": "The horses are gone from behind the school. The money for its roof is on the step.",
+				"b": "The horses are gone from the old mill. The school has the money for its roof."
+			}
+		},
+		{
+			"town": "Cold River",
+			"maker": "Otis Brandt",
+			"ask": "Once we have the toll box, that gate shouldn't close again. What should I do to it?",
+			"a": [
+				"Take it off",
+				"I've loosened the hinges. Two people can lift it off on Sunday.",
+				"There's still no gate on Cold River Bridge. People cross without slowing down."
+			],
+			"b": [
+				"Wedge it open",
+				"I've made an iron wedge. Once I hammer that in, nobody's closing it.",
+				"The gate on Cold River Bridge is still wedged open. Nobody has tried hard to close it."
+			],
+			"back": [
+				"I've been trying to fix a watch at night. My hands are too big for it.",
+				"It runs now. It loses ten minutes a day, so I gave it to Silas. He's always early."
+			],
+			"watch": "The river is high tonight. There's nobody at the toll house.",
+			"home": {
+				"a": "The toll gate is lying in the grass. A family drives across without stopping.",
+				"b": "The toll gate is wedged open. A family drives across without stopping."
+			}
+		},
+		{
+			"town": "Sandbar",
+			"maker": "Silas Boone",
+			"ask": "I got a seat at the card table on the River Queen. The dealer cheats. What should I do?",
+			"a": [
+				"Lose on purpose",
+				"I went aboard and lost forty dollars. Now they want me back on Sunday.",
+				"The River Queen has a new dealer. The boatmen keep an eye on him."
+			],
+			"b": [
+				"Swap the cards",
+				"I've got a deck that looks like theirs, without the pinholes. I'll swap it on Sunday.",
+				"The River Queen plays with fair cards now. The passengers check."
+			],
+			"back": [
+				"I'm up at five every day. So is the cook on the boat, so we've been having coffee.",
+				"He's leaving to open his own place in Sandbar. I said I'd be there at five."
+			],
+			"watch": "The River Queen is tied up for the night. The card room is dark.",
+			"home": {
+				"a": "The dealer is looking for the man who lost forty dollars. The boatmen have their wages.",
+				"b": "The boat lost every hand tonight. The boatmen have their wages."
+			}
+		},
+		{
+			"town": "Copper Gulch",
+			"maker": "Nell Ortega",
+			"ask": "Two guards sit outside the mine office all night, and they're cold. What should I bring them?",
+			"a": [
+				"Moonshine",
+				"I brought them two jugs last night. They were asleep by midnight.",
+				"The guards at Copper Gulch still ask about the woman with the jugs."
+			],
+			"b": [
+				"Hot coffee",
+				"I've brought them coffee every night this week. They don't ask who I am anymore.",
+				"The guards at Copper Gulch make their own coffee now. They say it isn't as good."
+			],
+			"back": [
+				"I haven't slept through a night in two years. Somebody has to watch the still.",
+				"Otis sat up with it last night so I could sleep. I slept for eleven hours."
+			],
+			"watch": "Nobody works at night in Copper Gulch anymore. The mine is dark.",
+			"home": {
+				"a": "The guards sleep through it. The miners line up for their pay.",
+				"b": "The guards wave the coffee wagon through. The miners line up for their pay."
+			}
+		},
+		{
+			"town": "Red Mesa",
+			"maker": "Rufus Eads",
+			"ask": "When we hit the express, the guard will wire Red Mesa for help. What do I do about that?",
+			"a": [
+				"Cut the wire",
+				"I know where to cut it. I'll mend it on Monday, because the town needs it too.",
+				"The wire at Red Mesa still has that repair in it. The doctor uses it every week."
+			],
+			"b": [
+				"Answer it",
+				"I've tapped into the wire. If they call Red Mesa for help, they'll get me.",
+				"The doctor in Red Mesa has her own telegraph set. Your gang gave it to her."
+			],
+			"back": [
+				"My hearing's getting worse, so I'm teaching somebody the code. They're quicker than I was.",
+				"They caught a message this morning that I missed completely. I was pleased. Mostly."
+			],
+			"watch": "The express went through on time. The doctor's lamp is still on.",
+			"home": {
+				"a": "The wire is dead until morning. By then the money is in the doctor's hands.",
+				"b": "The guard was told that help was coming. By morning the doctor has the money."
+			}
+		},
+		{
+			"town": "Dos Pinos",
+			"maker": "Delia Marsh",
+			"ask": "The bank took goods from every shop in Dos Pinos. They're in its back room. What goes out first?",
+			"a": [
+				"The tools",
+				"The blacksmith's tools go on the wagon first. I've got a list of what belongs to whom.",
+				"The blacksmith in Dos Pinos has hired two more people."
+			],
+			"b": [
+				"The food",
+				"The flour and beans go on the wagon first. I've got a list of what belongs to whom.",
+				"The grocer in Dos Pinos has opened a second shop."
+			],
+			"back": [
+				"We got a silver brooch last week with a name on the back. I usually melt those down.",
+				"I found the owner in Dos Pinos. I gave it back, and I didn't charge her."
+			],
+			"watch": "The shops in Dos Pinos are closed for the night. All of them will open tomorrow.",
+			"home": {
+				"a": "The blacksmith has his tools back. He's already working.",
+				"b": "The grocer has her stock back. The shop is open tonight."
+			}
+		},
+		{
+			"town": "Pinewood",
+			"maker": "Kit Tully",
+			"ask": "There's snow at Pinewood, and our horses will leave tracks. How do we get home without being followed?",
+			"a": [
+				"Drag branches",
+				"I tied pine branches behind two horses and tried it. You can't tell what went by.",
+				"People in Pinewood drag branches behind their own horses now."
+			],
+			"b": [
+				"Ride in the creek",
+				"There's a creek by the road that hasn't frozen. It's cold, but it hides everything.",
+				"People in Pinewood use the creek too now. The sheriff has stopped checking it."
+			],
+			"back": [
+				"I told my mother I work with horses. That's true, as far as it goes.",
+				"She's coming to visit. I've asked Ike to say he owns the ranch. He's been practicing."
+			],
+			"watch": "It's snowing in Pinewood. There's smoke from every chimney.",
+			"home": {
+				"a": "The sheriff finds no tracks on the road. Pinewood keeps its rent money.",
+				"b": "The sheriff follows the tracks to the creek and turns back. Pinewood keeps its rent money."
+			}
+		},
+		{
+			"town": "Silver Fork",
+			"maker": "Asa Merritt",
+			"ask": "I want the mine empty on Sunday, so nobody gets hurt. How do we get everyone out?",
+			"a": [
+				"Ring the bell",
+				"I found the alarm bell. Three rings means everybody out, and nobody stops to ask why.",
+				"Silver Fork rings that bell whenever the mine isn't safe. Everybody comes out."
+			],
+			"b": [
+				"Send a note",
+				"Mabel wrote it on the mine's own paper. It gives the night crew Sunday off, with pay.",
+				"The night crew in Silver Fork has every Sunday off now. They have it in writing."
+			],
+			"back": [
+				"I never go back to a town after a job. I wanted to see if the families got their money.",
+				"They did. One of them asked me to stay for supper, so I stayed."
+			],
+			"watch": "The mine is closed for the night. Silver Fork is asleep.",
+			"home": {
+				"a": "The bell rang three times and everybody came out. The families have their money.",
+				"b": "The night crew stayed home with pay. The families have their money."
+			}
+		},
+		{
+			"town": "Miller's Pass",
+			"maker": "Walt Pruitt",
+			"ask": "The road down from the trestle is steep, and it'll be icy. What should I fit to the wagon?",
+			"a": [
+				"Chains",
+				"I put chains on the back wheels and drove it down twice. It didn't slide.",
+				"Every wagon at Miller's Pass has chains on now. Nobody has gone off the road."
+			],
+			"b": [
+				"Runners",
+				"I took the wheels off and fitted runners. It's a sled now, and it's fast.",
+				"There are eleven sleds at Miller's Pass now, all built like yours."
+			],
+			"back": [
+				"I've made new wheels since we were last up here. The old ones were fine. I like making them.",
+				"A driver at the pass asked who made my wheels. I said I did. He's ordered four."
+			],
+			"watch": "It's windy and the line is closed. There's nobody on the trestle.",
+			"home": {
+				"a": "The wagon comes down the pass on its chains. The bridge crew gets paid before the snow.",
+				"b": "The sled comes down the pass. The bridge crew gets paid before the snow."
+			}
+		},
+		{
+			"town": "Summit",
+			"maker": "Ada Crane",
+			"ask": "The Chairman has a new kind of safe, and I've never opened one. How should I practice?",
+			"a": [
+				"Buy the same one",
+				"Delia found one for sale. I've opened it nine times. The last time took six minutes.",
+				"The practice safe is still at the hideout. Somebody keeps coffee in it."
+			],
+			"b": [
+				"Get the drawings",
+				"Mabel wrote to the maker as a customer. He sent her a drawing of the whole lock.",
+				"The maker has a new safe for sale. He sent you the drawings for that one too."
+			],
+			"back": [
+				"I thought I'd stop once our name was cleared. I had a little house picked out.",
+				"I went to look at the house again. It's nice. I told them I'd think about it next year."
+			],
+			"watch": "The Chairman's train is standing in the snow. Nobody has come to collect it.",
+			"home": {
+				"a": "The safe is open in six minutes. It was worth the practice.",
+				"b": "The safe opens on the first try. The drawing was right."
+			}
+		}
+	],
+	"closing": [
+		"You take the papers to the newspaper in Summit. The editor reads the telegram first, and then the insurance claim.",
+		"“So the railroad robbed its own payroll,” she says. “And then it got paid twice for it.”",
+		"It's on the front page on Tuesday. Voss is arrested at noon and says who gave the orders. The Chairman is next.",
+		"The judge drops the case against you and takes down the reward posters. He signs a letter that says you didn't do it.",
+		"You read it out to everybody at the hideout. “Good,” somebody says. “That's one robbery we didn't do.”"
+	],
+	"yard": [
+		"The handle has worn smooth where people hold it.",
+		"The wagon has already worn two ruts in the road up here.",
+		"The first game went on until four in the morning.",
+		"The still leaks a little. Nobody lights a pipe near it.",
+		"Stolen spoons go in. Nobody could say whose silver comes out.",
+		"One of the horses has learned to open the gate. You've changed the latch.",
+		"The first banknotes had a spelling mistake. You burned them.",
+		"A deputy brought in his rifle to be fixed. He paid in full.",
+		"The saloon was full on its first night. The piano needs tuning.",
+		"Half of what's on the shelves came without a receipt.",
+		"The first message was about a payroll. It wasn't meant for you.",
+		"Some of the cattle have had three different brands.",
+		"Most of the crates come in at night and leave before morning.",
+		"The sheriff took a room for a week. He says the bed is good.",
+		"They found silver on the ninth day. Somebody ran up to tell you.",
+		"The roulette wheel is fair. You make money on it anyway.",
+		"The oil came up at noon. Everybody needed a new shirt.",
+		"You tested the bank's locks yourself. Then you changed two of them.",
+		"The land office found eleven deeds that the railroad said were lost.",
+		"Your first train left on time. There was no payroll on it."
+	]
+}

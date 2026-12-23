@@ -1,0 +1,45 @@
+{
+	"kinds": [
+		{"name": "Safes and blasting", "stations": [0, 4, 14, 16]},
+		{"name": "Riding and driving", "stations": [1, 5, 11, 12, 19]},
+		{"name": "Cards and talk", "stations": [2, 8, 13, 15]},
+		{"name": "Trading", "stations": [3, 9, 17, 18]},
+		{"name": "Tools and machines", "stations": [6, 7, 10]}
+	],
+	"people": [
+		{"name": "Ada Crane", "trade": 0, "second": 4, "own": "I like a lock. I could do this all day.", "other": "It's not a lock, but I'll work it out.", "good": "I don't have to think about this one anymore."},
+		{"name": "Walt Pruitt", "trade": 1, "second": 4, "own": "Give me anything with wheels on it and I'm happy.", "other": "I'm still slow at this. Give me a few days.", "good": "I can hear when something's wrong with it now."},
+		{"name": "Silas Boone", "trade": 2, "second": 3, "own": "Good crowd today. Nobody's lost their temper yet.", "other": "I keep reaching for my cards. I'll get used to it.", "good": "I didn't think I'd get this good at it."},
+		{"name": "Nell Ortega", "trade": 3, "second": 0, "own": "I know what people will pay. I don't have to guess.", "other": "It's a change from sitting up with a still all night.", "good": "I've stopped making mistakes. Mostly."},
+		{"name": "Otis Brandt", "trade": 4, "second": 0, "own": "Small parts and a good lamp. That's all I need.", "other": "My hands know tools. This takes a bit longer.", "good": "I could teach somebody else to do this now."},
+		{"name": "Kit Tully", "trade": 1, "second": 2, "own": "If it moves, I can get it where it's going.", "other": "I like learning something new. I'll tell my mother.", "good": "I'm faster than whoever did this before me."},
+		{"name": "Delia Marsh", "trade": 3, "second": 2, "own": "Every price is written down, and every price is fair.", "other": "I'd rather be counting something, but this is fine.", "good": "This is good work. I'd put my name on it."},
+		{"name": "Ike Ransom", "trade": 1, "second": 0, "own": "Twenty years on this road. I could do it asleep.", "other": "I'm fifty-three and I'm learning a new job. Fine.", "good": "Turns out you can start late and still get good."},
+		{"name": "Mabel Rusk", "trade": 2, "second": 3, "own": "They believed all of it. I'd checked it twice.", "other": "I go through it all three times. It's how I learn.", "good": "My father wouldn't believe I can do this."},
+		{"name": "Rufus Eads", "trade": 4, "second": 2, "own": "It's running well. I can feel it in my fingers.", "other": "My knees would like to sit down, but I'm getting there.", "good": "I've got the feel of it now. It's all in the hands."},
+		{"name": "Asa Merritt", "trade": 0, "second": 1, "own": "It all comes loose if you find the right spot.", "other": "I've never stayed anywhere long enough to learn this.", "good": "I've never been this good at anything quiet."}
+	],
+	"words": [[1, "new to it"], [5, "learning"], [15, "capable"], [30, "skilled"], [60, "expert"], [100, "master"]],
+	"paces": ["learns fast", "learns steadily", "learns slowly"],
+	"ui": {
+		"first": "Your gang can work in your businesses now. A business makes more when someone good at the work is there.",
+		"all": "Put everyone where they work best",
+		"sorted": "Everyone works where they help most, and moves when you open something better. Click someone to choose their work yourself.",
+		"picked_one": "%s stays on the work you chose.",
+		"picked": "%d people stay on the work you chose.",
+		"back": "Back to everyone",
+		"hours": "%s  ·  %d hours this week",
+		"ask": "What should %s work on?",
+		"ahead": "Next to open: %s (%s).",
+		"next": "%s level %d. Level %d in %s.",
+		"idle": "No free business. Practicing %s at half speed.",
+		"idle_first": "Not at a business yet. Practicing %s at half speed.",
+		"kept": "You chose this. It stays after a move too.",
+		"free": "%s chose this work. Pick any to decide yourself.",
+		"waits": "No free business",
+		"trade": "own trade",
+		"let": "Let %s choose",
+		"row": "%s: %s, level %d  ·  %s",
+		"away": "%s got better at %s. Level %d, was %d."
+	}
+}
