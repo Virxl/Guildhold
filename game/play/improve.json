@@ -1,5 +1,5 @@
 {
- "about": "At each of these levels of a business you choose one of two improvements. It lasts until the hideout moves. numbers: a share for each of the levels (0.25 is 25%), all multiplied by strength. cheap: what its upgrades cost. own: what the business makes. away: the same, once nobody has touched the game for away_after seconds. feed: what the businesses named by number make. shift: what every raid earns.",
+ "about": "At each of these levels of a business you choose one of two improvements. It lasts until the hideout moves. numbers: a share for each of the levels (0.25 is 25%), all multiplied by strength. cheap: what its upgrades cost. own: what the business makes. away: the same, once nobody has touched the game for away_after seconds. feed: what the businesses named by number make. shift: what every small job earns.",
  "levels": [25, 50, 100],
  "away_after": 300,
  "strength": 1.0,
@@ -10,29 +10,29 @@
   "away":  [0.10, 0.10, 0.25],
   "shift": [0.10, 0.10, 0.10]
  },
- "lines": {"own": "%d%% more from this business.", "feed": "%d%% more from %s.", "cheap": "Upgrades here cost %d%% less.", "away": "%d%% more from here while you're away.", "shift": "Every raid earns %d%% more."},
- "ui": {"choose": "Choose an improvement", "level": "level %d", "last": "last time", "again": "Same improvements as last time (%d)", "rest": "Let the gang choose the rest (%d)", "keeps": "It stays until you move the hideout.", "now": "That is $%s a second right now.", "not_yet": "You haven't opened that one yet.", "away": "Counts once you haven't touched the game for %d minutes.", "next": "At level %d you choose: %s, or %s.", "from": "%s: %d%% more from here.", "earned": "+$%s of that came from improvements for while you're away"},
+ "lines": {"own": "%d%% more from this business.", "feed": "%d%% more from %s.", "cheap": "Upgrades here cost %d%% less.", "away": "%d%% more while you're not clicking.", "shift": "Every small job earns %d%% more."},
+ "ui": {"choose": "Choose an improvement", "level": "level %d", "last": "last time", "again": "Same improvements as last time (%d)", "rest": "Let the gang choose the rest (%d)", "keeps": "It stays until you move the hideout.", "now": "That is $%s a second right now.", "not_yet": "You haven't opened that one yet.", "away": "Counts once you haven't clicked for %d minutes.", "next": "At level %d you choose: %s, or %s.", "from": "%s: %d%% more from here.", "earned": "+$%s of that came from improvements"},
  "short": ["the crowbar", "the wagon", "the card table", "the still", "the smelter", "the horse corral", "the print shop", "the gunsmith", "the saloon", "the general store", "the telegraph office", "the cattle ranch", "the freight yard", "the hotel", "the silver mine", "the gambling hall", "the oil well", "the private bank", "the land office", "the railroad"],
  "stations": [
-  [[["Spare crowbars", "cheap"], ["Carry boxes to the wagon", "feed", 1]], [["Heavier crowbar", "own"], ["Night lantern", "away"]], [["Copper pipe for the still", "feed", 3], ["A crowbar for every raid", "shift"]]],
+  [[["Spare crowbars", "cheap"], ["Carry boxes to the wagon", "feed", 1]], [["Heavier crowbar", "own"], ["Night lantern", "away"]], [["Copper pipe for the still", "feed", 3], ["A crowbar for every job", "shift"]]],
   [[["Spare wheels", "cheap"], ["Bring players from town", "feed", 2]], [["Deeper wagon bed", "own"], ["Second driver", "away"]], [["Haul ore to the smelter", "feed", 4], ["Pair of mules", "own"]]],
   [[["Buy cards by the case", "cheap"], ["Serve moonshine at the table", "feed", 3]], [["Higher stakes", "own"], ["Late-night dealer", "away"]], [["Take horses as bets", "feed", 5], ["Second table", "own"]]],
   [[["Grow your own corn", "cheap"], ["Swap whiskey for coal", "feed", 4]], [["Bigger copper pot", "own"], ["Slow overnight batch", "away"]], [["Corn mash for the horses", "feed", 5], ["Second still", "own"]]],
   [[["Buy coal by the wagonload", "cheap"], ["Iron for horseshoes", "feed", 5]], [["Hotter furnace", "own"], ["Keep it burning overnight", "away"]], [["Steel for the gunsmith", "feed", 7], ["Brass rail for the bar", "feed", 8]]],
   [[["Grow your own hay", "cheap"], ["Riders to spread the notes", "feed", 6]], [["Better breeding stock", "own"], ["Stable hand at night", "away"]], [["Sell saddles with holsters", "feed", 7], ["Second corral", "own"]]],
   [[["Mix your own ink", "cheap"], ["Print cards and catalogs", "feed", 2, 7]], [["Finer printing plates", "own"], ["Dry the notes overnight", "away"]], [["Posters for the saloon", "feed", 8], ["Second press", "own"]]],
-  [[["Reuse old parts", "cheap"], ["Gun rack for the saloon", "feed", 8]], [["Better lathe", "own"], ["Work by lamplight", "away"]], [["Sell tools at the store", "feed", 9], ["Clean gear for every raid", "shift"]]],
+  [[["Reuse old parts", "cheap"], ["Gun rack for the saloon", "feed", 8]], [["Better lathe", "own"], ["Work by lamplight", "away"]], [["Sell tools at the store", "feed", 9], ["Clean guns for every job", "shift"]]],
   [[["Brew your own beer", "cheap"], ["Sell bottles at the store", "feed", 9]], [["Longer bar", "own"], ["Stay open all night", "away"]], [["Listen for payroll talk", "feed", 10], ["Second room", "own"]]],
   [[["Buy stock in bulk", "cheap"], ["Telegram counter", "feed", 10]], [["More shelves", "own"], ["Evening clerk", "away"]], [["Sell beef from the ranch", "feed", 11], ["Second store", "own"]]],
   [[["Use old fence wire", "cheap"], ["Cattle prices by wire", "feed", 11]], [["Tap more lines", "own"], ["Night operator", "away"]], [["Book freight by wire", "feed", 12], ["Second telegraph", "own"]]],
-  [[["Raise your own calves", "cheap"], ["Ship beef by freight", "feed", 12]], [["Better grazing land", "own"], ["Night herders", "away"]], [["Steaks for the hotel", "feed", 13], ["Fresh horses for raids", "shift"]]],
+  [[["Raise your own calves", "cheap"], ["Ship beef by freight", "feed", 12]], [["Better grazing land", "own"], ["Night herders", "away"]], [["Steaks for the hotel", "feed", 13], ["Fresh horses for jobs", "shift"]]],
   [[["Reuse old crates", "cheap"], ["Bring luggage to the hotel", "feed", 13]], [["Bigger warehouse", "own"], ["Load wagons overnight", "away"]], [["Timber for the mine", "feed", 14], ["Second loading dock", "own"]]],
   [[["Do the laundry here", "cheap"], ["Rooms for the miners", "feed", 14]], [["Better beds", "own"], ["Night desk clerk", "away"]], [["Rooms for big gamblers", "feed", 15], ["Build another floor", "own"]]],
   [[["Dig fewer test shafts", "cheap"], ["Silver prizes for gamblers", "feed", 15]], [["Deeper shaft", "own"], ["Run the pumps at night", "away"]], [["Drills for the oil well", "feed", 16], ["Second shaft", "own"]]],
-  [[["Fix the tables yourself", "cheap"], ["Sell oil shares to winners", "feed", 16]], [["Bigger prizes", "own"], ["Open until sunrise", "away"]], [["Bank the winnings", "feed", 17], ["Overheard tips for raids", "shift"]]],
+  [[["Fix the tables yourself", "cheap"], ["Sell oil shares to winners", "feed", 16]], [["Bigger prizes", "own"], ["Open until sunrise", "away"]], [["Bank the winnings", "feed", 17], ["Overheard tips for jobs", "shift"]]],
   [[["Reuse the drill pipe", "cheap"], ["Oil money for the bank", "feed", 17]], [["Bigger pump", "own"], ["Night drill crew", "away"]], [["Buy the land around the well", "feed", 18], ["Second well", "own"]]],
   [[["Keep simpler books", "cheap"], ["Loans for land buyers", "feed", 18]], [["Bigger vault", "own"], ["Night guards", "away"]], [["Buy railroad shares", "feed", 19], ["Second branch", "own"]]],
-  [[["Copy old maps", "cheap"], ["Land for new track", "feed", 19]], [["Better surveyors", "own"], ["Sell land by mail", "away"]], [["Sell lots in new towns", "own"], ["Maps for every raid", "shift"]]],
-  [[["Buy used rails", "cheap"], ["Sell land along the track", "feed", 18]], [["Faster engines", "own"], ["Night trains", "away"]], [["Second track", "own"], ["Timetables for every raid", "shift"]]]
+  [[["Copy old maps", "cheap"], ["Land for new track", "feed", 19]], [["Better surveyors", "own"], ["Sell land by mail", "away"]], [["Sell lots in new towns", "own"], ["Maps for every job", "shift"]]],
+  [[["Buy used rails", "cheap"], ["Sell land along the track", "feed", 18]], [["Faster engines", "own"], ["Night trains", "away"]], [["Second track", "own"], ["Timetables for every job", "shift"]]]
  ]
 }

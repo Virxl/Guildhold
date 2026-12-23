@@ -1,0 +1,45 @@
+{
+	"bars": [
+		{"name": "Guns", "one": "Gun", "use": "To get in"},
+		{"name": "Tools", "one": "Tool", "use": "To open the safe"},
+		{"name": "Horses", "one": "Horse", "use": "To get away"}
+	],
+	"ui": {
+		"start": "Start the raid",
+		"first": "Your first raid",
+		"next": "Next raid",
+		"all": "All targets",
+		"back": "‹  All targets",
+		"for_star": ["For the first star", "For the second star", "For the third star"],
+		"all_stars": "All three stars won",
+		"cash": "+%s cash",
+		"income": "+%d%% income for good",
+		"buy": "+%d %s",
+		"full": "Ready",
+		"ready": "Guns, Tools and Horses are ready",
+		"missing": ["%s are not ready", "%s and %s are not ready", "%s, %s and %s are not ready"],
+		"small": "You need %d people in your gang first",
+		"from_training": "Bought here: %d",
+		"from_gang": "From the gang: %d",
+		"from_you": "From your class and perks: %d",
+		"from_who": "Each %s in the gang adds 1, and 1 more for every %d levels.",
+		"instead": "Get ready for %s instead",
+		"round": "Round %d of %d",
+		"won": "%d of %d stars",
+		"unknown": "???",
+		"unknown_tip": "You get to this one after the targets before it.",
+		"here": "Next raid",
+		"almost": "Almost ready",
+		"choose": "Get ready for this one",
+		"watch": "Watch it again",
+		"story": "What happened"
+	},
+	"card": {
+		"title": "Raid complete",
+		"star": ["First star won", "Second star won", "Third star won"],
+		"bag": "1 money bag: +%s",
+		"bags": "%d money bags: +%s",
+		"next": "Next target",
+		"go": "Continue"
+	}
+}

@@ -1,11 +1,7 @@
 class_name Game extends RefCounted
-## The player's whole game: their yard (Rules), the company, the week, and the save file.
+## The player's whole game: the hideout (Rules), the gang, the story, and the save file. The raids are in play/raid.gd.
 
 const SAVE := "user://save.json"
-const SHOW := {regular = 0.92, casual = 0.65, lapsed = 0.12, active = 0.99}
-const HOURS := {regular = [8, 20], casual = [20], lapsed = [20], active = [8, 13, 18, 22]}
-const PARTS: Array[String] = ["walls", "gate", "beacon"]
-
 var rules := Rules.new()
 var content: Dictionary
 var path := SAVE
@@ -13,19 +9,12 @@ var skip := 0.0                 # playtest tool: seconds the clock has been push
 var started := 0.0              # first ever launch
 var last_seen := 0.0
 var last_touch := 0.0
-var week_n := 0
-var week_start := 0.0
-var week_end := 0.0
-var part := "auto"
-var road: Array = []            # every tower lit: {n, stage, own, shared, tools}
-var unseen := -1                # index in road of the first lighting not watched yet
-var visited := 0.0              # how far the company's own visits have been worked out
-var helper_shifts := 0.0
-var sunday_bias := 0
+var week_n := 0                 # the next raid nobody has done yet, counted from 0. Everything before it has at least one star
+var road: Array = []            # every raid done, in order: {n, star, cash, bags, at}
+var unseen := -1                # index in road of a raid whose scene has not been watched to the end
 var primary_ok := false         # the main save file is known to be good
 var loaded := false             # there was a yard to come back to
 var clicks := 0
-var _efforts := {}
 # the story: see story.json
 var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://story.json"))
 var patterns: Array[String] = []    # for each town, the design you chose: "a", "b" or "" for not yet
@@ -35,7 +24,7 @@ var yard_high := -1                 # the furthest station whose small discovery
 var _again := {}
 # who you are, and how far the first hours have got: see first.json
 var first: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://first.json"))
-var me := {name = "", company = "", trade = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}
+var me := {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}
 var made := false                   # you have made yourself
 var crew := 0                       # how many of the eleven have come to work with you
 var crew_at := 0.0                  # when the last one came
@@ -46,11 +35,11 @@ var heard := {}                     # name: how many of their lines you have hea
 var heard_on := {}                  # name: the day of the last one
 var told: Array[String] = []        # moments and remarks already said
 var met: Array[String] = []         # the steps of the first hours you have done
-var settings := {size = 1, fps = 30, motion = true, top = true, solo = false, screen = -1, folded = false, strip = false, full = false, win_fps = 60, win_w = 0, win_h = 0, maxed = false, music = 2, sounds = 2, hush = true}
+var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, folded = false, strip = false, full = false, win_fps = 60, win_w = 0, win_h = 0, maxed = false, music = 2, sounds = 2, hush = true}
 
 
 # what sits on top of the yard: see play/feature.gd
-const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "heist"]
+const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals"]
 var features: Array[Feature] = []
 
 
@@ -83,43 +72,57 @@ func renew(plan: int) -> bool:
 	if not rules.renew(plan): return false
 	for f in features: f.rebuilt()
 	boosts(); return true
+
+
+# ---- the three classes. Each is a little better at one part of a raid and gives one small everyday bonus: see play/raid.gd
+
+const GUN := 0
+const SAFE := 1
+const RIDER := 2
+const OLD_TRADES: Array[int] = [GUN, RIDER, SAFE, GUN, RIDER, SAFE]        # gambler, rustler, prospector, bounty hunter, ranch hand, barkeeper
+const CLICK := 0.1                  # a click on the strongbox earns this many seconds of income, and $1 at the least
+const CLICKS := 12                  # this many clicks a second count, and no more
+
+func role_name(i: int) -> String: return first.maker.classes[i].name
+func set_role(i: int) -> void: me.role = clampi(i, 0, 2); boosts()
+## How fast the next small job comes while you play. 1 is one every JOB_HERE seconds.
+func job_speed() -> float: return (1.25 if made and me.role == RIDER else 1.0) * (1.0 + float(feature("perks").value("quick")) / 100.0)
+func click_worth() -> float: return maxf(1.0, rules.rate() * CLICK) * (2.0 if made and me.role == GUN else 1.0) * (1.0 + float(feature("perks").value("long")) / 100.0)
+
+
+var _second := 0
+var _clicked := 0
+## One click on the strongbox. Says what it earned: nothing, if a machine is doing the clicking.
+func click() -> float:
+	var s := int(Time.get_ticks_msec() / 1000)
+	if s != _second: _second = s; _clicked = 0
+	_clicked += 1
+	if _clicked > CLICKS: return 0.0
+	var x := click_worth(); rules._credit(x); clicks += 1; return x
+
+
 func now() -> float: return Time.get_unix_time_from_system() + skip
 
 
 func start() -> void:
-	sunday_bias = int(Time.get_time_zone_from_system().bias)
-	if not load_save():
-		started = now(); last_seen = started; last_touch = started; visited = started; week_start = started; week_end = next_sunday(started)
-		if week_end - week_start < 2 * 86400.0: week_end += 7 * 86400.0
-
-
-## Sunday at eight in the evening, local time.
-static func next_sunday(t: float) -> float:
-	var bias := float(Time.get_time_zone_from_system().bias) * 60.0
-	var local := t + bias; var d := Time.get_datetime_dict_from_unix_time(int(local))
-	var midnight := local - fposmod(local, 86400.0); var out := midnight + ((7 - int(d.weekday)) % 7) * 86400.0 + 20 * 3600.0
-	if out <= local + 1.0: out += 7 * 86400.0
-	return out - bias
+	if not load_save(): started = now(); last_seen = started; last_touch = started
 
 
 # ---- the company
 
 func members() -> Array:
-	var out: Array = [{name = me.name if me.name != "" else "You", trade = first.maker.trades[me.trade].name if made else "Your hideout", you = true, cloak = Pal.CLOAKS[me.cloak], flame = Pal.FLAMES[me.flame], look = {skin = me.skin, hair = me.hair, tint = me.tint, hat = me.hat, beard = me.beard}}]
+	var out: Array = [{name = me.name if me.name != "" else "You", trade = role_name(me.role) if made else "", role = me.role, you = true, cloak = Pal.CLOAKS[me.cloak], flame = Pal.FLAMES[me.flame], look = {skin = me.skin, hair = me.hair, tint = me.tint, hat = me.hat, beard = me.beard}}]
 	for i in 11:
 		var c: Dictionary = content.company[i]; var cloak_: Color = Pal.CLOAKS[0 if me.cloak == i + 1 else i + 1]; var fire_: Color = Pal.FLAMES[0 if me.flame == i + 1 else i + 1]        # nobody else wears your colours
-		if settings.solo: out.append({name = content.apprentices[i], trade = "Recruit", helper = true, kind = "", cloak = Color("77809a"), flame = fire_})
-		else: out.append({name = c.name, trade = c.trade, kind = c.kind, away_line = c.away_line, cloak = cloak_, flame = fire_})
+		out.append({name = c.name, trade = c.trade, role = int(c.role), cloak = cloak_, flame = fire_})
 	return out
 
 
 ## Everything as it is on the first day. Settings stay.
 func reset() -> void:
-	rules = Rules.new(); skip = 0.0; week_n = 0; part = "auto"; road.clear(); unseen = -1; helper_shifts = 0.0; clicks = 0; _efforts.clear(); patterns.fill(""); page_seen = -1; page_shown = -1; yard_high = -1; _again.clear(); crew = 0; met.clear(); heard.clear(); heard_on.clear(); told.clear(); shifts_worked = 0; me = {name = "", company = "", trade = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}; made = false; loaded = false
+	rules = Rules.new(); skip = 0.0; week_n = 0; road.clear(); unseen = -1; clicks = 0; patterns.fill(""); page_seen = -1; page_shown = -1; yard_high = -1; _again.clear(); crew = 0; met.clear(); heard.clear(); heard_on.clear(); told.clear(); shifts_worked = 0; me = {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}; made = false; loaded = false
 	for f in features: f.reset()
-	boosts(); sunday_bias = int(Time.get_time_zone_from_system().bias)
-	started = now(); last_seen = started; last_touch = started; visited = started; crew_at = started; week_start = started; week_end = next_sunday(started)
-	if week_end - week_start < 2 * 86400.0: week_end += 7 * 86400.0
+	boosts(); started = now(); last_seen = started; last_touch = started; crew_at = started
 
 
 # ---- up to three characters, each with a save file of their own
@@ -188,46 +191,36 @@ func upgrades() -> int: return levels() - (Rules.STATIONS - Array(rules.lv).coun
 
 ## Has this step of the first hours been done?
 func goal_done(id: String) -> bool:
-	var r := rules
-	if r.renewals > 0 and id not in ["page", "part", "sunday"]: return true
+	var r := rules; var raid: Raid = feature("raid")
+	if road.size() > 0: return true        # whoever has done a raid knows the way
 	match id:
 		"stone": return clicks >= 10 or r.lv[0] > 1 or r.best > 0
 		"pick": return r.lv[0] >= 2 or r.best > 0
 		"pick5": return r.lv[0] >= 5 or r.best > 0
 		"cart": return r.best >= 1
 		"crew": return crew >= 1
-		"cart5": return r.lv[1] >= 5 or r.best > 1
 		"saw": return r.best >= 2
-		"bench": return r.best >= 3
-		"kiln": return r.best >= 4
-		"crane": return r.best >= 5
-		"double": return Array(r.lv).any(func(l: int) -> bool: return l >= Rules.DOUBLE_EVERY)
 		"shift": return shifts_worked > 0
-		"crew11": return crew >= 11
-		"part": return part != "auto" or road.size() > 0
-		"page": return patterns[0] != "" or road.size() > 0
-		"sunday": return road.size() > 0
-		"rebuild": return r.renewals > 0
+		"gang": return crew >= Raid.FROM_CREW
+		"prep": return raid.lv[0] > 0 or raid.lv[1] > 0 or raid.lv[2] > 0
 	return true
 
 
 ## Some steps wait for their moment, and are passed over until then.
 func goal_open(id: String) -> bool:
 	match id:
-		"rebuild": return rules.can_renew()
-		"page": return not page().get("options", []).is_empty()
 		"shift": return rules.charges >= 1.0 and crew > 0
-		"part": return crew >= 9
+		"prep": return feature("raid").open()
 	return true
 
 
 ## What to do about it, in words that follow what you have done so far.
 func goal_help(g: Dictionary) -> String:
 	match g.id:
-		"stone": return first.ui.stone % mini(clicks, 10)
-		"pick": if not rules.can_afford(0, 1): return first.ui.pick % price(rules.price(0))
-		"crew": var left := ARRIVE[0] - upgrades(); return first.ui.crew % left if left > 0 else first.ui.crew_near
-	return g.help % [Rules.DOUBLE_EVERY, Rules.DOUBLE_EVERY] if g.help.contains("%d") else g.help
+		"stone": return Hud.words.goals.stone % mini(clicks, 10)
+		"pick": if not rules.can_afford(0, 1): return Hud.words.goals.pick % Kit.cost(rules.price(0))
+		"crew", "gang": var left := ARRIVE[mini(crew, 10)] - upgrades(); return Hud.words.goals.people % left if left > 0 else Hud.words.goals.near
+	return g.help
 
 
 ## How far along it is, from 0 to 1.
@@ -238,16 +231,9 @@ func goal_share(id: String) -> float:
 		"pick": return r.bank / r.price(0)
 		"pick5": return (r.lv[0] - 1) / 4.0
 		"cart": return r.bank / r.price(1)
-		"cart5": return r.lv[1] / 5.0
+		"crew": return upgrades() / float(ARRIVE[0])
+		"gang": return upgrades() / float(ARRIVE[Raid.FROM_CREW - 1])
 		"saw": return r.bank / r.price(2)
-		"bench": return r.bank / r.price(3)
-		"kiln": return r.bank / r.price(4)
-		"crane": return r.bank / r.price(5)
-		"double": return Array(r.lv).max() / float(Rules.DOUBLE_EVERY)
-		"crew4": return crew / 4.0
-		"crew11": return crew / 11.0
-		"sunday": return week_done()
-		"rebuild": return float(r.insight_total()) / Rules.FIRST_INSIGHT
 	return 0.0
 
 
@@ -265,19 +251,17 @@ func goal_step() -> Dictionary:
 	return out
 
 
-## Today, counted in local days, and the day of the week (0 is Sunday).
+## Today, counted in local days.
 func today() -> int: return int(floorf((now() + float(Time.get_time_zone_from_system().bias) * 60.0) / 86400.0))
-func weekday() -> int: return posmod(today() + 4, 7)
 
 
 ## Something this person has not told you yet, or nothing. One a day each, and nobody speaks of somebody who is not here.
 func news(name_: String) -> Dictionary:
 	var t: Dictionary = talk.talk.get(name_, {}); if t.is_empty() or int(heard_on.get(name_, -1)) == today(): return {}
 	var day := today()
-	var sunday := int(floorf((week_end + float(Time.get_time_zone_from_system().bias) * 60.0) / 86400.0))        # the first week can be a long one
-	if weekday() == 6 and sunday == day + 1 and _all_here(t.sunday) and "eve%d %s" % [week_n, name_] not in told: return {id = "eve%d %s" % [week_n, name_], says = t.sunday}
-	if weekday() == 1 and road.size() > 0 and _all_here(t.after) and "after%d %s" % [week_n, name_] not in told: return {id = "after%d %s" % [week_n, name_], says = t.after}
-	var n := int(heard.get(name_, 0)); var remarks: Array = talk.player[me.trade].remark
+	if feature("raid").share(week_n) >= 0.7 and _all_here(t.before) and "eve%d %s" % [week_n, name_] not in told: return {id = "eve%d %s" % [week_n, name_], says = t.before}
+	if road.size() > 0 and now() - float(road[-1].at) < 20 * 3600.0 and _all_here(t.after) and "after%d %s" % [road.size(), name_] not in told: return {id = "after%d %s" % [road.size(), name_], says = t.after}
+	var n := int(heard.get(name_, 0)); var remarks: Array = talk.player[me.role].remark
 	for i in 3: if made and remarks[i].who == name_ and n > i and "remark%d" % i not in told: return {id = "remark%d" % i, says = remarks[i].says}
 	if n >= t.lines.size() or not _all_here(t.lines[n]) or (n >= 10 and road.size() < 3): return {}        # three stories of five; the last is about what they hope for
 	if heard_on.has(name_) and day - int(heard_on[name_]) in range(0, [1, 2, 3][mini(n / 5, 2)] if n % 5 > 0 else 1): return {}        # a line a day at first, later every second or third day
@@ -308,66 +292,10 @@ func _small_talk(t: Dictionary) -> String:
 
 ## A moment somebody remarks on, once ever. Empty if it has been said or they are not here yet.
 func moment(id: String) -> Dictionary:
-	if settings.solo or id in told: return {}
+	if id in told: return {}
 	var f: Dictionary = talk.firsts[id]
 	for i in crew: if content.company[i].name == f.who: told.append(id); return {i = i + 1, says = f.says}
 	return {}
-
-
-## When a practice member opens their game between two moments. The same every time it is asked.
-func visits(i: int, a: float, b: float) -> Array[float]:
-	var out: Array[float] = []; var kind: String = content.company[i].kind
-	var bias := float(Time.get_time_zone_from_system().bias) * 60.0; var day := floorf((a + bias) / 86400.0)
-	while day * 86400.0 - bias < b:
-		if _roll(i, day, 0.0) < float(SHOW[kind]):
-			for h: int in HOURS[kind]:
-				var t := day * 86400.0 - bias + (h + _roll(i, day, h + 1.0)) * 3600.0
-				if t > a and t <= b: out.append(t)
-		day += 1.0
-	return out
-
-
-func _roll(i: int, day: float, salt: float) -> float: return absf(float(hash("%d/%d/%d" % [i, int(day), int(salt)]) % 100003)) / 100003.0
-
-
-## Hours a member has given this week. Time, never power, and at most 24 between visits.
-func effort_of(i: int, upto: float) -> float:
-	if i == 0: return rules.effort_week
-	if settings.solo: return 0.0
-	var key := Vector3i(i, week_n, int(upto / 60.0))
-	if _efforts.has(key): return _efforts[key]
-	if _efforts.size() > 200: _efforts.clear()
-	var prev := maxf(started, week_start - 86400.0); var sum := 0.0; var times := visits(i - 1, prev, upto); times.append(upto)
-	for t in times: sum += maxf(0.0, minf(t, prev + 86400.0) - maxf(prev, week_start)); prev = t
-	_efforts[key] = sum / 3600.0; return sum / 3600.0
-
-
-func week_done(t := -1.0) -> float: return clampf(((last_seen if t < 0 else t) - week_start) / maxf(1.0, week_end - week_start), 0, 1)
-
-
-## Effort so far, with each helper keeping pace through the week.
-func effort_now() -> float:
-	var f := week_done(); var sum := 0.0
-	for i in 12: sum += maxf(40.0 * f, effort_of(i, last_seen))
-	return sum
-
-
-func part_of(i: int) -> String:
-	if i == 0: return part if part != "auto" else favourite(false)
-	return PARTS[int(_roll(i, week_n, 99.0) * 2.999)]
-
-
-func part_hours(with_me := true) -> Dictionary:
-	var out := {walls = 0.0, gate = 0.0, beacon = 0.0}
-	for i in range(1, 12): out[part_of(i)] += maxf(40.0 * week_done(), effort_of(i, last_seen))
-	if with_me: out[part_of(0)] += rules.effort_week
-	return out
-
-
-func favourite(with_me := true) -> String:
-	var h := part_hours(with_me); var best := "walls"
-	for p in PARTS: if h[p] > h[best]: best = p
-	return best
 
 
 # ---- time
@@ -375,86 +303,33 @@ func favourite(with_me := true) -> String:
 # Everything is measured from the last time the player touched the game, so it never matters how the time was sliced.
 
 func advance(t: float) -> Dictionary:
-	var rep := {hours = 0.0, supplies = 0.0, shifts = {}, count = 0, weeks = []}
-	_check_timezone()
+	var rep := {hours = 0.0, supplies = 0.0}
 	if t < last_seen - 1.0:                                    # the PC's clock was put back: carry on from there
-		last_seen = t; last_touch = minf(last_touch, t); visited = minf(visited, t); crew_at = minf(crew_at, t); return rep
+		last_seen = t; last_touch = minf(last_touch, t); crew_at = minf(crew_at, t); return rep
 	rep.hours = maxf(0.0, t - last_seen) / 3600.0
-	while last_seen < t or week_end <= t:
-		var stop := minf(t, week_end)
-		if stop > last_seen: rep.supplies += _credit(last_seen, stop); last_seen = stop
-		var ending := week_end <= t
-		if ending or last_seen - visited > 60.0: _company_visits(maxf(last_seen, visited), rep)
-		if not ending: break
-		rep.weeks.append(settle())
+	while last_seen < t:
+		var stop := minf(t, last_seen + 7 * 86400.0); rep.supplies += _earn(last_seen, stop); last_seen = stop
 	return rep
 
 
-func _credit(a: float, b: float) -> float:
-	var h0 := maxf(0.0, (a - last_touch) / 3600.0); var h1 := maxf(0.0, (b - last_touch) / 3600.0); var had := rules.life
-	rules.earn((rules.counted_away_hours(h1) - rules.counted_away_hours(h0)) * 3600.0)
-	for f in features: f.passed(b - a, a - last_touch < 300.0)
-	rules.effort_week += minf(h1, 24.0) - minf(h0, 24.0); rules.charges += (b - a) / 14400.0
+const HERE := 300.0        # you count as playing until this long after your last click
+
+func _earn(a: float, b: float) -> float:
+	var h0 := maxf(0.0, a - last_touch); var h1 := maxf(0.0, b - last_touch); var had := rules.life
+	rules.earn((rules.counted_away_hours(h1 / 3600.0) - rules.counted_away_hours(h0 / 3600.0)) * 3600.0)
+	for f in features: f.passed(b - a, h0 < HERE)
+	var here := minf(h1, HERE) - minf(h0, HERE); rules.charges += here * job_speed() / Rules.JOB_HERE + (h1 - h0 - here) / Rules.JOB_AWAY
 	return rules.life - had
 
 
-## Shifts the others work in your yard. They wait, up to three hours' worth, until you next touch the game.
-func _company_visits(upto: float, rep: Dictionary) -> void:
-	var long := 40.0 if rules.twist == "gate" else 30.0
-	if settings.solo:
-		helper_shifts += (upto - visited) / 14400.0; var sent := floorf(helper_shifts + 1e-6); helper_shifts = maxf(0.0, helper_shifts - sent); rules.receive_shift(sent * long * Rules.HELPER_RALLY_SHARE)
-	else:
-		for i in 11:
-			for v in visits(i, visited, upto):
-				if rules.gifts >= Rules.RALLY_WAIT_CAP: break        # no room left, so do not claim they helped
-				if _roll(i, floorf(v / 3600.0), 7.0) < minf(6.0, (v - _visit_before(i, v)) / 14400.0) / 11.0: rules.receive_shift(long); rep.shifts[i] = int(rep.shifts.get(i, 0)) + 1; rep.count += 1
-	visited = upto
-
-
-func _visit_before(i: int, v: float) -> float:
-	var all := visits(i, v - 3 * 86400.0, v - 1.0); return maxf(all[-1] if all.size() > 0 else v - 3 * 86400.0, started)
-
-
-## The player is here: bring everything up to date and collect the waiting shifts.
-func visit() -> Dictionary:
-	var rep := advance(now()); _company_visits(maxf(last_seen, visited), rep)
-	var had := rules.life; rules.earn(rules.gifts * 3600.0); rules.gifts = 0.0; rep.supplies += rules.life - had
-	last_touch = last_seen; return rep
+## The player is here: bring everything up to date.
+func visit() -> Dictionary: var rep := advance(now()); last_touch = last_seen; return rep
 
 
 func touch() -> void: visit()
 
 
-## Keep Sunday at eight in the evening when the clocks change.
-func _check_timezone() -> void:
-	var bias := int(Time.get_time_zone_from_system().bias)
-	if bias != sunday_bias: week_end += (sunday_bias - bias) * 60.0; sunday_bias = bias
-
-
-func settle() -> Dictionary:
-	rules.effort_week = snappedf(rules.effort_week, 0.000001); var efforts: Array = []
-	for i in 12: efforts.append(effort_of(i, week_end))
-	var stage := Rules.stage_for(Rules.crew_effort(efforts)); var pay := Rules.payout(rules.effort_week, stage)
-	rules.twist = _favourite_at_end()
-	var tools := rules.add_marks(int(pay.total))
-	var w := {n = week_n, stage = stage, own = int(pay.own), shared = int(pay.shared), tools = tools, twist = rules.twist, solo = settings.solo}
-	road.append(w)
-	for f in features: f.week(w)
-	if unseen < 0: unseen = road.size() - 1
-	week_n += 1; week_start = week_end; week_end = next_sunday(week_start + 86400.0); rules.effort_week = 0.0
-	return w
-
-
-func _favourite_at_end() -> String:
-	var h := {walls = 0.0, gate = 0.0, beacon = 0.0}
-	for i in range(1, 12): h[part_of(i)] += maxf(40.0, effort_of(i, week_end))
-	if part != "auto": h[part] += rules.effort_week
-	var best := "walls"
-	for p in PARTS: if h[p] > h[best]: best = p
-	return best
-
-
-## The town of a week. The road has twelve; after the last one the company walks it again and sees what became of everybody.
+## What there is to know about raid n. There are twelve; after the last one they come round again, better guarded, and you see what became of everybody.
 func week_info(n := -1) -> Dictionary:
 	var w := week_n if n < 0 else n; var i := w % 12; var base: Dictionary = content.weeks[i]
 	if w < 12 and patterns[i] == "": return base
@@ -471,14 +346,14 @@ func week_info(n := -1) -> Dictionary:
 func chosen(i: int) -> String: return patterns[i] if patterns[i] != "" else "a"
 
 
-## What one of the company has to say about week n: two days in they ask, three days later they tell you how it went.
+## What one of the gang has to say about raid n: they ask when you have begun to get ready, and later they tell you how it went.
 func page_of(n: int, done: float) -> Dictionary:
 	if n >= 24 or done < 2.0 / 7.0: return {}
 	var t: Dictionary = story.towns[n % 12]; var late := done >= 5.0 / 7.0
 	if n >= 12: return {id = 2 * n + int(late), n = n, who = t.maker, says = t.back[0], options = [], reply = t.back[1] if late else ""}
 	var told := late and patterns[n] != ""        # nobody reports back on a choice you have not made
 	return {id = 2 * n + int(told), n = n, who = t.maker, says = t.ask, options = [] if told else [t.a[0], t.b[0]], pick = patterns[n], reply = t[chosen(n)][1] if told else ""}
-func page() -> Dictionary: return page_of(week_n, week_done())
+func page() -> Dictionary: return page_of(week_n, feature("raid").share(week_n))
 func unread() -> bool: var p := page(); return not p.is_empty() and int(p.id) > page_seen
 
 
@@ -488,7 +363,7 @@ func discover(k: int) -> String:
 	yard_high = k; return story.yard[k]
 
 
-## Send every waiting shift. Practice members do the same for you.
+## Do every small job that is waiting.
 func take_shifts() -> Dictionary:
 	var got := rules.use_charges(); shifts_worked += int(got.count)
 	if got.count > 0: for f in features: f.shifts(int(got.count))
@@ -499,7 +374,7 @@ func take_shifts() -> Dictionary:
 
 ## False if anything went wrong. The old file is then still there.
 func save() -> bool:
-	var d := {version = 1, rules = rules.to_dict(), started = started, last_seen = last_seen, last_touch = last_touch, week_n = week_n, week_start = week_start, week_end = week_end, part = part, road = road, unseen = unseen, settings = settings, skip = skip, clicks = clicks, visited = visited, helper_shifts = helper_shifts, sunday_bias = sunday_bias, patterns = patterns, page_seen = page_seen, page_shown = page_shown, yard_high = yard_high, me = me, made = made, crew = crew, crew_at = crew_at, met = met, heard = heard, heard_on = heard_on, told = told, shifts_worked = shifts_worked, play = {}}
+	var d := {version = 1, rules = rules.to_dict(), started = started, last_seen = last_seen, last_touch = last_touch, week_n = week_n, week_end = last_seen, road = road, unseen = unseen, settings = settings, skip = skip, clicks = clicks, patterns = patterns, page_seen = page_seen, page_shown = page_shown, yard_high = yard_high, me = me, made = made, crew = crew, crew_at = crew_at, met = met, heard = heard, heard_on = heard_on, told = told, shifts_worked = shifts_worked, play = {}}
 	for f in features: d.play[f.id()] = f.to_dict()
 	# Write a new file, read it back, keep the last good one as a backup, and only then swap.
 	var tmp := path + ".tmp"; var text := JSON.stringify(d, "", true, true); var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -518,17 +393,13 @@ func load_save() -> bool:
 		var j := JSON.new()
 		if j.parse(FileAccess.get_file_as_string(p)) != OK or not (j.data is Dictionary): continue
 		var d: Dictionary = j.data
-		if not d.get("rules") is Dictionary or not d.has("week_end") or not d.rules.get("lv") is Array or d.rules.lv.size() != Rules.STATIONS: continue
-		if ["bank", "life", "effort_week", "marks", "tools"].any(func(k: String) -> bool: return _n(d.rules, k, -1.0) < 0.0): continue
+		if not d.get("rules") is Dictionary or not d.rules.get("lv") is Array or d.rules.lv.size() != Rules.STATIONS: continue
+		if ["bank", "life", "tools"].any(func(k: String) -> bool: return _n(d.rules, k, -1.0) < 0.0): continue
 		rules.from_dict(d.rules)
 		started = _n(d, "started", now()); last_seen = _n(d, "last_seen", now()); last_touch = _n(d, "last_touch", last_seen); skip = maxf(0.0, _n(d, "skip", 0.0)); clicks = int(_n(d, "clicks", 0))
-		week_n = maxi(0, int(_n(d, "week_n", 0))); week_start = _n(d, "week_start", now()); week_end = _n(d, "week_end", next_sunday(now()))
-		if week_end <= week_start or week_end - week_start > 10 * 86400.0 or week_end - now() > 10 * 86400.0: week_start = now(); week_end = next_sunday(now())
-		part = str(d.get("part", "auto")); if part != "auto" and part not in PARTS: part = "auto"
-		road.clear()
-		if d.get("road") is Array:
-			for w: Variant in d.road:
-				if w is Dictionary: road.append({n = int(_n(w, "n", 0)), stage = clampi(int(_n(w, "stage", 1)), 0, 10), own = int(_n(w, "own", 0)), shared = int(_n(w, "shared", 0)), tools = int(_n(w, "tools", 0)), twist = str(w.get("twist", "")), solo = bool(w.get("solo", false))})
+		week_n = maxi(0, int(_n(d, "week_n", 0))); road.clear()
+		if d.get("road") is Array:        # a job from before the raids had stars counts as the first one
+			for w: Variant in d.road: if w is Dictionary: road.append({n = maxi(0, int(_n(w, "n", 0))), star = clampi(int(_n(w, "star", 1)), 1, Raid.STARS), cash = maxf(0.0, _n(w, "cash", 0.0)), bags = clampi(int(_n(w, "bags", 0)), 0, Raid.BAGS), at = _n(w, "at", started)})
 		unseen = int(_n(d, "unseen", -1)); if unseen >= road.size(): unseen = -1
 		if d.get("settings") is Dictionary:
 			for k: String in settings:
@@ -539,7 +410,7 @@ func load_save() -> bool:
 		patterns.fill("")
 		if d.get("patterns") is Array: for i in mini(12, d.patterns.size()): patterns[i] = str(d.patterns[i]) if str(d.patterns[i]) in ["a", "b"] else ""
 		page_seen = int(_n(d, "page_seen", -1)); page_shown = int(_n(d, "page_shown", -1)); yard_high = clampi(int(_n(d, "yard_high", rules.best if rules.best > 0 or rules.lv[0] > 1 or rules.renewals > 0 else -1)), -1, Rules.STATIONS - 1)
-		visited = _n(d, "visited", last_seen); helper_shifts = clampf(_n(d, "helper_shifts", 0.0), 0, 1); sunday_bias = int(_n(d, "sunday_bias", sunday_bias)); primary_ok = p == path
+		primary_ok = p == path
 		made = d.get("made") is bool and d.made; crew = clampi(int(_n(d, "crew", 11 if now() - started > 45.0 else 0)), 0, 11); crew_at = _n(d, "crew_at", started); met.clear(); shifts_worked = int(_n(d, "shifts_worked", 0))
 		if d.get("met") is Array: for id: Variant in d.met: if id is String: met.append(id)
 		if d.get("told") is Array: for id: Variant in d.told: if id is String: told.append(id)
@@ -547,7 +418,8 @@ func load_save() -> bool:
 			if d.get(q[0]) is Dictionary: for k: String in talk.talk: if d[q[0]].has(k): q[1][k] = clampi(int(_n(d[q[0]], k, 0)), 0, 1000000)
 		if d.get("me") is Dictionary:
 			for k: String in me: if d.me.has(k): me[k] = str(d.me[k]).left(24) if me[k] is String else int(_n(d.me, k, 0))
-			for q: Array in [["trade", 5], ["skin", Pal.SKINS.size() - 1], ["hair", 6], ["tint", Pal.HAIRS.size() - 1], ["hat", 4], ["beard", 2], ["cloak", 11], ["flame", 11]]: me[q[0]] = clampi(me[q[0]], 0, q[1])
+			if not d.me.has("role"): me.role = OLD_TRADES[clampi(int(_n(d.me, "trade", 0)), 0, 5)]
+			for q: Array in [["role", 2], ["skin", Pal.SKINS.size() - 1], ["hair", 6], ["tint", Pal.HAIRS.size() - 1], ["hat", 4], ["beard", 2], ["cloak", 11], ["flame", 11]]: me[q[0]] = clampi(me[q[0]], 0, q[1])
 		var play: Dictionary = d.play if d.get("play") is Dictionary else {}
 		for f in features: f.from_dict(play[f.id()] if play.get(f.id()) is Dictionary else {})
 		boosts(); loaded = true; return true

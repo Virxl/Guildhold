@@ -1,321 +1,263 @@
 {
- "stations": [
-  {
-   "name": "Crowbar",
-   "line": "Opens crates and strongboxes."
-  },
-  {
-   "name": "Wagon",
-   "line": "Hauls what the gang takes."
-  },
-  {
-   "name": "Card table",
-   "line": "Wins money from people passing through."
-  },
-  {
-   "name": "Still",
-   "line": "Makes moonshine to sell in town."
-  },
-  {
-   "name": "Smelter",
-   "line": "Melts down stolen gold and silver."
-  },
-  {
-   "name": "Horse corral",
-   "line": "Keeps stolen horses until they're sold."
-  },
-  {
-   "name": "Print shop",
-   "line": "Prints false banknotes."
-  },
-  {
-   "name": "Gunsmith",
-   "line": "Repairs and sells rifles."
-  },
-  {
-   "name": "Saloon",
-   "line": "Sells drinks and picks up news."
-  },
-  {
-   "name": "General store",
-   "line": "Sells what the gang brings in."
-  },
-  {
-   "name": "Telegraph office",
-   "line": "Listens in for payroll shipments."
-  },
-  {
-   "name": "Cattle ranch",
-   "line": "Sells cattle with changed brands."
-  },
-  {
-   "name": "Freight yard",
-   "line": "Ships crates without asking questions."
-  },
-  {
-   "name": "Hotel",
-   "line": "Rents rooms to rich travelers."
-  },
-  {
-   "name": "Silver mine",
-   "line": "Digs silver out of the hills."
-  },
-  {
-   "name": "Gambling hall",
-   "line": "Runs cards and roulette all night."
-  },
-  {
-   "name": "Oil well",
-   "line": "Pumps oil and sells it by the barrel."
-  },
-  {
-   "name": "Private bank",
-   "line": "Lends money and charges interest."
-  },
-  {
-   "name": "Land office",
-   "line": "Buys land before the railroad does."
-  },
-  {
-   "name": "Railroad",
-   "line": "Carries freight on your own line."
-  }
- ],
- "company": [
-  {
-   "name": "Ada Crane",
-   "trade": "Safecracker",
-   "kind": "regular",
-   "away_line": "opened a strongbox nobody else could"
-  },
-  {
-   "name": "Walt Pruitt",
-   "trade": "Wagon driver",
-   "kind": "regular",
-   "away_line": "fitted a new axle to your wagon"
-  },
-  {
-   "name": "Silas Boone",
-   "trade": "Card player",
-   "kind": "regular",
-   "away_line": "won a good hand at your card table"
-  },
-  {
-   "name": "Nell Ortega",
-   "trade": "Moonshiner",
-   "kind": "regular",
-   "away_line": "kept your still running overnight"
-  },
-  {
-   "name": "Otis Brandt",
-   "trade": "Gunsmith",
-   "kind": "casual",
-   "away_line": "cleaned and repaired your rifles"
-  },
-  {
-   "name": "Kit Tully",
-   "trade": "Horse thief",
-   "kind": "casual",
-   "away_line": "fed and watered your horses"
-  },
-  {
-   "name": "Delia Marsh",
-   "trade": "Fence",
-   "kind": "casual",
-   "away_line": "got a good price for a silver watch"
-  },
-  {
-   "name": "Ike Ransom",
-   "trade": "Stage robber",
-   "kind": "casual",
-   "away_line": "kept watch on the road all night"
-  },
-  {
-   "name": "Mabel Rusk",
-   "trade": "Con artist",
-   "kind": "lapsed",
-   "away_line": "sent a deputy off in the wrong direction"
-  },
-  {
-   "name": "Rufus Eads",
-   "trade": "Telegraph man",
-   "kind": "lapsed",
-   "away_line": "picked up word of a payroll shipment"
-  },
-  {
-   "name": "Asa Merritt",
-   "trade": "Powder man",
-   "kind": "active",
-   "away_line": "dried your blasting powder before it spoiled"
-  }
- ],
- "apprentices": [
-  "Emmett",
-  "Clara",
-  "Jonah",
-  "Ruth",
-  "Amos",
-  "Lila",
-  "Tobias",
-  "Pearl",
-  "Wade",
-  "Inez",
-  "Virgil"
- ],
- "weeks": [
-  {
-   "tower": "Dry Creek Payroll",
-   "town": "Dry Creek",
-   "land": "plains",
-   "silhouette": "train",
-   "homecoming": "The payroll was the railroad's. Dry Creek's farmers get back what it charged them for water.",
-   "clue": "The payroll train was two hours late, and nobody asked why. Somebody knew it would be robbed."
-  },
-  {
-   "tower": "Bank of Larkin",
-   "town": "Larkin",
-   "land": "plains",
-   "silhouette": "bank",
-   "homecoming": "The bank took eleven farms in a year. Every deed is back with its owner.",
-   "clue": "The bank's books show a payment to the railroad the day before you were blamed."
-  },
-  {
-   "tower": "The Weller Stage",
-   "town": "Weller",
-   "land": "plains",
-   "silhouette": "coach",
-   "homecoming": "The stage carried the sheriff's bribe money. Weller spends it on a school roof.",
-   "clue": "The sheriff's bribe came in an envelope with a railroad seal."
-  },
-  {
-   "tower": "Cold River Bridge",
-   "town": "Cold River",
-   "land": "plains",
-   "silhouette": "bridge",
-   "homecoming": "The bridge toll box is empty. People in Cold River cross for free tonight.",
-   "clue": "The bridge keeper saw the first robbery. He says the robbers wore new boots, all the same."
-  },
-  {
-   "tower": "The River Queen",
-   "town": "Sandbar",
-   "land": "desert",
-   "silhouette": "boat",
-   "homecoming": "The boat's card games were fixed. Sandbar's boatmen get their wages back.",
-   "clue": "The boat's owner sold twelve pairs of those boots to a man called Voss."
-  },
-  {
-   "tower": "Copper Gulch Mine",
-   "town": "Copper Gulch",
-   "land": "desert",
-   "silhouette": "mine",
-   "homecoming": "The mine hadn't paid anyone since spring. Tonight it does.",
-   "clue": "Voss works for the railroad. The mine pays him as a surveyor. He has never surveyed anything."
-  },
-  {
-   "tower": "The Night Express",
-   "town": "Red Mesa",
-   "land": "desert",
-   "silhouette": "train",
-   "homecoming": "The express safe held a month of ticket money. Red Mesa gets a doctor out of it.",
-   "clue": "The express clerk kept a telegram: “Payroll taken as arranged. Blame Creek gang.”"
-  },
-  {
-   "tower": "Merchants Bank",
-   "town": "Dos Pinos",
-   "land": "desert",
-   "silhouette": "bank",
-   "homecoming": "Dos Pinos can open its shops again. The bank had called in every loan in town.",
-   "clue": "The insurance paid the railroad twice what it lost. That money bought the banks."
-  },
-  {
-   "tower": "The Mountain Stage",
-   "town": "Pinewood",
-   "land": "mountains",
-   "silhouette": "coach",
-   "homecoming": "The stage was carrying winter rent. Pinewood keeps it, and stays warm.",
-   "clue": "The stage driver took Voss to Summit the night after the robbery, with four heavy bags."
-  },
-  {
-   "tower": "The Silver King",
-   "town": "Silver Fork",
-   "land": "mountains",
-   "silhouette": "mine",
-   "homecoming": "The families of Silver Fork are paid for the men the mine lost.",
-   "clue": "The mine's owner is the railroad's Chairman, under his wife's name."
-  },
-  {
-   "tower": "High Trestle",
-   "town": "Miller's Pass",
-   "land": "mountains",
-   "silhouette": "bridge",
-   "homecoming": "The last payroll before the line closes for winter goes to the people who built it.",
-   "clue": "The Chairman travels with every contract he has signed. He doesn't trust offices."
-  },
-  {
-   "tower": "The Chairman's Train",
-   "town": "Summit",
-   "land": "mountains",
-   "silhouette": "train",
-   "homecoming": "The Chairman's own safe is open. The proof is in it.",
-   "clue": "It's all there: the telegram, the insurance claim, and Voss's receipt for the money."
-  }
- ],
- "parts": {
-  "walls": {
-   "name": "Scouting",
-   "doing": "Watching the target and the guards",
-   "bonus": "Upgrades cost 15% less."
-  },
-  "gate": {
-   "name": "Gear",
-   "doing": "Packing the tools and the powder",
-   "bonus": "Each raid earns 40 minutes, not 30."
-  },
-  "beacon": {
-   "name": "Getaway",
-   "doing": "Checking the horses and the way out",
-   "bonus": "After a move, 4 hours of cash, not 2."
-  }
- },
- "plans": [
-  {
-   "builder": "Hattie Dunn",
-   "title": "Better small businesses",
-   "effect": "Your first six businesses make five times as much."
-  },
-  {
-   "builder": "Cyrus Webb",
-   "title": "Focus on your best business",
-   "effect": "Your best-earning business makes 25% more."
-  },
-  {
-   "builder": "Lottie Vance",
-   "title": "Cheaper prices",
-   "effect": "Opening and upgrading cost 20% less."
-  }
- ],
- "stages": [
-  "Barely planned",
-  "Roughly planned",
-  "Partly ready",
-  "Half ready",
-  "Mostly ready",
-  "Ready",
-  "Well prepared",
-  "Well rehearsed",
-  "Fully prepared",
-  "Ready for anything"
- ],
- "ui": {
-  "welcome_1": "Click the strongbox to get cash.",
-  "welcome_2": "Upgrade your crowbar below to earn faster.",
-  "welcome_3": "Your gang is here. Twelve of you, and one job to plan.",
-  "away_title": "While you were away",
-  "done_for_now": "You can close the game now. Your hideout keeps earning.",
-  "rebuild_title": "Move your hideout?",
-  "rebuild_body": "Your businesses go back to the start. You keep your gear, your gold bars and the job.",
-  "lighting_ready": "Everyone is in place.",
-  "lit": "The job is done.",
-  "welcome_4": "You're all working on %s. The job is on Sunday."
- }
+	"stations": [
+		{
+			"name": "Crowbar",
+			"line": "Opens crates and strongboxes."
+		},
+		{
+			"name": "Wagon",
+			"line": "Hauls what the gang takes."
+		},
+		{
+			"name": "Card table",
+			"line": "Wins money from people passing through."
+		},
+		{
+			"name": "Still",
+			"line": "Makes moonshine to sell in town."
+		},
+		{
+			"name": "Smelter",
+			"line": "Melts down stolen gold and silver."
+		},
+		{
+			"name": "Horse corral",
+			"line": "Keeps stolen horses until they're sold."
+		},
+		{
+			"name": "Print shop",
+			"line": "Prints false banknotes."
+		},
+		{
+			"name": "Gunsmith",
+			"line": "Repairs and sells rifles."
+		},
+		{
+			"name": "Saloon",
+			"line": "Sells drinks and picks up news."
+		},
+		{
+			"name": "General store",
+			"line": "Sells what the gang brings in."
+		},
+		{
+			"name": "Telegraph office",
+			"line": "Listens in for payroll shipments."
+		},
+		{
+			"name": "Cattle ranch",
+			"line": "Sells cattle with changed brands."
+		},
+		{
+			"name": "Freight yard",
+			"line": "Ships crates without asking questions."
+		},
+		{
+			"name": "Hotel",
+			"line": "Rents rooms to rich travelers."
+		},
+		{
+			"name": "Silver mine",
+			"line": "Digs silver out of the hills."
+		},
+		{
+			"name": "Gambling hall",
+			"line": "Runs cards and roulette all night."
+		},
+		{
+			"name": "Oil well",
+			"line": "Pumps oil and sells it by the barrel."
+		},
+		{
+			"name": "Private bank",
+			"line": "Lends money and charges interest."
+		},
+		{
+			"name": "Land office",
+			"line": "Buys land before the railroad does."
+		},
+		{
+			"name": "Railroad",
+			"line": "Carries freight on your own line."
+		}
+	],
+	"company": [
+		{
+			"name": "Ada Crane",
+			"trade": "Safecracker",
+			"role": 1
+		},
+		{
+			"name": "Walt Pruitt",
+			"trade": "Wagon driver",
+			"role": 2
+		},
+		{
+			"name": "Silas Boone",
+			"trade": "Card player",
+			"role": 0
+		},
+		{
+			"name": "Nell Ortega",
+			"trade": "Moonshiner",
+			"role": 1
+		},
+		{
+			"name": "Otis Brandt",
+			"trade": "Gunsmith",
+			"role": 0
+		},
+		{
+			"name": "Kit Tully",
+			"trade": "Horse thief",
+			"role": 2
+		},
+		{
+			"name": "Delia Marsh",
+			"trade": "Fence",
+			"role": 1
+		},
+		{
+			"name": "Ike Ransom",
+			"trade": "Stage robber",
+			"role": 0
+		},
+		{
+			"name": "Mabel Rusk",
+			"trade": "Con artist",
+			"role": 0
+		},
+		{
+			"name": "Rufus Eads",
+			"trade": "Telegraph man",
+			"role": 2
+		},
+		{
+			"name": "Asa Merritt",
+			"trade": "Powder man",
+			"role": 1
+		}
+	],
+	"weeks": [
+		{
+			"tower": "Dry Creek Payroll",
+			"town": "Dry Creek",
+			"land": "plains",
+			"silhouette": "train",
+			"homecoming": "The payroll was the railroad's. Dry Creek's farmers get back what it charged them for water.",
+			"clue": "The payroll train was two hours late, and nobody asked why. Somebody knew it would be robbed."
+		},
+		{
+			"tower": "Bank of Larkin",
+			"town": "Larkin",
+			"land": "plains",
+			"silhouette": "bank",
+			"homecoming": "The bank took eleven farms in a year. Every deed is back with its owner.",
+			"clue": "The bank's books show a payment to the railroad the day before you were blamed."
+		},
+		{
+			"tower": "The Weller Stage",
+			"town": "Weller",
+			"land": "plains",
+			"silhouette": "coach",
+			"homecoming": "The stage carried the sheriff's bribe money. Weller spends it on a school roof.",
+			"clue": "The sheriff's bribe came in an envelope with a railroad seal."
+		},
+		{
+			"tower": "Cold River Bridge",
+			"town": "Cold River",
+			"land": "plains",
+			"silhouette": "bridge",
+			"homecoming": "The bridge toll box is empty. People in Cold River cross for free tonight.",
+			"clue": "The bridge keeper saw the first robbery. He says the robbers wore new boots, all the same."
+		},
+		{
+			"tower": "The River Queen",
+			"town": "Sandbar",
+			"land": "desert",
+			"silhouette": "boat",
+			"homecoming": "The boat's card games were fixed. Sandbar's boatmen get their wages back.",
+			"clue": "The boat's owner sold twelve pairs of those boots to a man called Voss."
+		},
+		{
+			"tower": "Copper Gulch Mine",
+			"town": "Copper Gulch",
+			"land": "desert",
+			"silhouette": "mine",
+			"homecoming": "The mine hadn't paid anyone since spring. The miners get their wages.",
+			"clue": "Voss works for the railroad. The mine pays him as a surveyor. He has never surveyed anything."
+		},
+		{
+			"tower": "The Night Express",
+			"town": "Red Mesa",
+			"land": "desert",
+			"silhouette": "train",
+			"homecoming": "The express safe held a month of ticket money. Red Mesa gets a doctor out of it.",
+			"clue": "The express clerk kept a telegram: “Payroll taken as arranged. Blame Creek gang.”"
+		},
+		{
+			"tower": "Merchants Bank",
+			"town": "Dos Pinos",
+			"land": "desert",
+			"silhouette": "bank",
+			"homecoming": "Dos Pinos can open its shops again. The bank had called in every loan in town.",
+			"clue": "The insurance paid the railroad twice what it lost. That money bought the banks."
+		},
+		{
+			"tower": "The Mountain Stage",
+			"town": "Pinewood",
+			"land": "mountains",
+			"silhouette": "coach",
+			"homecoming": "The stage was carrying the winter rent. The families in Pinewood get it back.",
+			"clue": "The stage driver took Voss to Summit the night after the robbery, with four heavy bags."
+		},
+		{
+			"tower": "The Silver King",
+			"town": "Silver Fork",
+			"land": "mountains",
+			"silhouette": "mine",
+			"homecoming": "The families of Silver Fork are paid for the men the mine lost.",
+			"clue": "The mine's owner is the railroad's Chairman, under his wife's name."
+		},
+		{
+			"tower": "High Trestle",
+			"town": "Miller's Pass",
+			"land": "mountains",
+			"silhouette": "bridge",
+			"homecoming": "The last payroll before the line closes for winter goes to the people who built it.",
+			"clue": "The Chairman travels with every contract he has signed. He doesn't trust offices."
+		},
+		{
+			"tower": "The Chairman's Train",
+			"town": "Summit",
+			"land": "mountains",
+			"silhouette": "train",
+			"homecoming": "The Chairman's own safe is open. The proof is in it.",
+			"clue": "It's all there: the telegram, the insurance claim, and Voss's receipt for the money."
+		}
+	],
+	"plans": [
+		{
+			"builder": "Hattie Dunn",
+			"title": "Better small businesses",
+			"effect": "Your first six businesses make five times as much."
+		},
+		{
+			"builder": "Cyrus Webb",
+			"title": "Focus on your best business",
+			"effect": "Your best-earning business makes 25% more."
+		},
+		{
+			"builder": "Lottie Vance",
+			"title": "Cheaper prices",
+			"effect": "Opening and upgrading cost 20% less."
+		}
+	],
+	"ui": {
+		"welcome_1": "Click the strongbox to get cash.",
+		"welcome_2": "Upgrade your crowbar below to earn faster.",
+		"away_title": "Welcome back",
+		"rebuild_title": "Move your hideout?",
+		"lit": "The raid is done."
+	}
 }

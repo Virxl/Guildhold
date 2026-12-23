@@ -5,7 +5,7 @@ func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func snap(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/ev_%s.png" % n)
 func _ready() -> void:
 	for f in ["user://shot.json", "user://shot.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
-	var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = "user://shot.json"; g.start(); g.begin({name = "Rowan", company = "The Long Watch", trade = 2, skin = 3, hair = 4, tint = 5, hat = 0, beard = 0, cloak = 7, flame = 1}); g.crew = 7; g.rules.best = 8; for i in 9: g.rules.lv[i] = 22 - i
+	var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = "user://shot.json"; g.start(); g.begin({name = "Rowan", company = "The Long Watch", role = 2, skin = 3, hair = 4, tint = 5, hat = 0, beard = 0, cloak = 7, flame = 1}); g.crew = 7; g.rules.best = 8; for i in 9: g.rules.lv[i] = 22 - i
 	for q: Dictionary in g.first.goals: g.met.append(q.id)
 	g.rules.bank = 3e5; g.rules.life = 1e6; g.clicks = 20; g.yard_high = 8; g.save()
 	main = load("res://main.tscn").instantiate(); main.slot = -1; main.inside = true; add_child(main); await wait(1.0); main.talk_at = 9e12; main.talker = -1; g = main.game; var e: Events = g.feature("events"); e.open = 5000.0; main.speech.visible = false

@@ -4,33 +4,14 @@ The user's idea, 23 December 2026: everyone is a bandit, it looks like a western
 
 Working title: **Twelve Riders** (you and your gang of eleven). The save folder keeps its old name, so nobody loses a character.
 
-## What becomes what
-| Medieval | Western | Same rules? |
-|---|---|---|
-| Building yard, supplies | Hideout, cash | yes |
-| 20 stations | 20 ways a gang makes money, from a crowbar to a railroad. No magic | yes |
-| Crew of eleven | The gang, each with an outlaw's job | yes |
-| A tower a week, lit on Sunday at 8 pm | One big job a week: a train, bank, stagecoach, mine, bridge or riverboat, on Sunday at 8 pm | yes |
-| Walls, gate, beacon | Three parts of getting ready: scouting, gear, getaway | yes |
-| Grade 1 to 10 | How well prepared the job is, 1 to 10 | yes |
-| Marks, tools | Gold bars, better gear | yes |
-| Rebuilding the yard | The law gets close: move the hideout, keep your name | yes |
-| Shifts | Rides: half an hour of cash at once | yes |
-| Town orders and goodwill | Jobs for people in the towns, and their trust | yes |
-| (new) | **The heist plan**: pick one of three ways in, put three people on the jobs it needs. Good choices pay more on Sunday | new: `play/heist.gd` |
-
-## The heist plan
-- Every target offers three ways in, for example for a train: stop it at the water tower, board it from horseback, or cut the last car loose. Each needs three jobs done, and each job is one of the kinds of work the gang already learns (safes, driving, dealing, tools, guns).
-- Put a person on each job. Their skill at that work decides how well it goes. A person can only do one job.
-- A plan never fails: a good one pays more hours of cash. There is a button for the best team, so nobody has to do sums.
-- It can be changed until Sunday, and it plays without you if you do nothing.
-- With real clans later, each job is a place for a real person, and the plan is what the clan talks about all week.
+## The rules
+Version 0.3 put raids first and took away the weekly calendar, the job plan, favors and gold bars: see `RAIDS.md`. What follows is the story and the people, which stay.
 
 ## Tone
 A story about thieves, told plainly. Targets are railroads, banks and mine owners. Nobody is shot. No slurs, no Native Americans as scenery, no mock accents.
 
 ## Names and terms (everybody uses exactly these)
-The story: a railroad payroll was robbed and your gang was blamed for it. You didn't do it. Each week you rob something that belongs to the railroad or its friends, the town gets its money back, and you find one more piece of proof that the railroad robbed itself for the insurance. The man who did it is **Voss**, on the orders of **the Chairman**. Jobs, towns, lands and clues are in `content.json` under `weeks` and are final.
+The story: a railroad payroll was robbed and your gang was blamed for it. You didn't do it. Each raid takes something that belongs to the railroad or its friends, the town gets its money back, and you find one more piece of proof that the railroad robbed itself for the insurance. The man who did it is **Voss**, on the orders of **the Chairman**. Jobs, towns, lands and clues are in `content.json` under `weeks` and are final.
 
 The gang, in this order (index 0 to 10; the order, `kind`, and all ids stay as they were):
 | # | Name | Trade | Best at, then | Who they are |

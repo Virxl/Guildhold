@@ -25,11 +25,13 @@ func passed(_seconds: float, _here: bool) -> void: pass
 func bought(_k: int, _n: int) -> void: pass
 func shifts(_count: int) -> void: pass
 func rebuilt() -> void: pass
-## A tower was finished; w is its entry in game.road.
-func week(_w: Dictionary) -> void: pass
+## Training for the raids was bought: many levels of bar 0 guns, 1 tools or 2 horses.
+func trained(_bar: int, _many: int) -> void: pass
+## A raid has just been started, which means it worked; e is its entry in game.road.
+func raided(_e: Dictionary) -> void: pass
 
 # ---- the screen
-## Add to a panel. where is "yard", "company", "rebuild", "away", "lit" or "road"; box is the column to add to. Called each time the panel is opened.
+## Add to a panel. where is "raid", "yard", "company", "rebuild", "away", "lit" or any kind of your own opened with panels.open(kind); box is the column to add to. Called each time the panel is opened.
 func panel(_where: String, _box: Control, _panels: Panels) -> void: pass
-## A small mark on a button at the right: "yard" or "company" if something there is worth a look.
+## A small mark on a button at the right, named after the panel it opens, if something there is worth a look.
 func mark(_where: String) -> bool: return false

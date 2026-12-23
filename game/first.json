@@ -8,8 +8,8 @@
 		"delete": "Delete",
 		"finish": "Finish character",
 		"unnamed": "Unnamed",
-		"unnamed_help": "Pick a character and name",
-		"week": "Week %d  ·  %s",
+		"unnamed_help": "Pick a class and a name",
+		"week": "Raid %d  ·  %s",
 		"today": "Played today",
 		"yesterday": "Played yesterday",
 		"days": "Played %d days ago",
@@ -27,30 +27,24 @@
 		"back": "Back",
 		"shuffle": "Shuffle",
 		"go": "Start",
-		"trades": [
+		"classes": [
 			{
-				"name": "Gambler",
-				"emblem": "spade"
+				"name": "Gunslinger",
+				"emblem": "star",
+				"raid": "+10% Guns on raids",
+				"daily": "Clicks earn twice as much"
 			},
 			{
-				"name": "Rustler",
-				"emblem": "horseshoe"
+				"name": "Safecracker",
+				"emblem": "spade",
+				"raid": "+10% Tools on raids",
+				"daily": "Raids pay 20% more"
 			},
 			{
-				"name": "Prospector",
-				"emblem": "pick"
-			},
-			{
-				"name": "Bounty hunter",
-				"emblem": "star"
-			},
-			{
-				"name": "Ranch hand",
-				"emblem": "rope"
-			},
-			{
-				"name": "Barkeeper",
-				"emblem": "bottle"
+				"name": "Rider",
+				"emblem": "horseshoe",
+				"raid": "+10% Horses on raids",
+				"daily": "Small jobs are ready 25% sooner"
 			}
 		]
 	},
@@ -83,97 +77,57 @@
 		]
 	},
 	"opening": [
-		"A month ago, somebody robbed a railroad payroll and got away with all of it.",
+		"Somebody robbed a railroad payroll. The railroad blamed your gang, but you didn't do it.",
 		"The railroad blamed your gang. You didn't do it, but nobody asked you.",
-		"Now there's a reward out for you. The old gang has split up, and you're hiding in the hills.",
-		"On Sunday the next payroll goes through Dry Creek. Rob it, and you may find out who robbed the last one.",
-		"You'll need a new gang, {name}. You have a crowbar, an old strongbox, and until Sunday."
+		"There's a reward out for you. The old gang has split up, and you're hiding in the hills.",
+		"Build up a hideout here, {name}, and find a new gang. You have a crowbar and an old strongbox.",
+		"Then rob the payroll train at Dry Creek, and find out who robbed the last one."
 	],
 	"goals": [
 		{
 			"id": "stone",
 			"title": "Break into the strongbox",
-			"help": "Click the strongbox. Each click gives you $1."
+			"help": "Click the strongbox to get cash."
 		},
 		{
 			"id": "pick",
 			"title": "Upgrade your crowbar",
-			"help": "Click the crowbar, then Upgrade. It earns cash on its own."
+			"help": "Click the crowbar, then Upgrade."
 		},
 		{
 			"id": "pick5",
 			"title": "Get the crowbar to level 5",
-			"help": "Keep upgrading the crowbar. Click the strongbox if you're short of cash."
+			"help": "Every level earns more cash a second."
 		},
 		{
 			"id": "cart",
-			"title": "Get a wagon",
-			"help": "Click the marked plot next to the crowbar, then Open."
+			"title": "Open your second business",
+			"help": "Click the marked plot, then Open."
 		},
 		{
 			"id": "crew",
-			"title": "Find your first gang member",
-			"help": "Someone is on their way to join you. Carry on until they arrive."
-		},
-		{
-			"id": "cart5",
-			"title": "Get the wagon to level 5",
-			"help": "Click the wagon to upgrade it."
+			"title": "Get your first gang member",
+			"help": "People join as your hideout grows."
 		},
 		{
 			"id": "saw",
-			"title": "Set up a card table",
+			"title": "Open a card table",
 			"help": "Click the next marked plot, then Open."
 		},
 		{
-			"id": "rebuild",
-			"title": "Move the hideout",
-			"help": "Open Hideout and compare the three plans. There's no rush."
-		},
-		{
-			"id": "page",
-			"title": "Answer Ada's question",
-			"help": "Ada needs a decision about the job. Open Gang to answer."
-		},
-		{
 			"id": "shift",
-			"title": "Go on a raid",
-			"help": "Click Go on a raid. It gives you half an hour of cash right away."
+			"title": "Do a small job",
+			"help": "It pays 3 minutes of income at once."
 		},
 		{
-			"id": "part",
-			"title": "Choose what to work on",
-			"help": "Open Gang, then Job, and pick Scouting, Gear or Getaway."
+			"id": "gang",
+			"title": "Get a gang of three",
+			"help": "You need three people for a raid."
 		},
 		{
-			"id": "bench",
-			"title": "Set up a still",
-			"help": "It goes on the plot after the card table."
-		},
-		{
-			"id": "kiln",
-			"title": "Build a smelter",
-			"help": "It goes on the next plot. Your hideout keeps earning while you save up."
-		},
-		{
-			"id": "crew11",
-			"title": "Get a full gang",
-			"help": "You need eleven people. The more you upgrade, the faster they come."
-		},
-		{
-			"id": "crane",
-			"title": "Build a horse corral",
-			"help": "It costs a lot. You can close the game and come back for it later."
-		},
-		{
-			"id": "double",
-			"title": "Double what a business makes",
-			"help": "Get any business to level %d. It makes twice as much every %d levels."
-		},
-		{
-			"id": "sunday",
-			"title": "Rob the Dry Creek payroll",
-			"help": "The job is on Sunday at 8 pm, even if you're not playing."
+			"id": "prep",
+			"title": "Get ready for your first raid",
+			"help": "Open Raid. Buy Guns, Tools or Horses."
 		}
 	],
 	"arrivals": {
@@ -190,7 +144,7 @@
 		"Asa Merritt": "I work with blasting powder. I was only passing through, but it looks like you could use a hand."
 	},
 	"cards": [
-		"Opens crates and strongboxes. Keeps earning while you're away.",
+		"Opens crates and strongboxes. Earns cash on its own.",
 		"Hauls more of what the gang takes with every trip.",
 		"Wins money from people passing through.",
 		"Makes moonshine to sell to the saloons in town.",
@@ -214,12 +168,11 @@
 	"ui": {
 		"next": "Click to continue",
 		"skip": "Skip",
-		"welcome": "Welcome",
 		"stone": "Click the strongbox. %d of 10.",
 		"pick": "You need $%s for an upgrade. The crowbar earns some on its own.",
 		"crew": "Upgrades to go before somebody joins you: %d.",
 		"crew_near": "Someone is on their way to join you.",
-		"gather": "Strongbox  ·  click for $1",
+		"gather": "Strongbox  ·  click for cash",
 		"sharpen": "Crowbar  ·  level %d  ·  click to upgrade",
 		"not_saved": "Your game could not be saved. Check that your disk isn't full.",
 		"not_kept": "The old save file could not be backed up, so nothing was changed. Check that your disk isn't full.",

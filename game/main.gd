@@ -18,8 +18,8 @@ var panels: Panels
 var supplies: Label
 var rate: Label
 var pill: Kit.Pill
-var shifts: Button
-var clock: Label
+var shifts: Hud.Job
+var clock: Button              # in the strip: the raid, how far along it is, and the way to it
 var icons := {}
 var caption: VBoxContainer
 var cap_tween: Tween
@@ -44,14 +44,15 @@ var hud: Control
 var purse: Control
 var rail: PanelContainer
 var act: HBoxContainer
-var tower_name: Label
+var head: Hud.Head
+var tap: Hud.Tap                         # the sign on the strongbox
+var coins: Hud.Coins
 var seen := Rect2(0, 0, 1280, 720)       # the part of the world on screen
 var asleep := false
 var pic_h := 720.0
 var pic_w := 1280.0                      # how wide the picture is drawn
 var settling := false                    # the window is being set up, so its size is not the player's choice
 var head_x := 0.0
-var week_on := true
 var last_input := 0
 var said := ""                           # a line about what just happened in the hideout
 var said_until := 0.0
@@ -65,6 +66,7 @@ var sound: Sound
 var card: StationCard
 var plaque: StationCard.Plaque
 var speech: StationCard.Speech
+var tracker: GoalsTracker                 # the nearest goal, under the cash
 var visits: Visits                        # what comes by on the road
 var goal_shown := ""
 var talker := -1                         # who has something to say
@@ -104,7 +106,7 @@ func _hear(k: String) -> void: sound.cue(k)
 
 func _people() -> void:
 	world.set_people(game.members().slice(0, game.crew + 1))
-	if big and game.made: vista.banner.show_mark(Pal.CLOAKS[game.me.cloak], game.first.maker.trades[game.me.trade].emblem)
+	if big and game.made: vista.banner.show_mark(Pal.CLOAKS[game.me.cloak], game.first.maker.classes[game.me.role].emblem)
 
 
 ## The title, over the hideout on a clear evening.
@@ -223,7 +225,7 @@ func _shadowed(l: Label, a := 0.6, r := 5) -> Label: l.add_theme_color_override(
 ## A soft darkness behind words that lie on the picture. Drawn under the letters.
 func _veil(on: Control, where: Callable) -> void:
 	var v := Control.new(); v.show_behind_parent = true; v.top_level = false; v.mouse_filter = MOUSE_FILTER_IGNORE; on.add_child(v, false, Node.INTERNAL_MODE_BACK); on.draw.connect(v.queue_redraw)
-	v.draw.connect(func() -> void: v.draw_texture_rect(Pal.glow_tex(), where.call(), false, Color(0.03, 0.05, 0.11, 0.80)))
+	v.draw.connect(func() -> void: v.draw_texture_rect(Pal.glow_tex(), where.call(), false, Color(0.09, 0.04, 0.03, 0.80)))
 
 
 ## A dark board behind a line of words that lies on a bright sky, as wide as the words.
@@ -242,24 +244,23 @@ func _build_window() -> void:
 	caption = Kit.col(2); caption.alignment = BoxContainer.ALIGNMENT_CENTER; cap_title = _shadowed(Kit.text("", 34, Pal.CREAM, "serif"), 0.55, 3); cap_line = _shadowed(Kit.text("", 19, Pal.CREAM.darkened(0.05), "serif"), 0.55, 3);
 	for l: Label in [cap_title, cap_line]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; caption.add_child(l)
 	caption.modulate.a = 0; caption.mouse_filter = MOUSE_FILTER_IGNORE; add_child(caption); _veil(cap_title, func() -> Rect2: return Rect2(cap_title.size.x / 2 - 620, -70, 1240, 230))
-	hud = Control.new(); hud.mouse_filter = MOUSE_FILTER_IGNORE; add_child(hud); bar = hud; bar_row = hud; hud.draw.connect(_draw_head)
+	hud = Control.new(); hud.mouse_filter = MOUSE_FILTER_IGNORE; add_child(hud); bar = hud; bar_row = hud
 	purse = Kit.row(14); purse.position = Vector2(28, 12); hud.add_child(purse); purse.add_child(Kit.Bundle.new()); var v := Kit.col(-4); purse.add_child(v); var word := _shadowed(Kit.text("Cash", 14, Pal.MUTED)); v.add_child(Kit.pad(word, 0, 0, 0, 3)); supplies = _shadowed(Kit.text("$0", 34, Pal.CREAM, "serif")); rate = _shadowed(Kit.text("", 14, Pal.MUTED)); v.add_child(supplies); v.add_child(rate)
-	tower_name = _shadowed(Kit.text("", 23, Pal.CREAM, "serif")); clock = _shadowed(Kit.text("", 13, Pal.CREAM.darkened(0.22)))
-	for l: Label in [tower_name, clock]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hud.add_child(l)
-	clock.mouse_filter = MOUSE_FILTER_PASS
+	head = Hud.Head.new(); head.position.y = 12; head.pressed.connect(func() -> void: _toggle("raid")); hud.add_child(head); tap = Hud.Tap.new(); tap.pressed.connect(_gather); hud.add_child(tap)
 	rail = PanelContainer.new(); rail.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); var list := Kit.col(8); rail.add_child(list); hud.add_child(rail)
-	for i: Array in [["yard", "Hideout", "Your hideout  (1)"], ["company", "Gang", "Your gang  (2)"], ["road", "Past jobs", "Past jobs  (3)"], ["settings", "Settings", "Settings  (4)"]]:
-		var b := Kit.Icon.new(i[0], i[2]); b.word = i[1]; b.custom_minimum_size = Vector2(84, 64); b.add_theme_stylebox_override("normal", Kit.tab(0)); b.add_theme_stylebox_override("hover", Kit.tab(1)); b.add_theme_stylebox_override("pressed", Kit.tab(0)); b.pressed.connect(func() -> void: _toggle(i[0])); icons[i[0]] = b; list.add_child(b)
+	for i: Array in [["raid", "Raid", "The next raid  (1)"], ["yard", "Hideout", "Your hideout  (2)"], ["company", "Gang", "Your gang  (3)"], ["goals", "Goals", "Your goals  (4)"], ["settings", "Settings", "Settings  (5)"]]:
+		var b := Kit.Icon.new(i[0], i[2]); b.word = i[1]; b.main = i[0] == "raid"; b.custom_minimum_size = Vector2(98, 74); b.add_theme_stylebox_override("normal", Kit.tab(0)); b.add_theme_stylebox_override("hover", Kit.tab(1)); b.add_theme_stylebox_override("pressed", Kit.tab(0)); b.pressed.connect(func() -> void: _toggle(i[0])); icons[i[0]] = b; list.add_child(b)
 	act = Kit.row(10); act.alignment = BoxContainer.ALIGNMENT_CENTER; hud.add_child(act)
 	plaque = StationCard.Plaque.new(); plaque.pressed.connect(_lead); act.add_child(plaque)
-	pill = Kit.Pill.new(); pill.fs = 15; pill.custom_minimum_size = Vector2(430, 48); pill.tooltip_text = "The best upgrade you can buy next  (Space)"; pill.pressed.connect(func() -> void: _do("buy", -1)); act.add_child(pill)
-	shifts = Kit.button("", "soft", 14); shifts.custom_minimum_size.y = 40; shifts.size_flags_vertical = SIZE_SHRINK_CENTER; shifts.tooltip_text = "Each raid gives you half an hour of cash straight away."; shifts.pressed.connect(func() -> void: _do("shifts", null)); act.add_child(shifts)
+	pill = Kit.Pill.new(); pill.fs = 16; pill.custom_minimum_size = Vector2(460, 56); pill.tooltip_text = "The best upgrade you can buy next  (Space)"; pill.pressed.connect(func() -> void: _do("buy", -1)); act.add_child(pill)
+	shifts = Hud.Job.new(); shifts.pressed.connect(func() -> void: _do("shifts", null)); act.add_child(shifts)
 	hint = _shadowed(Kit.text("", 19, Pal.CREAM, "serif"), 0.6, 3); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.modulate.a = 0; hud.add_child(hint)
 	_plate(hint, 19)
-	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color("23160f", 0.95), 3, Color("7a5f48"), 10, 4)); tag_text = Kit.text("", 13); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
+	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color("23160f", 0.95), 3, Color("7a5f48"), 10, 4)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
 	card = StationCard.new(); add_child(card); card.setup(game); card.buy.connect(func(k: int, n: int) -> void: _buy(k, n)); speech = StationCard.Speech.new(); add_child(speech); speech.position = Vector2(24, 112)
 	panels = Panels.new(); add_child(panels); panels.setup(game); panels.wants.connect(_do); panels.closed.connect(func() -> void: opener = ""; _icons())
-	visits = Visits.new(); add_child(visits); visits.setup(self)
+	visits = Visits.new(); add_child(visits); visits.setup(self); coins = Hud.Coins.new(); add_child(coins)
+	tracker = GoalsTracker.new(); tracker.setup(self)
 
 
 ## What is on screen depends on how far you have come. Nothing appears before it means something.
@@ -267,21 +268,17 @@ func _unlock() -> void:
 	if not big: return
 	var r := game.rules; var old := game.road.size() > 0 or r.renewals > 0; var steps := not game.goal_now().is_empty()
 	purse.visible = game.clicks > 0 or r.bank > 0.0 or r.lv[0] > 1 or old; rate.visible = "stone" in game.met or r.lv[0] > 1 or r.best > 0 or old
-	icons.yard.visible = r.best >= 1 or old; icons.company.visible = game.crew > 0; icons.road.visible = old; week_on = game.crew >= 3 or old; tower_name.visible = week_on; clock.visible = week_on
-	plaque.visible = steps; pill.visible = not steps
+	icons.yard.visible = r.best >= 1 or old; icons.company.visible = game.crew > 0; icons.raid.visible = game.feature("raid").open()
+	plaque.visible = steps; pill.visible = not steps; shifts.visible = arrived; tap.visible = watching.is_empty() and not (card.visible and card.k == 0)
 
 
 ## Show where the current step is done.
 func _lead() -> void:
-	game.touch(); var g: String = game.goal_now().get("id", ""); var at: int = {pick = 0, pick5 = 0, cart = 1, cart5 = 1, saw = 2, bench = 3, kiln = 4, crane = 5}.get(g, -1)
+	game.touch(); var g: String = game.goal_now().get("id", ""); var at: int = {pick = 0, pick5 = 0, cart = 1, saw = 2, crew = int(game.rules.best_buy().k), gang = int(game.rules.best_buy().k)}.get(g, -1)
 	if g == "shift": _do("shifts", null); return
-	if g == "double": at = int(Array(game.rules.lv).find(Array(game.rules.lv).max()))
 	if at >= 0: _show_card(at)
 	elif g == "stone": _gather()
-	elif g in ["part", "page", "crew11"] and game.crew > 0:
-		panels.tab = 1 if g == "part" else 0
-		if opener != "company": _toggle("company")
-	elif g == "rebuild" and opener != "yard": _toggle("yard")
+	elif g == "prep" and opener != "raid": _toggle("raid")
 
 
 func _show_card(k: int) -> void:
@@ -305,7 +302,7 @@ func _buy(k: int, n: int) -> void:
 	if not game.buy(k, n): return
 	sound.say("build" if raised else "coin")
 	world.set_yard(_owned()); world.strike(world.slot(k) + Vector2(0, -26)); var line := game.discover(k)
-	if line != "" and k > 0: said = line; said_until = Time.get_ticks_msec() / 1000.0 + 9.0
+	if line != "" and k > 0 and game.goal_now().is_empty(): said = line; said_until = Time.get_ticks_msec() / 1000.0 + 9.0
 	slow = 1.0; card.refresh(); panels.refresh()
 
 
@@ -330,7 +327,7 @@ func _point() -> void:
 	if at >= world.stations.size() and at != vista.plot_k: at = -1        # not marked out yet
 	if steps in ["pick", "pick5"]: at = 0 if r.can_afford(0, 1) else -1        # the arrow and the words agree
 	if at == card.k and card.visible or visits.showing(): at = -1        # one sign at a time
-	vista.set_nudge(at)
+	vista.set_nudge(at); if at == 0: vista.nudge.position.x += 20.0        # clear of the sign on the strongbox
 
 
 ## One of the eleven walks in. Close behind each other only if you have been away.
@@ -339,7 +336,6 @@ func _arrivals(quiet := false) -> void:
 	game.crew += 1; game.crew_at = game.now(); arrived = true; var m: Dictionary = game.members()[game.crew]; world.add_person(m, (seen.position.x if big else 0.0) - 24.0 if not quiet else world.tower_x * (0.1 + 0.07 * game.crew))
 	if quiet: return
 	sound.say("arrive")
-	if game.settings.solo: return
 	var line: String = game.first.arrivals.get(m.name, "")
 	if big and watching.is_empty(): m.i = game.crew; speech.say(m, line)
 	elif line != "": said = "%s: %s" % [m.name, line]; said_until = Time.get_ticks_msec() / 1000.0 + 10.0
@@ -347,7 +343,7 @@ func _arrivals(quiet := false) -> void:
 
 ## Now and then somebody has something new to say, and shows it. Special moments are said straight away.
 func _talk() -> void:
-	if not big or game.settings.solo or not watching.is_empty() or speech.visible: return
+	if not big or not watching.is_empty() or speech.visible: return
 	var hour := int(Time.get_datetime_dict_from_unix_time(int(game.now() + float(Time.get_time_zone_from_system().bias) * 60.0)).hour); var r := game.rules
 	for q: Array in [["company_complete", game.crew == 11 and game.now() - game.crew_at > 40.0], ["first_rebuild", r.renewals > 0], ["yard_ten", r.best >= 9], ["all_twenty", r.best >= 19], ["midnight", hour == 0 and game.crew >= 4], ["early", hour in [5, 6]]]:
 		if q[1]: if _moment(q[0]): return
@@ -371,7 +367,7 @@ func _speak(i: int, line: String) -> void:
 
 
 func _ask(i: int) -> void:
-	if i <= 0 or i > game.crew or game.settings.solo: return
+	if i <= 0 or i > game.crew: return
 	sound.say("tick"); _speak(i, game.listen(game.members()[i].name)); if i == talker: talker = -1; talk_at = game.now() + 90.0; vista.set_talker(null)
 	var p := world.people[i]; if p.job == Person.Job.WALK: p.goal = p.position.x; p.wait = 3.0
 
@@ -381,26 +377,20 @@ func _layout() -> void:
 	if view.size != z: view.size = z
 	var k := Vector2(z) / seen.size; world.scale = k; world.position = -seen.position * k; vista.fit(seen, px); pic_h = minf(t, pic_w * seen.size.y / seen.size.x + 0.5); pic.scale = Vector2(pic_w, pic_h) / Vector2(z); pic.position = Vector2((W - pic_w) / 2, t - pic_h)
 	hud.size = Vector2(W, t); if front: front.size = Vector2(W, t); front._fit()
-	tower_name.size = Vector2(440, 30); clock.size = Vector2(440, 18)
 	rail.reset_size(); rail.position = Vector2(W - rail.size.x - 20, (t - rail.size.y) / 2).round(); caption.position = Vector2(W * 0.08, t - 112); caption.size = Vector2(W * 0.84, 96)
-	hint.size = Vector2(minf(1120.0, W - 40.0), 26); panels.room = clampf(t - 230.0, 200.0, 528.0); hud.queue_redraw(); if panels.visible and panels.kind == "yard": panels.open("yard")
+	hint.size = Vector2(minf(1120.0, W - 40.0), 26); panels.room = clampf(t - 246.0, 200.0, 528.0); if panels.visible and panels.kind == "yard": panels.open("yard")
 	_place()
 
 
 ## Where the main action sits: in the middle of whatever a panel leaves free.
 func _place_act(d: float) -> void:
-	var free := panels.position.x if panels.visible and opener in ["yard", "company", "road", "settings"] else W
+	var free := panels.position.x if panels.visible and opener in ["raid", "yard", "company", "goals", "settings"] else W
+	plaque.custom_minimum_size.x = clampf(free - 32.0 - (shifts.size.x + 10.0 if shifts.visible else 0.0), 400.0, 540.0)        # never behind the panel
+	pill.custom_minimum_size.x = clampf(free - 40.0 - (shifts.size.x + 10.0 if shifts.visible else 0.0), 330.0, 460.0)
 	act.reset_size(); var to := Vector2(maxf(14.0, free / 2 - act.size.x / 2), _tall() - 22.0 - act.size.y); act.position = to if act.position == Vector2.ZERO or not game.settings.motion else act.position.lerp(to, 1.0 - exp(-d * 12.0)); hint.position = Vector2(free / 2 - hint.size.x / 2, _tall() * 0.5 - 116)        # what is seen in the hideout is written in the open sky
-	var mid := maxf(purse.position.x + purse.get_combined_minimum_size().x + 174.0, free / 2) if free < W else W / 2; var was := head_x; head_x = mid if head_x == 0.0 or not game.settings.motion else lerpf(head_x, mid, 1.0 - exp(-d * 12.0)); tower_name.position = Vector2(head_x - 220, 16); clock.position = Vector2(head_x - 220, 60)
-	if absf(was - head_x) > 0.05: hud.queue_redraw()
-	vista.cam_to = 200.0 if panels.visible and opener in ["company", "road"] else 0.0
-
-
-## The week, as a thin line with ten marks: one for each step of being ready.
-func _draw_head() -> void:
-	if not week_on: return
-	var w := 300.0; var x := head_x - w / 2; var y := 53.0; var v := clampf(game.effort_now() / 1800.0, 0, 1); hud.draw_rect(Rect2(x - 1, y - 1, w + 2, 6), Color(0.02, 0.03, 0.08, 0.45)); hud.draw_rect(Rect2(x, y, w, 4), Color("533f35")); hud.draw_rect(Rect2(x, y, w * v, 4), Color("d9b36c"))
-	for i in range(1, 11): hud.draw_circle(Vector2(x + w * i / 10.0, y + 2), 3.4, Color("251a15"), true, -1, true); hud.draw_circle(Vector2(x + w * i / 10.0, y + 2), 2.4, Color("f1cf8c") if v >= i / 10.0 - 0.0001 else Color("877065"), true, -1, true)
+	var left := purse.position.x + purse.get_combined_minimum_size().x + 16.0; head.size.x = clampf(free - left - 12.0, 250.0, 420.0); var mid := maxf(left + head.size.x / 2, free / 2) if free < W else W / 2; head_x = mid if head_x == 0.0 or not game.settings.motion else lerpf(head_x, mid, 1.0 - exp(-d * 12.0)); head.position.x = roundf(head_x - head.size.x / 2)
+	var box := _to_ui(world.slot(0) + Vector2(-16, -40)); tap.position = Vector2(maxf(5.0, box.x - tap.size.x / 2) - maxf(0.0, 10.0 - box.x) * 8.0, box.y - tap.size.y - 4); tap.tip = box.x - tap.position.x
+	vista.cam_to = 200.0 if panels.visible and opener in ["raid", "company"] else 0.0
 
 
 func _build() -> void:
@@ -413,12 +403,12 @@ func _build() -> void:
 	for l: Label in [cap_title, cap_line]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.75)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 7); caption.add_child(l)
 	caption.modulate.a = 0; caption.mouse_filter = MOUSE_FILTER_IGNORE; add_child(caption)
 	hint = Kit.text("", 17, Pal.CREAM, "serif"); hint.modulate.a = 0; hint.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.8)); hint.add_theme_constant_override("shadow_offset_x", 0); hint.add_theme_constant_override("shadow_offset_y", 1); hint.add_theme_constant_override("shadow_outline_size", 1); add_child(hint); _plate(hint, 17)
-	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color("23160f", 0.95), 3, Color("7a5f48"), 9, 3)); tag_text = Kit.text("", 12); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
+	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color("23160f", 0.95), 3, Color("7a5f48"), 9, 3)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
 	bar = Control.new(); add_child(bar); bar.draw.connect(_draw_bar); var h := Kit.row(0); h.set_anchors_preset(PRESET_FULL_RECT); var pad := Kit.pad(h, 22, 2, 12, 0); pad.set_anchors_preset(PRESET_FULL_RECT); bar.add_child(pad); bar_row = pad
-	h.add_child(Kit.Bundle.new(0.62)); h.add_child(Kit.gap(9)); supplies = Kit.text("$0", 21, Pal.CREAM, "serif"); supplies.custom_minimum_size.x = 98; h.add_child(supplies); rate = Kit.text("", 13, Pal.MUTED); rate.custom_minimum_size.x = 188; h.add_child(rate)
-	pill = Kit.Pill.new(); pill.tooltip_text = "The best upgrade you can buy next"; pill.pressed.connect(func() -> void: _do("buy", -1)); h.add_child(pill); h.add_child(Kit.gap(10)); shifts = Kit.button("", "soft"); shifts.size_flags_vertical = SIZE_SHRINK_CENTER; shifts.tooltip_text = "Each raid gives you half an hour of cash straight away."; shifts.pressed.connect(func() -> void: _do("shifts", null)); h.add_child(shifts)
-	h.add_child(Kit.push()); clock = Kit.text("", 13, Pal.MUTED); clock.mouse_filter = MOUSE_FILTER_PASS; h.add_child(clock); h.add_child(Kit.gap(14))
-	for i: Array in [["yard", "Your hideout"], ["company", "Your gang"], ["road", "Past jobs"], ["settings", "Settings"]]:
+	h.add_child(Kit.Bundle.new(0.62)); h.add_child(Kit.gap(9)); supplies = Kit.text("$0", 21, Pal.CREAM, "serif"); supplies.custom_minimum_size.x = 98; h.add_child(supplies); rate = Kit.text("", 14, Pal.MUTED); rate.custom_minimum_size.x = 172; h.add_child(rate)
+	pill = Kit.Pill.new(); pill.tooltip_text = "The best upgrade you can buy next"; pill.pressed.connect(func() -> void: _do("buy", -1)); h.add_child(pill); h.add_child(Kit.gap(10)); shifts = Hud.Job.new(true); shifts.pressed.connect(func() -> void: _do("shifts", null)); h.add_child(shifts)
+	h.add_child(Kit.push()); clock = Kit.button("", "quiet", 14); clock.size_flags_vertical = SIZE_SHRINK_CENTER; clock.pressed.connect(func() -> void: _toggle("raid")); h.add_child(clock); h.add_child(Kit.gap(14))
+	for i: Array in [["raid", "The next raid"], ["yard", "Your hideout"], ["company", "Your gang"], ["goals", "Your goals"], ["settings", "Settings"]]:
 		var b := Kit.Icon.new(i[0], i[1]); b.pressed.connect(func() -> void: _toggle(i[0])); icons[i[0]] = b; h.add_child(b)
 	var f := Kit.Icon.new("fold", "Hide the scene"); f.pressed.connect(func() -> void: _do("set", ["folded", not game.settings.folded])); icons.fold = f; h.add_child(f)
 	panels = Panels.new(); add_child(panels); panels.setup(game); panels.wants.connect(_do); panels.closed.connect(func() -> void: opener = ""; _icons())
@@ -436,13 +426,18 @@ func _apply() -> void:
 	world.set_motion(game.settings.motion); (icons.fold as Kit.Icon).on = game.settings.folded; (icons.fold as Kit.Icon).tooltip_text = "Show the scene" if game.settings.folded else "Hide the scene"; icons.fold.queue_redraw()
 
 
-func _icons() -> void: for k: String in ["yard", "company", "road", "settings"]: icons[k].on = opener == k; icons[k].queue_redraw()
+func _icons() -> void: for k: String in ["raid", "yard", "company", "goals", "settings"]: icons[k].on = opener == k; icons[k].queue_redraw()
 
 
 ## The top edge of the bar is the week itself: a thin amber line with ten small marks, one for each step of being ready.
 func _draw_bar() -> void:
-	bar.draw_rect(Rect2(0, 0, W, BAR), Pal.INK); bar.draw_rect(Rect2(0, 0, W, 3), Color("3a2c25")); var v := clampf(game.effort_now() / 1800.0, 0, 1); bar.draw_rect(Rect2(0, 0, W * v, 3), Pal.EMBER)
+	bar.draw_rect(Rect2(0, 0, W, BAR), Pal.INK); bar.draw_rect(Rect2(0, 0, W, 3), Color("3a2c25")); var v: float = game.feature("raid").share(); bar.draw_rect(Rect2(0, 0, W * v, 3), Pal.EMBER)
 	for i in range(1, 10): bar.draw_rect(Rect2(W * i / 10.0 - 1, 0, 2, 7), Pal.EMBER if v >= i / 10.0 else Color("7b665c"))
+
+
+func _clock(raid: Raid) -> void:
+	var yes := raid.ready(); var w := Hud.words; var pc: String = w.percent % int(raid.share() * 100.0); var s: String = w.start if yes else (w.next % game.week_info(raid.target()).tower + "  ·  " + pc if W > 1560.0 else pc); clock.visible = raid.open()
+	if s != clock.text: clock.text = s; Kit.paint(clock, "go" if yes else "quiet")
 
 
 func _toggle(k: String) -> void:
@@ -457,7 +452,7 @@ func _place() -> void:
 	if not panels.visible: return
 	panels.reset_size()
 	if big:
-		var z := panels.size; var y := maxf(10.0, (_tall() - z.y) / 2); var x_ := rail.position.x - z.x - 12
+		var z := panels.size; var y := maxf(10.0, (_tall() - 86.0 - z.y) / 2) if _tall() - z.y > 106.0 else maxf(10.0, (_tall() - z.y) / 2); var x_ := rail.position.x - z.x - 12
 		if panels.kind == "away": x_ = maxf((W - z.x) / 2, speech.position.x + speech.size.x + 12.0 if speech.visible else 0.0)
 		elif panels.kind == "lit": x_ = W * 0.045
 		panels.position = Vector2(x_, y).round(); return
@@ -478,9 +473,12 @@ func _process(d: float) -> void:
 	if k >= 0:
 		var n := Panels.buy_count(r, k); var c := r.price_n(k, n); pill.put(("Open " if r.lv[k] == 0 else "Upgrade ") + the(game.content.stations[k].name), "" if r.lv[k] == 0 else "to level %d" % (r.lv[k] + n), Kit.cost(c), b / maxf(c, 0.01), r.can_afford(k, n))
 	if slow > 0.25:
-		slow = 0; rate.text = "+%s a second" % Kit.cash(r.rate()); var s := int(r.charges); shifts.visible = s > 0 and arrived; shifts.text = "Go on a raid" if s == 1 else "Go on %d raids" % s; clock.text = ("The job is in %s" if not big else ("Ready %d of 10  ·  " % Rules.stage_for(game.effort_now()) if game.effort_now() >= 180.0 else "") + "The job is on Sunday, in %s") % Game.span(game.week_end - game.now()); clock.tooltip_text = "%s: Sunday at 8 pm" % game.week_info().tower
-		bar.queue_redraw(); panels.refresh(); if big: tower_name.text = game.week_info().tower; _doze()
-		(icons.yard as Kit.Icon).mark = (r.can_renew() or game.features.any(func(f: Feature) -> bool: return f.mark("yard"))) and opener != "yard"; icons.yard.queue_redraw(); (icons.company as Kit.Icon).mark = arrived and (game.unread() or game.features.any(func(f: Feature) -> bool: return f.mark("company"))); icons.company.queue_redraw(); _hints()
+		var raid: Raid = game.feature("raid"); slow = 0; rate.text = "+%s a second" % Kit.cash(r.rate()); shifts.visible = arrived; shifts.put(game)
+		bar.queue_redraw(); panels.refresh(); if big: head.motion = game.settings.motion; tap.motion = game.settings.motion; head.put(raid, opener == "raid"); tap.put("+" + Kit.cash(game.click_worth()), game.goal_now().get("id", "") == "stone"); _doze()
+		else: _clock(raid)
+		(icons.raid as Kit.Icon).mark = (raid.ready() or game.unread()) and opener != "raid"; icons.raid.queue_redraw(); (icons.yard as Kit.Icon).mark = r.can_renew() and opener != "yard"; icons.yard.queue_redraw(); (icons.company as Kit.Icon).mark = arrived and game.features.any(func(f: Feature) -> bool: return f.mark("company")); icons.company.queue_redraw(); _hints()
+		if tracker: tracker.tick()
+		else: icons.goals.visible = game.feature("goals").open(); icons.goals.mark = game.feature("goals").mark("goals") and opener != "goals"; icons.goals.queue_redraw()
 		if world.stations.size() != _owned(): world.set_yard(_owned())
 		var posts := game.feature("crew"); if posts: world.set_posts(posts.call("posts"))
 		if watching.is_empty(): _week()
@@ -492,7 +490,7 @@ func _process(d: float) -> void:
 	if big: _place_act(d); _place_card(); visits.tick()
 
 
-func _week() -> void: world.set_week(game.week_info(), game.week_n, game.week_done(), 0)
+func _week() -> void: var raid: Raid = game.feature("raid"); var n := raid.target(); world.set_week(game.week_info(n), n, raid.share(), 0)
 
 
 func _hints() -> void:
@@ -503,7 +501,7 @@ func _hints() -> void:
 	if big and panels.visible: s = ""
 	if s != "" and hint.text != s: hint.text = s
 	var to := 1.0 if s != "" and watching.is_empty() and not _folded() else 0.0
-	if big: vista.beckon.set_meta("on", watching.is_empty() and game.clicks < 10 and r.best == 0 and r.lv[0] == 1)
+	if big: vista.beckon.set_meta("on", watching.is_empty() and (tap.is_hovered() or (game.clicks < 10 and r.best == 0 and r.lv[0] == 1)))
 	if absf(hint.modulate.a - to) > 0.01: create_tween().tween_property(hint, "modulate:a", to, 0.25)
 
 
@@ -521,8 +519,8 @@ func _input(_e: InputEvent) -> void:
 	if big and not asleep and Engine.max_fps < game.settings.win_fps: Engine.max_fps = game.settings.win_fps
 
 
-func _to_world(at: Vector2) -> Vector2: return seen.position + (at - pic.position) * seen.size / Vector2(pic_w, pic_h) + Vector2(vista.cam, 0)
-func _to_ui(p: Vector2) -> Vector2: return pic.position + (p - Vector2(vista.cam, 0) - seen.position) * Vector2(pic_w, pic_h) / seen.size
+func _to_world(at: Vector2) -> Vector2: return vista.through(seen.position + (at - pic.position) * seen.size / Vector2(pic_w, pic_h)) + Vector2(vista.cam, 0) if big else at - pic.position
+func _to_ui(p: Vector2) -> Vector2: return pic.position + (vista.onto(p - Vector2(vista.cam, 0)) - seen.position) * Vector2(pic_w, pic_h) / seen.size if big else pic.position + p
 
 
 ## What is under the mouse in the full window: a person, a business, this week's target, or an old job on the horizon.
@@ -538,11 +536,11 @@ func _under(m: Vector2, folk_too: bool) -> Dictionary:
 		if best >= 0: var p := world.people[best]; return {what = "person", i = best, say = p.who, at = p.position - Vector2(0, 46)}
 	if vista.plot_k >= 0 and vista.plot.visible: var q := world.slot(vista.plot_k); if absf(q.x - m.x) < 40 and m.y < q.y + 8 and m.y > q.y - 46: return {what = "plot", k = vista.plot_k, say = "Empty plot  ·  %s" % lower(str(game.content.stations[vista.plot_k].name)).trim_prefix("The "), at = q - Vector2(0, 50)}
 	for i in range(world.stations.size() - 1, -1, -1):        # what stands in front of you on a higher step comes first
-		var st := world.stations[i]; var r := world._reach(st.k); if absf(st.position.x - m.x) < r.x and m.y < st.position.y + 10 and m.y > st.position.y - r.y: return {what = "stone" if st.k == 0 else "station", k = st.k, say = ("%s  ·  level %d" % [game.content.stations[st.k].name, game.rules.lv[st.k]]) if st.k > 0 else (game.first.ui.gather if _gathers(m) else game.first.ui.sharpen % game.rules.lv[0]), at = st.position - Vector2(0, r.y - 14.0 if st.k < 10 else r.y - 2.0)}
+		var st := world.stations[i]; var r := world._reach(st.k); if absf(st.position.x - m.x) < r.x and m.y < st.position.y + 10 and m.y > st.position.y - r.y: return {what = "stone" if st.k == 0 else "station", k = st.k, say = ("%s  ·  level %d" % [game.content.stations[st.k].name, game.rules.lv[st.k]]) if st.k > 0 else (Hud.words.box % Kit.cash(game.click_worth()) if _gathers(m) else game.first.ui.sharpen % game.rules.lv[0]), at = st.position - Vector2(0, r.y - 14.0 if st.k < 10 else r.y - 2.0)}
 	for i in vista.marks.size():
 		var b := vista.marks[i] + Vector2(vista.cam * 0.78, 0)
 		if absf(b.x - m.x) < 13 and absf(b.y - 10 - m.y) < 22: return {what = "old", n = game.road.size() - 1 - i, say = game.week_info(game.road[game.road.size() - 1 - i].n).tower, at = b - Vector2(0, 30)}
-	if absf(m.x - world.tower_x) < 124 and m.y < world.base + 8 and m.y > world.base - 330: return {what = "tower", say = "%s  ·  ready %d of 10 so far" % [game.week_info().tower, Rules.stage_for(game.effort_now())], at = Vector2(world.tower_x, world.base - 350)}
+	if absf(m.x - world.tower_x) < 124 and m.y < world.base + 8 and m.y > world.base - 330: return {what = "tower", say = "Next raid: %s" % game.week_info(game.feature("raid").target()).tower, at = Vector2(world.tower_x, world.base - 350)}
 	return {}
 
 
@@ -551,9 +549,10 @@ func _gathers(m: Vector2) -> bool: return m.x < world.slot(0).x + 8.0 or game.go
 
 
 func _hover_window() -> void:
+	if not watching.is_empty(): return
 	tag.visible = false; var at := get_local_mouse_position(); var over := get_viewport().gui_get_hovered_control()
-	if over != null or not watching.is_empty() or not Rect2(Vector2.ZERO, size).has_point(at): Input.set_default_cursor_shape(Input.CURSOR_ARROW); return
-	var u := _under(_to_world(at), true); var hand: bool = not u.is_empty() and (u.what != "person" or (u.i > 0 and not game.settings.solo)); Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hand else Input.CURSOR_ARROW)
+	if over != null or not Rect2(Vector2.ZERO, size).has_point(at): Input.set_default_cursor_shape(Input.CURSOR_ARROW); return
+	var u := _under(_to_world(at), true); var hand: bool = not u.is_empty() and (u.what != "person" or u.i > 0); Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hand else Input.CURSOR_ARROW)
 	if u.is_empty(): return
 	tag_text.text = u.say; tag.reset_size(); tag.position = (_to_ui(u.at) - Vector2(tag.size.x / 2, tag.size.y)).clamp(Vector2(4, 4), Vector2(W - tag.size.x - 4, _tall())).round(); tag.visible = true
 
@@ -568,31 +567,51 @@ func _click_window(at: Vector2) -> void:
 			else: _show_card(0)
 		"visit": visits.press()
 		"station", "plot": _show_card(u.k)
-		"tower": if opener != "company": _toggle("company")
-		"old": panels.picked = u.n; panels.shut(); _toggle("road")
+		"tower": if opener != "raid": _toggle("raid")
+		"old": panels.shut(); _toggle("raid"); (game.feature("raid") as Raid).look(int(game.road[u.n].n), panels)
 		_:
 			card.shut(); visits.offer.shut()
 			if panels.visible and panels.kind != "lit": panels.shut()
 
 
 ## One blow at the strongbox.
-func _gather() -> void: game.rules.bank += 1.0; game.rules.life += 1.0; game.clicks += 1; sound.say("stone"); world.strike(world.slot(0) + Vector2(randf_range(-22, 4), randf_range(-22, -10))); _float("+$1", world.slot(0) + Vector2(randf_range(-20, 4), -44))
+func _gather() -> void:
+	var x := game.click(); if x <= 0.0: return
+	sound.say("stone"); world.strike(world.slot(0) + Vector2(randf_range(-22, 4), randf_range(-22, -10))); _float("+" + Kit.cash(x), world.slot(0) + Vector2(randf_range(-20, 4), -66))
+	if game.settings.motion and not world.stations.is_empty(): var s := world.stations[0]; var z := vista._size(0); s.scale = Vector2(1.05, 0.92) * z; s.create_tween().tween_property(s, "scale", Vector2.ONE * z, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## A small number that rises and fades.
-func _float(s: String, at: Vector2) -> void:
-	var l := _shadowed(Kit.text(s, 18, Color("ffe2ac"), "serif"), 0.7, 4); add_child(l); l.position = _to_ui(at) - Vector2(10, 12); var t := l.create_tween().set_parallel(); t.tween_property(l, "position:y", l.position.y - 34, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.tween_property(l, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN); t.chain().tween_callback(l.queue_free)
+func _float(s: String, at: Vector2, fs := 18) -> void:
+	var l := _shadowed(Kit.text(s, fs, Color("ffe2ac"), "serif"), 0.7, 4); add_child(l); l.position = _to_ui(at) - Vector2(10, 12); var t := l.create_tween().set_parallel(); t.tween_property(l, "position:y", l.position.y - 34, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.tween_property(l, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN); t.chain().tween_callback(l.queue_free)
+
+
+## The money bags of a raid: a hand over each, and a few words until you have clicked one for the first time.
+func _bag_under(at: Vector2) -> Stuff.MoneyBag: return world.bag_at(_to_world(at)) if not watching.is_empty() and not watching.again and not panels.visible else null
+func _hover_bags() -> void:
+	tag.visible = false; if world.show_ == null: return
+	var over := _bag_under(get_local_mouse_position()); for b in world.show_.bags: b.hot = b == over
+	var hand := CURSOR_POINTING_HAND if over else CURSOR_ARROW; mouse_default_cursor_shape = hand; if big: Input.set_default_cursor_shape(hand as Input.CursorShape)
+	if watching.again or panels.visible or world.show_.bags.is_empty() or world.show_.bags[0].age < 0.8 or game.road.any(func(e: Dictionary) -> bool: return e.get("bags", 0) > 0): return
+	var first := world.show_.bags[0]; tag_text.text = world.show_.words.bags; tag_text.add_theme_font_size_override("font_size", 18); tag.reset_size(); tag.position = (_to_ui(first.position - Vector2(0, 40)) - Vector2(tag.size.x / 2, tag.size.y)).clamp(Vector2(4, 4), Vector2(W, _tall()) - tag.size - Vector2(4, 4)).round(); tag.visible = true
+
+
+func _grab(at: Vector2) -> void:
+	var b := _bag_under(at); if b == null: return
+	var x: float = game.feature("raid").grab(watching.entry); if x <= 0.0: return
+	world.show_.take(b); sound.say("bag"); _float("+" + Kit.cash(x), b.position - Vector2(12, 46) * b.m, 27)
 
 
 func _hover() -> void:
+	if not watching.is_empty(): _hover_bags(); return
 	if big: _hover_window(); return
 	var m := get_local_mouse_position() - pic.position; tag.visible = false
-	if game.settings.folded or not watching.is_empty() or m.y < 40 or m.y > World.H or (panels.visible and Rect2(panels.position, panels.size).has_point(m + pic.position)): mouse_default_cursor_shape = CURSOR_ARROW; return
+	if game.settings.folded or m.y < 40 or m.y > World.H or (panels.visible and Rect2(panels.position, panels.size).has_point(m + pic.position)): mouse_default_cursor_shape = CURSOR_ARROW; return
 	var s := ""; var at := Vector2.ZERO
 	for p in world.people: if absf(p.position.x - m.x) < 9 and m.y > World.G - 30: s = p.who; at = p.position - Vector2(0, 38)
 	if s == "":
 		for st in world.stations: if absf(st.position.x - m.x) < 34 and m.y > st.position.y - (70 if st.k < 10 else 120): s = "%s  ·  level %d" % [game.content.stations[st.k].name, game.rules.lv[st.k]]; at = Vector2(st.position.x, st.position.y - (80 if st.k < 10 else 142))
-	if s == "" and absf(m.x - world.tower_x) < 56: s = "%s  ·  ready %d of 10 so far" % [game.week_info().tower, Rules.stage_for(game.effort_now())]; at = Vector2(world.tower_x, World.G - 150)
+	if s == "" and absf(m.x - world.tower_x) < 56: s = "Next raid: %s" % game.week_info(game.feature("raid").target()).tower; at = Vector2(world.tower_x, World.G - 150)
 	if s == "": return
 	tag_text.text = s; tag.reset_size(); tag.position = (pic.position + at - Vector2(tag.size.x / 2, tag.size.y)).clamp(Vector2(4, 0), Vector2(W - tag.size.x - 4, _tall())).round(); tag.visible = true
 
@@ -601,14 +620,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if front or (big and not inside): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var m: Vector2 = e.position - pic.position; game.touch()
-		if not watching.is_empty(): return
+		if not watching.is_empty(): _grab(e.position); return
 		if big: _click_window(e.position); return
 		if m.y > 60 and m.y < World.H:
 			if absf(m.x - world.slot(0).x) < 48:
-				game.rules.bank += 1.0; game.rules.life += 1.0; game.clicks += 1; sound.say("stone"); world.strike(world.slot(0) + Vector2(randf_range(-20, 4), randf_range(-18, -8)))
+				if game.click() > 0.0: sound.say("stone"); world.strike(world.slot(0) + Vector2(randf_range(-20, 4), randf_range(-18, -8)))
 			elif m.x < world.tower_x - 70:
 				for st in world.stations: if absf(st.position.x - m.x) < 34 and opener != "yard": _toggle("yard"); break
-			elif absf(m.x - world.tower_x) < 70 and opener != "company": _toggle("company")
+			elif absf(m.x - world.tower_x) < 70 and opener != "raid": _toggle("raid")
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
@@ -618,13 +637,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				else: panels.shut()
 			KEY_SPACE:
 				if get_viewport().gui_get_focus_owner() is BaseButton: pass
-				elif big and card.visible: _buy(card.k, 1)
+				elif big and card.visible: _buy(card.k, Panels.buy_count(game.rules, card.k))
 				elif big and plaque.visible: _lead()
 				else: _do("buy", -1)
-			KEY_1: if icons.yard.visible: _toggle("yard")
-			KEY_2: if icons.company.visible: _toggle("company")
-			KEY_3: if icons.road.visible: _toggle("road")
-			KEY_4: _toggle("settings")
+			KEY_1: if icons.raid.visible: _toggle("raid")
+			KEY_2: if icons.yard.visible: _toggle("yard")
+			KEY_3: if icons.company.visible: _toggle("company")
+			KEY_4: if icons.goals.visible: _toggle("goals")
+			KEY_5: _toggle("settings")
 			KEY_T: if big and watching.is_empty() and talker > 0: _ask(talker)
 			KEY_E: if big and watching.is_empty(): visits.press(true)
 			KEY_F11: if big: _do("set", ["full", not game.settings.full])
@@ -633,6 +653,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # ---- doing things
 
 func _do(what: String, arg: Variant) -> void:
+	if what == "sound": sound.say(arg); return
 	if not watching.is_empty() and what != "quit": return
 	game.touch(); var r := game.rules
 	match what:
@@ -643,32 +664,35 @@ func _do(what: String, arg: Variant) -> void:
 				sound.say("build" if raised else "coin")
 				world.set_yard(_owned())
 				if k < world.stations.size(): world.strike(world.slot(k) + Vector2(0, -26))
-				var line := game.discover(k); if line != "": said = line; said_until = Time.get_ticks_msec() / 1000.0 + 9.0
+				var line := game.discover(k); if line != "" and game.goal_now().is_empty(): said = line; said_until = Time.get_ticks_msec() / 1000.0 + 9.0
 				panels.refresh()
-		"shifts": var got := game.take_shifts(); slow = 1.0; if big and got.supplies > 0: _float("+" + Kit.cash(got.supplies), _to_world(act.position + Vector2(act.size.x - 60, -10)))
+		"shifts":
+			var got := game.take_shifts(); slow = 1.0; if got.count == 0: return
+			sound.say("coin"); if not big: return
+			var at := shifts.get_global_rect(); _float("+" + Kit.cash(got.supplies), _to_world(at.get_center() - Vector2(0, 44)))
+			if game.settings.motion: coins.fly(at.get_center(), purse.position + Vector2(22, 34), mini(18, 7 + 3 * int(got.count))); get_tree().create_timer(0.7).timeout.connect(sound.say.bind("coin"))
+		"ask": _ask(int(arg))
+		"role": game.set_role(int(arg)); sound.say("tick"); if big: vista.banner.show_mark(Pal.CLOAKS[game.me.cloak], game.first.maker.classes[game.me.role].emblem)
 		"show": _show_card(int(arg))
 		"rebuild":
-			if game.renew(int(arg)): sound.say("rebuild"); panels.shut(); world.set_yard(0); world.set_yard(1); shown = r.bank; _save()
-		"part": game.part = arg; panels.open("company"); _save()
+			if game.renew(int(arg)): sound.say("rebuild"); panels.shut(); world.set_yard(0); world.set_yard(_owned()); shown = r.bank; _save(); if game.feature("perks").can_spend(): opener = "yard"; panels.open("perks")
+		"raid": var e: Dictionary = game.feature("raid").start(); if not e.is_empty(): _save(); _show_raid(e, false)
 		"pattern": game.patterns[int(arg[0])] = arg[1]; panels.open(panels.kind); _save()
 		"set":
-			var redo: bool = game.settings.solo; var had: Variant = game.settings[arg[0]]; game.settings[arg[0]] = arg[1]
+			var had: Variant = game.settings[arg[0]]; game.settings[arg[0]] = arg[1]
 			if arg[0] in ["size", "strip"]:
 				if arg[1] != had and not _resize(): game.settings[arg[0]] = had
 				return
 			sound.levels(); sound.say("tick")
 			if big and arg[0] != "full": _apply()
 			else: _window(); _apply()
-			if redo != game.settings.solo:
-				talker = -1; talk_at = 0.0
-				if big: speech.visible = false; vista.set_talker(null)
-				if arrived: _people()
 			if panels.kind == "settings": panels.open("settings")
 			_save()
 		"screen": var n := DisplayServer.get_screen_count(); var was: int = game.settings.screen; game.settings.screen = (get_window().current_screen + 1) % n; if not _resize(): game.settings.screen = was
 		"skip": game.skip += float(arg); var a := game.visit(); panels.shut(); _returned(a)
-		"sunday": game.skip += maxf(0.0, game.week_end - game.now() + 1.0); var a := game.visit(); panels.shut(); _returned(a)
-		"watch": var e: Dictionary = game.road[int(arg)]; panels.shut(); _show_lighting(e, true)
+		"ready": var raid: Raid = game.feature("raid"); for b in Raid.BARS: raid.lv[b] += raid.short(b)        # playtest
+			
+		"watch": var e: Dictionary = game.road[int(arg)]; panels.shut(); _show_raid(e, true)
 		"quit": _quit()
 		"leave":
 			if game.save(): inside = false; get_tree().reload_current_scene()
@@ -689,40 +713,37 @@ func _returned(a: Dictionary) -> void:
 	if not watching.is_empty(): return
 	if game.unseen >= 0 and a.get("hours", 0.0) > 0.25: pending = a.duplicate(true)        # what you came back to can wait until the job is done
 	if game.unseen >= 0 and big and get_window().mode == Window.MODE_MINIMIZED: return        # it waits until you can see it
-	if game.unseen >= 0: _show_lighting(game.road[-1], false); _save(); return        # several weeks missed: the newest plays, and the card adds them all up
+	if game.unseen >= 0: _show_raid(game.road[-1], false); _save(); return
 	if not a.is_empty() and a.hours > 0.5: while game.crew < 11 and game.crew_due(true): _arrivals(true)
 	if not a.is_empty() and a.hours > 6.0 and game.crew > 0: (func() -> void: if not _moment("week_away" if a.hours > 120.0 else "first_night") and a.hours > 120.0: _moment("first_night")).call_deferred()
 	if not a.is_empty() and a.hours > 0.25 and a.supplies > 0: opener = "away"; panels.open("away", a); _icons()
 	_save()
 
 
-func _show_lighting(e: Dictionary, again: bool) -> void:
+func _show_raid(e: Dictionary, again: bool) -> void:
 	if not watching.is_empty(): return
 	if again and _folded(): game.settings.folded = false; _apply()
-	panels.shut(false); watching = {entry = e, again = again, first = game.unseen, upto = game.road.size()}; create_tween().tween_property(bar_row, "modulate:a", 0.0, 0.6)        # Sunday has the screen to itself
+	panels.shut(false); watching = {entry = e, again = again}; var fade := create_tween(); fade.tween_property(bar_row, "modulate:a", 0.0, 0.6); fade.tween_callback(bar_row.hide)        # the raid has the screen to itself, and no button is in the way of a click
 	arrived = true; if card: card.shut(); speech.visible = false
-	if world.people.size() < 12 or game.crew < 11: game.crew = 11; _people()
 	if _folded(): _scene_done(); return
 	sound.scene(true)
 	if big: vista.set_road(game.road.find(e)); vista.cam_to = 0.0
-	world.set_week(game.week_info(e.n), e.n, 1.0, e.stage); world.play_lighting(game.week_info(e.n), e.n, e.stage)
+	var stage := mini(10, 4 + int(e.star) * 2); world.set_week(game.week_info(e.n), e.n, 1.0, stage); world.bags_left = 0 if again else maxi(0, Raid.BAGS - int(e.bags)); world.play_raid(game.week_info(e.n), e.n, int(e.star))
 
 
 func _caption(title: String, line: String) -> void:
 	if cap_tween: cap_tween.kill()
 	cap_title.text = title; cap_line.text = line
-	cap_tween = create_tween(); cap_tween.tween_property(caption, "modulate:a", 1.0, 0.7); cap_tween.tween_interval(2.2 if line == "" else 7.0); cap_tween.tween_property(caption, "modulate:a", 0.0, 0.9)
+	cap_tween = create_tween(); cap_tween.tween_property(caption, "modulate:a", 1.0, 0.4); cap_tween.tween_interval(2.4 if line == "" else 3.6); cap_tween.tween_property(caption, "modulate:a", 0.0, 0.7)
 
 
 func _scene_done() -> void:
 	var w := watching
-	if not w.again:
-		opener = "lit"; panels.open("lit", game.road.slice(w.first, w.upto)); await panels.closed
-		game.unseen = w.upto if game.road.size() > w.upto else -1
+	if not w.again: opener = "lit"; panels.open("lit", w.entry); await panels.closed; game.unseen = -1
 	var fade := create_tween(); fade.tween_property(pic, "modulate", Color(0, 0, 0, 1), 0.6); await fade.finished
-	world.end_lighting(); watching = {}; _week(); sound.scene(false)
+	world.end_raid(); watching = {}; tag.visible = false; tag_text.add_theme_font_size_override("font_size", 13 if big else 12); mouse_default_cursor_shape = CURSOR_ARROW; _week(); sound.scene(false)
 	if big: vista.set_road(game.road.size())
-	_save(); create_tween().tween_property(bar_row, "modulate:a", 1.0, 0.6); create_tween().tween_property(pic, "modulate", Color.WHITE, 0.9)
+	_save(); bar_row.show(); create_tween().tween_property(bar_row, "modulate:a", 1.0, 0.6); create_tween().tween_property(pic, "modulate", Color.WHITE, 0.9)
 	if game.unseen < 0 and not pending.is_empty(): var rep := pending; pending = {}; _returned(rep)
 
 

@@ -5,11 +5,7 @@ class_name Perks extends Feature
 var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/perks.json"))
 var levels := {}                # perk id: how many levels you have
 var worked := 0.0               # seconds spent at the yard since the last rebuild
-var gone := 0.0                 # and seconds away
 var second := 0                 # the plan picked as the second one, for the next rebuild
-var looked := 0                 # how many rebuilds there had been when the list was last opened
-var tab := 0
-var waiting := 1                # shifts that would be sent now
 var _wide := 0                  # stations at wide_level or higher
 var _deep := 0                  # stations at deep_level or higher, one bit each
 
@@ -18,19 +14,19 @@ func id() -> String: return "perks"
 
 
 func reset() -> void:
-	levels.clear(); worked = 0.0; gone = 0.0; second = 0; looked = 0; tab = 0; waiting = 1
+	levels.clear(); worked = 0.0; second = 0
 	for p: Dictionary in data.perks: levels[p.id] = 0
 	apply(game.rules); _count()
 
 
-func to_dict() -> Dictionary: return {levels = levels, worked = worked, gone = gone, plan2 = game.rules.plan2, looked = looked, charges = game.rules.charges}
+func to_dict() -> Dictionary: return {levels = levels, worked = worked, plan2 = game.rules.plan2, charges = game.rules.charges}
 
 
 func from_dict(d: Dictionary) -> void:
 	reset(); var had: Dictionary = d.levels if d.get("levels") is Dictionary else {}; var r := game.rules
 	for p: Dictionary in data.perks: levels[p.id] = clampi(int(Game._n(had, p.id, 0)), 0, p.price.size())
 	if left() < 0: for k: String in levels: levels[k] = 0        # prices have changed, or the save is damaged: all of it is yours to spend again
-	worked = maxf(0.0, Game._n(d, "worked", 0.0)); gone = maxf(0.0, Game._n(d, "gone", 0.0)); looked = clampi(int(Game._n(d, "looked", 0)), 0, r.renewals)
+	worked = maxf(0.0, Game._n(d, "worked", 0.0))
 	var two := int(Game._n(d, "plan2", 0)); r.plan2 = two if r.renewals > 0 and two in [1, 2, 3] and two != r.plan else 0
 	apply(r)
 	# The rules let in no more than the ordinary number of shifts when they load.
@@ -53,6 +49,7 @@ func full(p: Dictionary) -> bool: return int(levels[p.id]) >= p.price.size()
 func price(p: Dictionary) -> int: return 0 if full(p) else int(p.price[int(levels[p.id])])
 func open(p: Dictionary) -> bool: return int(levels[p.id]) > 0 or (spent(p.line) >= int(p.opens) and game.rules.renewals >= int(p.get("rebuilds", 0)))
 func can_buy(p: Dictionary) -> bool: return not full(p) and open(p) and price(p) <= left()
+func can_spend() -> bool: return data.perks.any(can_buy)
 
 
 func learn(id_: String) -> bool:
@@ -78,17 +75,17 @@ func value(id_: String) -> float: return float(perk(id_).value[int(levels[id_])]
 
 
 func apply(r: Rules) -> void:
-	r.start_hours = value("start"); r.full_hours = value("full"); r.shift_room = value("room"); r.long_bonus = value("long") / 100.0; r.start_built = int(value("built")); r.keep_share = value("keep") / 100.0
+	r.start_hours = value("start"); r.shift_room = value("room"); r.start_built = int(value("built")); r.keep_share = value("keep") / 100.0
 
 
 func rate_factor(k: int) -> float: return _factor(k, _wide, _deep)
 func _factor(k: int, wide: int, deep: int) -> float: return (1.0 + value("wide") / 100.0 * wide) * (1.0 + (value("deep") / 100.0 if deep & (1 << k) else 0.0))
-func shift_factor() -> float: return 1.0 + value("first") / 100.0 * minf(waiting, float(data.first_count)) / waiting
+func shift_factor() -> float: return 1.0 + value("first") / 100.0
 
 
 ## Which stations have passed the two marks. True if that has changed.
 func _count() -> bool:
-	var was := [_wide, _deep, waiting]; var m := _marks(game.rules); _wide = m.x; _deep = m.y; waiting = maxi(1, int(game.rules.charges)); return was != [_wide, _deep, waiting]
+	var was := [_wide, _deep]; var m := _marks(game.rules); _wide = m.x; _deep = m.y; return was != [_wide, _deep]
 func _marks(r: Rules) -> Vector2i:
 	var wide := 0; var deep := 0
 	for k in Rules.STATIONS:
@@ -98,34 +95,23 @@ func _marks(r: Rules) -> Vector2i:
 
 
 func bought(_k: int, _n: int) -> void: if _count(): game.boosts()
-func shifts(_count_: int) -> void: if _count(): game.boosts()
 func rebuilt() -> void:
-	game.rules.plan2 = second if second != game.rules.plan and int(levels.second) > 0 else 0; second = 0; worked = 0.0; gone = 0.0; _count()
+	game.rules.plan2 = second if second != game.rules.plan and int(levels.second) > 0 else 0; second = 0; worked = 0.0; _count()
 
 
 func fresh_left() -> float: return maxf(0.0, value("fresh") * 60.0 - worked)
-func night_left() -> float: return maxf(0.0, value("night") * 3600.0 - gone)
 
 
 func passed(seconds: float, _here: bool) -> void:
-	var r := game.rules; var here := clampf(float(data.here_seconds) - (game.last_seen - game.last_touch), 0.0, seconds)        # only the first minutes after you last did something
+	var here := clampf(float(data.here_seconds) - (game.last_seen - game.last_touch), 0.0, seconds)        # only the first minutes after you last did something
 	if here > 0.0: at_work(here)
-	if seconds > here: away(seconds - here)
-	var n := maxi(1, int(minf(maxf(r.shift_room, r.charges), r.charges + seconds / 14400.0 + 1e-9)))
-	if n != waiting: waiting = n; game.boosts()
 
 
 ## Time you spend at the yard yourself.
 func at_work(here: float) -> void:
 	var r := game.rules; var extra := minf(here, fresh_left())
 	if extra > 0.0: r.earn(extra * (float(data.fresh_factor) - 1.0))
-	worked += here; r.charges += here / 14400.0 * value("quick") / 100.0
-
-
-## Time the yard runs without you.
-func away(seconds: float) -> void:
-	var extra := minf(seconds, night_left()); gone += seconds
-	if extra > 0.0: game.rules.earn(extra * (float(data.night_factor) - 1.0))
+	worked += here
 
 
 # ---- how long until you are back where you were
@@ -173,68 +159,33 @@ static func about(s: float) -> String:
 
 # ---- the screen
 
-func mark(where: String) -> bool: return where == "yard" and looked < game.rules.renewals and data.perks.any(can_buy)
-
-
 func panel(where: String, box: Control, panels: Panels) -> void:
 	match where:
-		"yard": if game.rules.renewals > 0: _yard(box, panels)
-		"rebuild": if game.rules.renewals > 0: _before(box, panels)
+		"rebuild":
+			if game.rules.renewals > 0: var b := Kit.button(Hud.words.move.perks, "soft", 14); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.pressed.connect(func() -> void: panels.open("perks")); box.add_child(b)
 		"perks": _list(box, panels)
 
 
-## One quiet line under the stations.
-func _yard(box: Control, panels: Panels) -> void:
-	for c in box.get_children(): if c is ScrollContainer and c.custom_minimum_size.y > 240.0: c.custom_minimum_size.y -= 44.0        # room for the line
-	var h := Kit.row(8); var t := Kit.text("", 13, Pal.MUTED); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t); var b := Kit.button(data.words.perks, "soft" if data.perks.any(can_buy) else "quiet"); b.pressed.connect(func() -> void: panels.open("perks")); h.add_child(b); box.add_child(h)
-	var say := func() -> void: t.text = _status()
-	say.call(); panels.live.append(say)
-
-
-func _status() -> String:
-	var w: Dictionary = data.words
-	if data.perks.any(can_buy): return w.to_spend % left()
-	if fresh_left() > 0.0: return w.fresh % ceili(fresh_left() / 60.0)
-	if night_left() > 0.0: return w.night % about(night_left())
-	return w.next % left()
-
-
-func _before(box: Control, panels: Panels) -> void:
-	var b := Kit.link(data.words.look % left() if data.perks.any(can_buy) else data.words.look_only); b.pressed.connect(func() -> void: panels.open("perks")); box.add_child(b)
-
-
-## One line of perks at a time.
+## Every perk there is to get now, the cheapest first. What is finished or not open yet stays out of the way.
 func _list(box: Control, panels: Panels) -> void:
-	var w: Dictionary = data.words; var r := game.rules; looked = r.renewals; panels._head(w.perks, w.head % [left(), int(data.experience)])
-	var tabs := Kit.row(6); box.add_child(tabs)
-	for i in data.lines.size():
-		var b := Kit.button(data.lines[i].name, "quiet", 14); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 36; b.pressed.connect(func() -> void: tab = i; panels.open("perks")); Kit.card(b, tab == i); b.add_theme_color_override("font_color", Pal.CREAM if tab == i else Pal.MUTED); tabs.add_child(b)
-	var line: Dictionary = data.lines[tab]; box.add_child(Kit.wrap(line["for"], 13, Pal.MUTED)); var list := Kit.col(0); box.add_child(list); var first := true
-	for p: Dictionary in data.perks:
-		if p.line != line.id: continue
-		if not first: list.add_child(Kit.rule())
-		first = false; list.add_child(Kit.pad(_row(p, panels), 0, 10, 0, 10))
-		if not open(p): break        # only the next one, not a list of locks
-	var ready_ := r.can_renew(); box.add_child(Kit.rule()); var h := Kit.row(8); box.add_child(h)
-	var back := Kit.link(w.back_rebuild if ready_ else w.back_yard); back.pressed.connect(func() -> void: panels.open("rebuild" if ready_ else "yard")); h.add_child(back); h.add_child(Kit.push())
-	if can_refund(): var b := Kit.button(w.refund % spent(), "quiet"); b.pressed.connect(func() -> void: panels.wants.emit("perk", ""); if refund(): panels.open("perks")); h.add_child(b)
-	elif spent() > 0: var t := Kit.text(w.refund_later, 13, Pal.FAINT); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t)
+	var w: Dictionary = data.words; var mine: Dictionary = Hud.words.move; var r := game.rules; panels._head(mine.perk_head, mine.perk_sub % left() if can_spend() else mine.perk_none % [left(), int(data.experience)])
+	var list := Kit.col(0); var some: Array = data.perks.filter(func(p: Dictionary) -> bool: return open(p) and not full(p)); var order: Array = data.perks; some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return price(a) < price(b) or (price(a) == price(b) and order.find(a) < order.find(b)))
+	for p: Dictionary in some:
+		if list.get_child_count() > 0: list.add_child(Kit.rule())
+		list.add_child(Kit.pad(_row(p, panels), 0, 9, 0, 9))
+	var ready_ := r.can_renew(); box.add_child(panels._scroll(list, minf(panels.room - (48.0 if ready_ else 0.0), 72.0 * some.size()))); var h := Kit.row(8)
+	if ready_: var back := Kit.link(w.back_rebuild); back.pressed.connect(func() -> void: panels.open("rebuild")); h.add_child(back)
+	h.add_child(Kit.push())
+	if can_refund(): var b := Kit.button(w.refund % spent(), "quiet", 14); b.pressed.connect(func() -> void: if refund(): panels.open("perks")); h.add_child(b)
+	if ready_: box.add_child(Kit.rule()); box.add_child(h)
+	else: h.free()
 	panels.live.append(func() -> void: if r.can_renew() != ready_: panels.open.call_deferred("perks"))
 
 
 func _row(p: Dictionary, panels: Panels) -> Control:
-	var w: Dictionary = data.words; var n := int(levels[p.id]); var h := Kit.row(12); var t := Kit.col(2); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t); var top := Kit.row(8); t.add_child(top); top.add_child(Kit.text(p.name, 15, Pal.CREAM if open(p) else Pal.MUTED, "bold"))
-	if n > 0 and p.price.size() > 1: top.add_child(Kit.text(w.level % [n, p.price.size()], 13, Pal.FAINT))
-	t.add_child(Kit.wrap(says(p), 13, Pal.MUTED if open(p) else Pal.FAINT))
-	if not open(p): t.add_child(Kit.wrap(_opens(p), 13, Pal.MUTED)); return h
-	if full(p): var s := Kit.row(6); s.add_child(Kit.Tick.new()); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; s.add_child(Kit.text(w.done, 13, Pal.MUTED)); h.add_child(s); return h
-	var b := Kit.Buy.new(); b.custom_minimum_size.x = 118; b.put(w.learn if n == 0 else w.more, w.cost % price(p), "soft" if can_buy(p) else "wait"); b.tooltip_text = "" if can_buy(p) else w.short % [price(p) - left()]
-	b.pressed.connect(func() -> void: panels.wants.emit("perk", p.id); if learn(p.id): panels.open("perks")); h.add_child(b); return h
-
-
-func _opens(p: Dictionary) -> String:
-	if game.rules.renewals < int(p.get("rebuilds", 0)): return data.words.opens_rebuilds % [int(p.rebuilds), game.rules.renewals]
-	return data.words.opens_spent % (int(p.opens) - spent(p.line))
+	var w: Dictionary = data.words; var n := int(levels[p.id]); var h := Kit.row(12); var t := Kit.col(2); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(t); t.add_child(Kit.text(p.name, 16, Pal.CREAM, "bold")); t.add_child(Kit.wrap(says(p), 14, Pal.MUTED))
+	var b := Kit.Buy.new(); b.custom_minimum_size.x = 132; b.put(w.learn if n == 0 else w.more, w.cost % price(p), "soft" if can_buy(p) else "wait"); b.tooltip_text = "" if can_buy(p) else w.short % [price(p) - left()]
+	b.pressed.connect(func() -> void: if learn(p.id): panels.open("perks")); h.add_child(b); return h
 
 
 ## What it does, in numbers: now, and with one more level.

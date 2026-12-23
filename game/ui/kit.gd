@@ -43,7 +43,7 @@ static func cost(x: float) -> String: return "$" + Game.price(x)
 
 
 ## kind: "go" (amber, the one main action), "soft" (outlined), "quiet" (text only); "print" and "note" are the same two on paper
-static func button(s: String, kind := "soft", size := 13) -> Button:
+static func button(s: String, kind := "soft", size := 14) -> Button:
 	var b := Button.new(); b.text = s; b.focus_mode = Control.FOCUS_ALL; b.add_theme_font_override("font", sans(true)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	paint(b, kind); return b
 
@@ -133,14 +133,14 @@ static func pad(c: Control, l: int, t: int, r: int, b: int) -> MarginContainer:
 ## A button with a word on the left and its price on the right, so prices line up down a list.
 class Buy extends Button:
 	var a := ""; var b := ""; var kind := ""
-	func _init() -> void: custom_minimum_size = Vector2(152, 38); size_flags_vertical = SIZE_SHRINK_CENTER; mouse_default_cursor_shape = CURSOR_POINTING_HAND; put("", "", "wait")
+	func _init() -> void: custom_minimum_size = Vector2(162, 40); size_flags_vertical = SIZE_SHRINK_CENTER; mouse_default_cursor_shape = CURSOR_POINTING_HAND; put("", "", "wait")
 	func put(word: String, cost: String, k: String) -> void:
 		if word == a and cost == b and k == kind: return
 		if k != kind: Kit.paint(self, k); kind = k
 		a = word; b = cost; queue_redraw()
 	func _draw() -> void:
 		var c := Color("231605") if kind == "go" else (Pal.CREAM if kind == "soft" else Pal.FAINT); var y := size.y / 2 + 5
-		draw_string(Kit.sans(), Vector2(13, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c); draw_string(Kit.sans(true), Vector2(0, y), b, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13, 13, c)
+		draw_string(Kit.sans(), Vector2(13, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c); draw_string(Kit.sans(true), Vector2(0, y), b, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13, 14, c)
 
 
 ## A small tick, so a choice is never shown by colour alone.
@@ -176,7 +176,7 @@ class Dot extends Control:
 
 ## The small line icons on the bar.
 class Icon extends Button:
-	var kind := ""; var on := false; var mark := false; var word := ""
+	var kind := ""; var on := false; var mark := false; var word := ""; var main := false        # main is for the one that matters most
 	func _init(k: String, tip: String) -> void:
 		kind = k; tooltip_text = tip; custom_minimum_size = Vector2(38, 32); size_flags_vertical = SIZE_SHRINK_CENTER; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		var none := StyleBoxEmpty.new()
@@ -184,9 +184,15 @@ class Icon extends Button:
 		add_theme_stylebox_override("hover", Kit.flat(Color(1, 1, 1, 0.07), 8)); var ring := Kit.flat(Color(0, 0, 0, 0), 8, Pal.CREAM); ring.draw_center = false; add_theme_stylebox_override("focus", ring)
 		mouse_entered.connect(queue_redraw); mouse_exited.connect(queue_redraw)
 	func _draw() -> void:
-		var c := Pal.EMBER if on else (Pal.CREAM if is_hovered() else Pal.MUTED); var o := size / 2 - Vector2(0, 10 if word != "" else 0); var w := 1.7
-		if word != "": draw_string(Kit.sans(on), Vector2(0, size.y - 10), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, c)
+		var c := Pal.EMBER if on or main else (Pal.CREAM if is_hovered() else Pal.MUTED); var o := size / 2 - Vector2(0, 11 if word != "" else 0); var w := 1.7; var big := 1.25 if word != "" else 1.0
+		if word != "": draw_string(Kit.sans(true), Vector2(0, size.y - 11), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Pal.EMBER if on else Pal.CREAM)
+		draw_set_transform(o - o * big, 0.0, Vector2(big, big))
 		match kind:
+			"raid":        # three sticks of dynamite with a lit fuse
+				var gap_ := Color("33231b") if word != "" else Pal.INK
+				for x: float in [-5.4, 5.4, 0.0]: var top := -4.6 if x == 0.0 else -2.4; draw_style_box(Kit.flat(gap_, 2), Rect2(o + Vector2(x - 3.4, top - 1), Vector2(6.8, 12.6))); draw_style_box(Kit.flat(c, 2), Rect2(o + Vector2(x - 2.4, top), Vector2(4.8, 9.4 - top)))
+				draw_line(o + Vector2(-8.6, 3.0), o + Vector2(8.6, 3.0), gap_, 3.6); draw_line(o + Vector2(-8.6, 3.0), o + Vector2(8.6, 3.0), c.darkened(0.15), 1.6); draw_polyline(PackedVector2Array([o + Vector2(0, -4.6), o + Vector2(0.4, -7.0), o + Vector2(2.6, -8.2), o + Vector2(5.4, -8.0)]), c, 1.5, true)
+				for i in 6: draw_line(o + Vector2(7.6, -8.4) + Vector2.from_angle(i * TAU / 6 + 0.3) * 1.4, o + Vector2(7.6, -8.4) + Vector2.from_angle(i * TAU / 6 + 0.3) * 3.6, c, 1.1, true)
 			"yard":        # the strongbox
 				var b := Rect2(o + Vector2(-9, -1), Vector2(18, 9)); draw_rect(b, c, false, w); draw_polyline(PackedVector2Array([o + Vector2(-9, -1), o + Vector2(-8.2, -5.4), o + Vector2(-6, -7.6), o + Vector2(6, -7.6), o + Vector2(8.2, -5.4), o + Vector2(9, -1)]), c, w, true); draw_rect(Rect2(o + Vector2(-2.2, -3), Vector2(4.4, 5.6)), c)
 			"company":        # three of them, in hats
@@ -194,20 +200,23 @@ class Icon extends Button:
 					var m := o + Vector2(x, 1.4 if x != 0 else -1.0)
 					if x == 0: draw_circle(m + Vector2(0, -1), 7.0, Color("33231b") if word != "" else Pal.INK, true, -1, true)
 					draw_circle(m + Vector2(0, -2.6), 2.5, c, true, -1, true); draw_line(m + Vector2(-4.4, -4.6), m + Vector2(4.4, -4.6), c, 1.5, true); draw_rect(Rect2(m + Vector2(-2, -7.6), Vector2(4, 3)), c); draw_arc(m + Vector2(0, 7.4), 4.4, PI, TAU, 10, c, w, true)
-			"road":        # a wanted poster, curling up at the bottom
+			"raid":        # a wanted poster, curling up at the bottom
 				draw_polyline(PackedVector2Array([o + Vector2(-6.5, 6), o + Vector2(-6.5, -9), o + Vector2(6.5, -9), o + Vector2(6.5, 6)]), c, w, true); draw_line(o + Vector2(-8.2, 7), o + Vector2(8.2, 7), c, 3.4, true)
 				draw_circle(o + Vector2(0, -2.2), 2.1, c, true, -1, true); draw_line(o + Vector2(-3.6, -3.6), o + Vector2(3.6, -3.6), c, 1.5, true); draw_line(o + Vector2(-3.4, 2.6), o + Vector2(3.4, 2.6), c, 1.4, true)
+			"goals":        # a badge with a tick
+				draw_circle(o + Vector2(0, -2), 7.4, c, false, w, true); draw_polyline(PackedVector2Array([o + Vector2(-3.2, -2), o + Vector2(-0.8, 0.6), o + Vector2(3.6, -4.6)]), c, w, true); draw_polyline(PackedVector2Array([o + Vector2(-4.2, 4.6), o + Vector2(-5.6, 9.6), o + Vector2(-0.4, 7.4)]), c, w, true); draw_polyline(PackedVector2Array([o + Vector2(4.2, 4.6), o + Vector2(5.6, 9.6), o + Vector2(0.4, 7.4)]), c, w, true)
 			"settings":
 				for i in 3: var y := -5.0 + i * 5; draw_line(o + Vector2(-8, y), o + Vector2(8, y), c, 1.5, true); draw_circle(o + Vector2([3, -4, 1][i], y), 2.6, Pal.INK); draw_circle(o + Vector2([3, -4, 1][i], y), 2.2, c, true, -1, true)
 			"fold": draw_polyline(PackedVector2Array([o + Vector2(-5, -2), o + Vector2(0, 3), o + Vector2(5, -2)] if not on else [o + Vector2(-5, 2), o + Vector2(0, -3), o + Vector2(5, 2)]), c if not on else Pal.MUTED, w, true)
 			"close": draw_line(o + Vector2(-4, -4), o + Vector2(4, 4), c, w, true); draw_line(o + Vector2(4, -4), o + Vector2(-4, 4), c, w, true)
+		draw_set_transform(Vector2.ZERO)
 		if on and kind != "fold": draw_rect(Rect2(o.x - 9, size.y - 2, 18, 2) if word == "" else Rect2(0, 10, 2, size.y - 20), Pal.EMBER)
-		if mark: draw_circle(o + Vector2(12, -9), 3, Pal.EMBER, true, -1, true)
+		if mark: draw_circle(o + Vector2(12, -9) if word == "" else Vector2(size.x - 14, 14), 3 if word == "" else 4, Pal.EMBER, true, -1, true)
 
 
 ## The suggested buy. It fills with amber as cash comes in, so waiting is visible.
 class Pill extends Button:
-	var v := 0.0; var a := ""; var b := ""; var cost := ""; var ready_ := false; var fs := 13
+	var v := 0.0; var a := ""; var b := ""; var cost := ""; var ready_ := false; var fs := 14
 	func _init() -> void:
 		custom_minimum_size = Vector2(376, 32); size_flags_vertical = SIZE_SHRINK_CENTER; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		for s in ["normal", "pressed", "hover"]: add_theme_stylebox_override(s, StyleBoxEmpty.new())
@@ -217,7 +226,7 @@ class Pill extends Button:
 		if name_ == a and what == b and price == cost and share == v and can == ready_: return
 		a = name_; b = what; cost = price; v = share; ready_ = can; queue_redraw()
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size); var rad := 5; var px := 16.0 + (fs - 13) * 3.0; draw_style_box(Kit.flat(Color(Color("31241e"), 1.0 if fs == 13 else 0.94), rad, Color("6f5643")), r)
+		var r := Rect2(Vector2.ZERO, size); var rad := 5; var px := 16.0 + (fs - 13) * 3.0; draw_style_box(Kit.flat(Color(Color("31241e"), 1.0 if fs == 14 else 0.94), rad, Color("6f5643")), r)
 		if ready_: draw_style_box(Kit.flat(Pal.EMBER.lightened(0.18) if is_hovered() else Color("f3ad55"), rad, Color("7c5220")), r); draw_rect(Rect2(rad, 1, size.x - rad * 2, 1), Color(1, 0.93, 0.78, 0.6)); draw_rect(Rect2(rad, size.y - 3, size.x - rad * 2, 2), Color("b87a34"))
 		else: draw_rect(Rect2(rad, size.y - 4, (size.x - rad * 2) * v, 2), Pal.EMBER)
 		var c1 := Color("231605") if ready_ else Pal.CREAM; var c2 := Color("5a3a10") if ready_ else Pal.MUTED; var y := size.y / 2 + fs * 0.35

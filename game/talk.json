@@ -26,14 +26,14 @@
 				"I'll finish this lock and then I'm eating.",
 				"That's the last pin. There."
 			],
-			"sunday": "Get some sleep. I've packed the tools twice, and I'll check them again before we leave.",
-			"after": "That went the way we planned it. My hands didn't start shaking until we were back here."
+			"after": "That went the way we planned it. My hands didn't start shaking until we were back here.",
+			"before": "I've packed the tools twice, and I'll check them again before we leave."
 		},
 		"Walt Pruitt": {
 			"lines": [
 				"I've driven every kind of wagon there is. It's always the wheels that let you down.",
 				"The wagon's been pulling to the left with a full load. I've been telling everyone it's the road.",
-				"It's not the road. I hit a rock in the dark last week and bent the back axle. I should have said so.",
+				"It's not the road. I hit a rock in the dark and bent the back axle. I should have said so.",
 				"Otis had the axle straight again in an hour. I'd been putting off asking him for days.",
 				"It runs true now. I drove to town and back with a cup of coffee on the seat, and it didn't spill.",
 				"I've got a boy. He's nine. He's lived with my wife's parents since she died.",
@@ -55,8 +55,8 @@
 				"Who left this harness out in the rain?",
 				"Give it a push. See if it still wobbles."
 			],
-			"sunday": "The wagon's loaded and the brake's new. All you have to do tomorrow is climb in quickly.",
-			"after": "I clipped somebody's fence on the way out last night. I'll go back and fix it once things calm down."
+			"after": "I clipped somebody's fence on the way out. I'll go back and fix it once things calm down.",
+			"before": "The wagon's loaded and the brake's new. All you have to do is climb in quickly."
 		},
 		"Silas Boone": {
 			"lines": [
@@ -70,11 +70,11 @@
 				"Rufus wraps his bad knees in warm cloth. I'm going to try that on my hands.",
 				"The warm cloth helps. I do half an hour before breakfast, while there's nobody around to ask about it.",
 				"I've stopped cheating. My hands can't do it anymore. I win about as much as I did before.",
-				"I won a farm once, from a man in Larkin. The deck was marked. I sold the place the same week.",
+				"I won a farm once, from a man in Larkin. The deck was marked. I sold the place right away.",
 				"I think about that one more than the others. He had three kids with him.",
 				"Ike asked around for me. The man works in a livery stable now. He never bought land again.",
 				"The farm's up for sale. It isn't cheap. I've got about two thirds of the price put away.",
-				"I'll have the rest by the last job. It's going in his name, and I don't plan to be there when he hears."
+				"I'll have the rest by the last raid. It's going in his name, and I don't plan to be there when he hears."
 			],
 			"idle": [
 				"Cut the deck for me, would you?",
@@ -84,8 +84,8 @@
 				"Is there any coffee left?",
 				"I've been up since five. It's a good time of day. Nobody talks."
 			],
-			"sunday": "I'm going to bed early. One hand with Walt first, and then I'm going to bed.",
-			"after": "A man in town told me all about our job this morning. He got most of it wrong. I let him."
+			"after": "A man in town told me all about our raid. He got most of it wrong. I let him.",
+			"before": "I'll play one hand of cards with Walt, and then I'm ready to go."
 		},
 		"Nell Ortega": {
 			"lines": [
@@ -111,10 +111,10 @@
 				"Don't drink from that one. It's for cleaning.",
 				"You've got soot on your face. Left side.",
 				"It's warm here if you want to sit down.",
-				"I've been up since yesterday. What day is it?"
+				"I've been up all night. The still's doing fine."
 			],
-			"sunday": "I'm letting the still go cold tonight so I can come along with everyone tomorrow.",
-			"after": "I got home and the still was cold and quiet. I didn't know what to do with myself."
+			"after": "The still was cold when we got back. I've lit it again.",
+			"before": "I'm letting the still go cold for this one, so I can come along with everyone."
 		},
 		"Otis Brandt": {
 			"lines": [
@@ -142,12 +142,12 @@
 				"Try it now.",
 				"How many screws do you need?"
 			],
-			"sunday": "I've cleaned everything we're taking. None of it's loaded. It's for people to look at.",
-			"after": "Somebody dropped a belt buckle on the way back last night. If anyone asks, I've got it."
+			"after": "Somebody dropped a belt buckle on the way back. If anyone asks, I've got it.",
+			"before": "I've cleaned everything we're taking. None of it's loaded. It's for people to look at."
 		},
 		"Kit Tully": {
 			"lines": [
-				"I write home every week. My mother thinks I look after horses for a living.",
+				"I write home a lot. My mother thinks I look after horses for a living.",
 				"It's true, too. I've just never told her whose horses they are.",
 				"She wants to come and see where I work. I've told her we're too busy until next year.",
 				"Mabel's helping me with the next letter. She says to put in one true thing, so I put in the food.",
@@ -171,8 +171,8 @@
 				"Can you hold this rope for a minute?",
 				"Is it nearly time to eat?"
 			],
-			"sunday": "I've picked the calm horses for tomorrow. The gray's staying here. He'd want to go first.",
-			"after": "All the horses are back, and there's one extra. I'm trying to find out whose it is."
+			"after": "All the horses are back, and there's one extra. I'm trying to find out whose it is.",
+			"before": "I've picked the calm horses for the raid. The gray's staying here. He'd want to go first."
 		},
 		"Delia Marsh": {
 			"lines": [
@@ -200,8 +200,8 @@
 				"Put that back exactly where it was.",
 				"I'd give you six dollars for that. Seven, because it's you."
 			],
-			"sunday": "If something has a name on it tomorrow, leave it there. I can't sell it, and I wouldn't want to.",
-			"after": "I've counted it three times and it's all there. The town's share went back before breakfast."
+			"after": "I've counted it three times and it's all there. The town's share has already gone back.",
+			"before": "If something has a name on it, leave it there. I can't sell it, and I wouldn't want to."
 		},
 		"Ike Ransom": {
 			"lines": [
@@ -209,7 +209,7 @@
 				"There was one called Gus. I must have robbed him nine times. He always asked how my back was.",
 				"He lost his route when the railroad came through. I never found out what happened to him.",
 				"Walt asked some of the other drivers about him. He's keeping bees, a day west of here.",
-				"I went to see Gus on my day off. He put his hands up, and then he made us coffee.",
+				"I rode out to see Gus. He put his hands up, and then he made us coffee.",
 				"There's a new poster of me up in Weller. Whoever drew it made me look seventy.",
 				"I went back to look at it in daylight. It's a fair likeness. That's what bothers me.",
 				"I've put something in my beard. Don't say anything about it.",
@@ -229,8 +229,8 @@
 				"The road's bad past the bend. It'll take longer today.",
 				"Help me get this tied down, will you?"
 			],
-			"sunday": "Say please tomorrow. I always have. People stay a lot calmer when you say please.",
-			"after": "Nobody got hurt last night, on either side. That's the only part I ever worry about."
+			"after": "Nobody got hurt, on either side. That's the only part I ever worry about.",
+			"before": "Say please when we get there. I always have. People stay a lot calmer when you say please."
 		},
 		"Mabel Rusk": {
 			"lines": [
@@ -258,8 +258,8 @@
 				"Read that back to me, slowly.",
 				"What's your name? No, your other name. Good."
 			],
-			"sunday": "Everybody needs to know their made-up name by tomorrow. I'll be asking at breakfast.",
-			"after": "A lady in town told me how terrible the robbers were. I agreed with her for ten minutes."
+			"after": "A lady in town told me how terrible the robbers were. I agreed with her for ten minutes.",
+			"before": "Everybody needs to know their made-up name before we leave. I'll be asking."
 		},
 		"Rufus Eads": {
 			"lines": [
@@ -267,7 +267,7 @@
 				"That's thirty years with a telegraph clicking next to my head. Nobody warned me.",
 				"I don't need to hear it, though. I rest a finger on it and feel the clicks.",
 				"I'm training somebody to take over from me one day. I haven't told them that part yet.",
-				"They learned the whole code in a week. It took me a winter. I said it took me a week, too.",
+				"They learned the whole code in ten days. It took me a winter. I said it took me ten days, too.",
 				"There's an operator in Cold River who signs off as M. We've talked on the wire for nine years.",
 				"We've never met. I don't know if M is a man or a woman. It never came up.",
 				"I haven't told M who I work for now. I said I'd changed employers.",
@@ -287,15 +287,15 @@
 				"My knees don't like this weather.",
 				"Give me a hand up, would you?"
 			],
-			"sunday": "I'll be listening in all day tomorrow. If the railroad knows we're coming, I'll know first.",
-			"after": "I've been reading the railroad's messages since six. They're all blaming each other."
+			"after": "I've been reading the railroad's messages. They're all blaming each other.",
+			"before": "I'll be listening in the whole time. If the railroad knows we're coming, I'll know first."
 		},
 		"Asa Merritt": {
 			"lines": [
 				"I used to blast tunnels. When the tunnel's through, they pay you and you go and find another one.",
 				"I've never been anywhere longer than a month. I don't unpack. It saves time.",
 				"Somebody's put my name over a coat hook by the door. I didn't know what to say, so I hung up my coat.",
-				"Walt asked if I was staying past this week's job. I said I'd see. I've already unpacked.",
+				"Walt asked if I was staying past the next raid. I said I'd see. I've already unpacked.",
 				"I've put a shelf up by my bed. I haven't had a shelf in years.",
 				"My last fuse burned too slowly and I don't know why. I don't like not knowing why.",
 				"It's not the powder. I tested a pinch from every keg yesterday. It must be the fuses.",
@@ -304,9 +304,9 @@
 				"They burn properly again. I should have checked the floor first. I'll know next time.",
 				"There was a rockslide on the road to the valley where I grew up. That was eleven years ago.",
 				"Nobody's ever cleared it. People carry their flour in over the rocks. My sister's one of them.",
-				"I could have that road open in a week. I'd need powder, a good drill and someone to help me haul.",
+				"I could have that road open in ten days. I'd need powder, a good drill and someone to help me haul.",
 				"Kit's offered to come and bring the horses. Otis says I can borrow his best drill.",
-				"I've told my sister we'll be there after the last job. I even said I might stay a while."
+				"I've told my sister we'll be there after the last raid. I even said I might stay a while."
 			],
 			"idle": [
 				"Stand back. Farther. That's it.",
@@ -316,68 +316,20 @@
 				"Cover your ears. I'm only testing.",
 				"Put the cigar out before you come in here."
 			],
-			"sunday": "I've packed half the powder I think we need. That usually turns out to be enough.",
-			"after": "I meant to leave straight after the job. I ended up making breakfast for everyone."
+			"after": "I meant to leave straight after the raid. I ended up cooking for everyone.",
+			"before": "I've packed half the powder I think we need. That usually turns out to be enough."
 		}
 	},
 	"player": [
 		{
 			"remark": [
 				{
-					"who": "Silas Boone",
-					"says": "You shuffle like somebody who's done it for money. You didn't learn that at home."
-				},
-				{
-					"who": "Nell Ortega",
-					"says": "You always sit where you can see the door. Silas does that too."
-				},
-				{
-					"who": "Mabel Rusk",
-					"says": "You looked at my face before you answered me. Card players all do that."
-				}
-			]
-		},
-		{
-			"remark": [
-				{
-					"who": "Walt Pruitt",
-					"says": "You drove those cattle past the wagon and not one of them bumped it. How do you do that?"
-				},
-				{
-					"who": "Kit Tully",
-					"says": "You had that rope on her before I'd even picked mine up. How many did you take, back then?"
-				},
-				{
-					"who": "Asa Merritt",
-					"says": "How do you sleep in the saddle like that? I tried it. I fell off."
-				}
-			]
-		},
-		{
-			"remark": [
-				{
-					"who": "Nell Ortega",
-					"says": "My father worked in the mines. You tap a wall before you lean on it, same as he does."
-				},
-				{
-					"who": "Delia Marsh",
-					"says": "You can tell real silver just by the weight. I still need a scale for that."
-				},
-				{
-					"who": "Ada Crane",
-					"says": "You're patient. I suppose you'd have to be, looking for gold."
-				}
-			]
-		},
-		{
-			"remark": [
-				{
 					"who": "Ike Ransom",
-					"says": "You came after me once, near Red Mesa. I sat in a flour barrel for a whole day."
+					"says": "I saw you shoot a can off a fence from the road. I'm glad you're on our side."
 				},
 				{
 					"who": "Rufus Eads",
-					"says": "Do you still read every wanted poster? I saw you stop and straighten one."
+					"says": "You clean that gun every evening. I can't hear you do it, but I can smell the oil."
 				},
 				{
 					"who": "Delia Marsh",
@@ -388,32 +340,32 @@
 		{
 			"remark": [
 				{
-					"who": "Walt Pruitt",
-					"says": "Somebody fixed the fence before I got up. That was you, wasn't it? Thanks."
+					"who": "Nell Ortega",
+					"says": "You tap on a safe before you touch the lock. My father did that with walls, in the mines."
 				},
 				{
-					"who": "Otis Brandt",
-					"says": "Good knots. Did you learn those on the ranch?"
+					"who": "Delia Marsh",
+					"says": "You open a safe and leave the papers in the same order. Most people make a mess."
 				},
 				{
-					"who": "Kit Tully",
-					"says": "I get up at five to feed the horses, and you've always done half of them already."
+					"who": "Ada Crane",
+					"says": "You're patient with a lock. My aunt would have given you a job."
 				}
 			]
 		},
 		{
 			"remark": [
 				{
-					"who": "Silas Boone",
-					"says": "You never ask what's wrong. You pour something and wait. It works on me every time."
+					"who": "Walt Pruitt",
+					"says": "You rode right past the wagon and my horses didn't even look up. How do you do that?"
 				},
 				{
-					"who": "Nell Ortega",
-					"says": "You're the first person here who's tried my whiskey and told me the truth about it."
+					"who": "Kit Tully",
+					"says": "You had that saddle on her before I'd even picked mine up. Who taught you that?"
 				},
 				{
-					"who": "Mabel Rusk",
-					"says": "You must have heard every sad story there is. I saw you not believe mine."
+					"who": "Asa Merritt",
+					"says": "How do you sleep in the saddle like that? I tried it. I fell off."
 				}
 			]
 		}
@@ -421,11 +373,11 @@
 	"firsts": {
 		"first_night": {
 			"who": "Ada Crane",
-			"says": "We kept things going while you were gone. Nothing went wrong."
+			"says": "There you are. We've got plenty of work to do."
 		},
 		"week_away": {
 			"who": "Ada Crane",
-			"says": "You've been gone a while. We managed, but it's good to have you back."
+			"says": "Good, you're here. Everybody wants to know what we do next."
 		},
 		"yard_ten": {
 			"who": "Walt Pruitt",
@@ -445,11 +397,11 @@
 		},
 		"midnight": {
 			"who": "Nell Ortega",
-			"says": "It's past midnight. You should get some sleep. I'm staying up with the still anyway."
+			"says": "The still's running and I've got stew on the stove. Pull up a chair if you like."
 		},
 		"early": {
 			"who": "Silas Boone",
-			"says": "You're up early. It's usually just me. There's coffee."
+			"says": "I'm always up at five. There's coffee if you want some."
 		}
 	},
 	"weather": [
@@ -483,7 +435,7 @@
 				5,
 				6
 			],
-			"says": "The evenings are getting longer. We can stay out another hour."
+			"says": "The evenings are getting longer. We can work another hour."
 		},
 		{
 			"month": [
@@ -500,7 +452,7 @@
 				7,
 				8
 			],
-			"says": "It's too hot to sleep inside. I'm taking my blanket out tonight."
+			"says": "It's too hot inside. I've moved my chair out under the trees."
 		},
 		{
 			"month": [

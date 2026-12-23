@@ -30,10 +30,11 @@ var banner: Banner
 var shown := []
 var bubble: Bubble
 var rooks: Rooks
+var near: Near
 
 
 func setup(_width: float) -> void:
-	W = 1500.0; tower_x = 800.0; ground = 604.0; base = 592.0; ts = 2.25; ps = 1.60; fs = 1.75; stand = 172.0; gap = 34.0; front0 = tower_x + 190.0
+	W = 1500.0; tower_x = 800.0; ground = 604.0; base = 592.0; ts = 2.25; ps = 1.60; front0 = tower_x + 190.0
 	back_pic = _canvas(); far = Node2D.new(); slow[0].add_child(far)
 	sky = _shade("vista", Vector2(-600, -1760), Vector2(2700, 2380)); (sky.material as ShaderMaterial).set_shader_parameter("origin", sky.position); far.add_child(sky)
 	town2 = Town.new(); town2.position = Vector2(tower_x + 262, 548); town2.scale = Vector2.ONE * 1.02; add_child(town2); town = Town.new(); town.position = Vector2(tower_x + 214, ground - 4); town.scale = Vector2.ONE * 1.5; add_child(town)
@@ -42,12 +43,10 @@ func setup(_width: float) -> void:
 	yard_back = Node2D.new(); add_child(yard_back); yard_front = Node2D.new(); add_child(yard_front)
 	add_child(Pal.shadow(Vector2(tower_x, base + 2), 330, 24, 0.75)); tower = Tower.new(); tower.position = Vector2(tower_x, base); tower.scale = Vector2.ONE * ts; tower.unit = 0.56; add_child(tower)
 	folk = Node2D.new(); add_child(folk); fx = Node2D.new(); add_child(fx)
-	halo = Pal.glow(Vector2.ZERO, 620, Color("ff9a45"), 0.0); fx.add_child(halo); great = Pal.fire(Vector2.ZERO, 1, 1, Color("ff9a3c")); great.visible = false; fx.add_child(great)
-	embers = _motes(70, 4.2, Vector2(14, 8), Vector2(120, 330), 3.0, 6.0, [Color("ffe9a8"), Color("cfe0a0"), Color("a9c286", 0.0)]); embers.preprocess = 0.0; embers.one_shot = true; embers.explosiveness = 0.92; embers.direction = Vector2(-0.12, -1); embers.spread = 62; embers.gravity = Vector2(6, 120); embers.damping_min = 30; embers.damping_max = 90; embers.emitting = false; fx.add_child(embers)        # banknotes
 	flies = _motes(16, 7.0, Vector2(560, 60), Vector2(3, 10), 0.9, 1.7, [Color(0.85, 1.0, 0.55, 0), Color(0.85, 1.0, 0.55, 0.75), Color(0.85, 1.0, 0.55, 0)]); flies.position = Vector2(420, 560); flies.spread = 180; flies.gravity = Vector2(0, -0.6); fx.add_child(flies)
 	beckon = Pal.glow(slot(0) + Vector2(0, -14), 58, Pal.EMBER, 0.0); fx.add_child(beckon)
 	plot = Plot.new(); plot.visible = false; var sites := Node2D.new(); add_child(sites); move_child(sites, tower.get_index()); sites.add_child(plot); banner = Banner.new(); banner.position = Vector2(1066, ground - 1); banner.visible = false; var signs := Node2D.new(); add_child(signs); move_child(signs, folk.get_index()); signs.add_child(banner); nudge = Nudge.new(); nudge.visible = false; fx.add_child(nudge); bubble = Bubble.new(); bubble.visible = false; fx.add_child(bubble)
-	var near := Near.new(); add_child(near)
+	near = Near.new(); add_child(near)
 	layers = [[town2, 0.92], [town, 1.0], [hill, 1.0], [glowlight, 1.0], [yard_back, 1.0], [yard_front, 1.0], [sites, 1.0], [signs, 1.0], [tower, 1.0], [folk, 1.0], [fx, 1.0], [near, 1.25]]
 	for l: Array in layers: l.append((l[0] as Node2D).position.x)
 	set_front(front0); set_lit(0.0)
@@ -65,10 +64,33 @@ func _canvas() -> Sprite2D:
 
 
 ## The part of the world the window shows, and how many pixels it covers.
+var frame := Rect2(0, 0, 1280, 720)
+var frame_px := Vector2i(1280, 720)
+var lens := Rect2(0, 0, 1280, 720)        # what the camera shows of it; the same, unless a raid goes on
 func fit(seen: Rect2, px: Vector2i) -> void:
+	var still := lens == frame; frame = seen; frame_px = px; if still: lens = frame
+	_aim()
+
+
+## The camera of a raid. It stays on the land, and never looks under the road.
+func look(at: Vector2, zoom: float) -> void:
+	var z := frame.size / zoom; lens = Rect2(Vector2(clampf(at.x - z.x / 2, X0 + 10.0, X1 - 10.0 - z.x), minf(at.y - z.y / 2, frame.end.y - z.y)), z) if zoom > 1.0005 else frame; near.right.visible = lens == frame; tower.close = zoom > 1.15; _aim()
+func middle() -> Vector2: return frame.get_center()
+
+
+## The sky and the far hills come nearer more slowly than what stands on the road, and pass by more slowly.
+func _aim() -> void:
+	var view := Rect2(lens.position + _jolt(), lens.size)
+	var s := frame.size.x / view.size.x; var sf := lerpf(1.0, s, 0.55); var z := frame.size / sf; var x := frame.get_center().x + (view.get_center().x - frame.get_center().x) * 0.45; var back := Rect2(Vector2(x - z.x / 2, 600.0 - z.y * (600.0 - view.position.y) / view.size.y), z)
+	if is_inside_tree(): get_viewport().canvas_transform = Transform2D(0.0, Vector2.ONE * s, 0.0, (frame.position - view.position * s) * scale + position * (1.0 - s))
 	for i in 2:
-		var part := 1.0 if i == 0 else 0.5; var v := slow[i]; v.size = Vector2i((Vector2(px) * part).ceil().max(Vector2(8, 8))); var k := Vector2(v.size) / seen.size
-		v.canvas_transform = Transform2D(0.0, k, 0.0, -seen.position * k); var pic: Sprite2D = [back_pic, dark_pic][i]; pic.position = seen.position; pic.scale = Vector2.ONE / k; v.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var v := slow[i]; var px := (Vector2(frame_px) * (1.0 if i == 0 else 0.5)).ceil().max(Vector2(8, 8)); if v.size != Vector2i(px): v.size = Vector2i(px)
+		var r := back if i == 0 else view; var k := px / r.size; v.canvas_transform = Transform2D(0.0, k, 0.0, -r.position * k); var pic: Sprite2D = [back_pic, dark_pic][i]; pic.position = view.position; pic.scale = view.size / px; v.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## From a place in the window to the place in the world that is seen there, and back.
+func through(p: Vector2) -> Vector2: return lens.position + (p - frame.position) * lens.size / frame.size
+func onto(p: Vector2) -> Vector2: return frame.position + (p - lens.position) * frame.size / lens.size
 
 
 func set_front(v: float) -> void: front = v; (dark.material as ShaderMaterial).set_shader_parameter("front", v - X0 - cam)
@@ -122,16 +144,15 @@ func set_talker(p: Person) -> void: bubble.who = p; bubble.visible = p != null
 
 ## The great fire goes out, and the dark comes back over the town.
 func go_dark() -> void:
-	embers.emitting = false; var s := 3.2 if motion else 0.1
-	if not shown.is_empty(): get_tree().create_timer(s * 0.5).timeout.connect(func() -> void: if not great.visible or great.scale.x < 20.0: tower.show_state(shown[0], 1.0, shown[1], false, shown[2]))
-	var t := create_tween().set_parallel(); t.tween_property(great, "scale", Vector2(4, 1), s * 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); t.tween_property(halo, "modulate:a", 0.0, s * 0.5); t.tween_method(set_lit, 1.0, 0.0, s * 0.8); t.tween_method(set_front, W + 260.0, front0, s).set_trans(Tween.TRANS_SINE)
+	var s := 3.2 if motion else 0.1
+	if not shown.is_empty(): get_tree().create_timer(s * 0.5).timeout.connect(func() -> void: tower.show_state(shown[0], 1.0, shown[1], false, shown[2]))
+	var t := create_tween().set_parallel(); t.tween_method(set_lit, 1.0, 0.0, s * 0.8); t.tween_method(set_front, W + 260.0, front0, s).set_trans(Tween.TRANS_SINE)
 	for i in 24: t.tween_callback(town.set_lit.bind(23 - i)).set_delay(s * (0.15 + 0.03 * i))
-	t.chain().tween_callback(func() -> void: great.visible = false)
 
 
 ## The great fire already burning, for the title.
 func show_lit(on: bool, w: Dictionary, n: int, stage: int) -> void:
-	shown = [w.silhouette, stage, n]; tower.show_state(w.silhouette, 1.0 if on else 0.0, stage, false, n); great.visible = false; halo.modulate.a = 0.0; embers.emitting = false
+	shown = [w.silhouette, stage, n]; tower.show_state(w.silhouette, 1.0 if on else 0.0, stage, false, n);
 	(sky.material as ShaderMaterial).set_shader_parameter("moon", Vector2(1150, 366) if on else Vector2(560, 372)); slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE        # leave room for the name
 	set_front(W + 260.0 if on else front0); set_lit(1.0 if on else 0.0); town.set_lit(24 if on else 0)
 
@@ -329,6 +350,7 @@ class Hill extends Art:
 
 ## Dark shapes close to the eye, to give the picture depth.
 class Near extends Relief:
+	var right := Relief.new()        # out of the way when a raid comes past the town
 	func _init() -> void:
 		var c0 := Color("1c0e0d"); var c1 := Color("261311"); var c2 := Color("371d18"); var edge := func(x: float) -> float: return 700.0 - 46.0 * pow(clampf(absf(x - 640.0) / 700.0, 0.0, 1.6), 2.2) + 4.0 * sin(x * 0.03)
 		var back := func(x: float) -> float: return edge.call(x) - 15.0 - 6.0 * sin(x * 0.011 + 2.0)
@@ -338,8 +360,10 @@ class Near extends Relief:
 		for i in 210:
 			if Pal.hash1(floorf(i / 4.0) * 3.1) < 0.42: continue
 			var x := X0 + i * 11.0 + 7.0 * Pal.hash1(i * 1.3); var y: float = edge.call(x) + 3; var h := 9.0 + 20.0 * Pal.hash1(i * 2.9); var l := 9.0 * (Pal.hash1(i * 4.1) - 0.45); flat(Vector2(x - 1.7, y), Vector2(x + 1.7, y), Vector2(x + l, y - h), c1)
-		for q: Array in [[-128, 300], [-230, 380], [1424, 330], [1540, 300]]: cactus(Vector2(q[0], 740), q[1], c1, c0)
+		for q: Array in [[-128, 300], [-230, 380]]: cactus(Vector2(q[0], 740), q[1], c1, c0)
 		done()
+		for q: Array in [[1424, 330], [1540, 300]]: right.cactus(Vector2(q[0], 740), q[1], c1, c0)
+		add_child(right.done())
 
 
 ## Four stakes, a rope and a small sign: room for one more station.

@@ -1,8 +1,8 @@
 # Twelve Riders
 
-An idle game set in the Old West. A railroad blames your gang for a payroll robbery it staged itself. Build up a hideout, find eleven people, and rob one target a week until you can prove it.
+An idle game set in the Old West. A railroad blames your gang for a payroll robbery it staged itself. Build up a hideout, find eleven people, and rob twelve targets until you can prove it.
 
-![A hideout with all twenty businesses, and the payroll train](docs/hideout.png)
+![A hideout with fourteen businesses, and the next target](docs/hideout.png)
 
 **This is an early test version.** It is single player: the gang is played by the computer. Online gangs are planned for later.
 
@@ -17,11 +17,13 @@ It needs 64-bit Windows 10 or 11.
 ## What to do
 
 - Click the strongbox for your first cash, then upgrade the crowbar. The bar at the bottom always says what to do next.
-- Open businesses. They keep earning while the game is closed.
-- Open **Gang**, then **Job**, to plan the week's heist: pick one of three ways to do it and choose three people.
-- The job happens on Sunday at 8 pm. To see it sooner, open Settings and use the playtest buttons to skip ahead.
+- Open businesses to earn more, and meet the people who join your gang.
+- Open **Raid** and spend cash on Guns, Tools and Horses. When all three bars are full, start the raid.
+- Each raid you win pays cash, raises your income for good and opens the next target. Go back to old targets for a second and third star.
+- Finish goals along the way and collect what they pay.
+- Pick a class: Gunslinger, Safecracker or Rider. Each is a little better at one thing, and you can change it at any time.
 
-![The gang leaves the train with the money](docs/heist.png)
+![The gang blows the safe on the payroll train](docs/raid.png)
 
 F11 switches full screen. Settings, "View" turns the game into a slim strip along the bottom of the desktop.
 

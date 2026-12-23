@@ -15,7 +15,7 @@ var seen := -1
 
 func setup(m: Control) -> void:
 	main = m; game = m.game; ev = game.feature("events"); vista = m.vista; vista.fx.add_child(visitor); vista.fx.move_child(visitor, 0); sign_.visible = false; sign_.z_index = 4; vista.fx.add_child(sign_)
-	line = m._shadowed(Kit.text("", 13, Pal.MUTED)); line.position = Vector2(80, 82); m.hud.add_child(line); offer = Offer.new(); offer.position = Vector2(24, 112); m.add_child(offer); offer.chose.connect(func(i: int) -> void: _take(i)); seen = ev.serial if ev.now.is_empty() else -1
+	line = m._shadowed(Kit.text("", 14, Pal.MUTED)); line.position = Vector2(80, 82); m.hud.add_child(line); offer = Offer.new(); offer.position = Vector2(24, 112); m.add_child(offer); offer.chose.connect(func(i: int) -> void: _take(i)); seen = ev.serial if ev.now.is_empty() else -1
 
 
 ## The sign is up and asks to be seen.

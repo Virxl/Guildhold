@@ -2,17 +2,14 @@
 	"experience": 2,
 	"here_seconds": 300,
 	"fresh_factor": 2.0,
-	"first_count": 3,
 	"wide_level": 25,
 	"deep_level": 100,
-	"night_factor": 1.5,
 	"words": {
 		"perks": "Perks",
 		"head": "%d experience to spend. Each move earns %d.",
 		"to_spend": "%d experience to spend",
 		"next": "%d experience saved. Moving the hideout earns more.",
-		"fresh": "A good start: %d more minutes at twice the income",
-		"night": "First night: %s away at half as much again",
+		"fresh": "Double income after a move: %d more minutes",
 		"level": "Level %d of %d",
 		"learn": "Get it",
 		"more": "Improve",
@@ -31,8 +28,8 @@
 		"lose_all": "All business levels and your cash",
 		"lose_some": "Most business levels and your cash",
 		"keep": "You keep",
-		"keep_all": "Gear, gold bars, raids, gang and the job",
-		"keep_perks": "Perks, gear, gold bars, raids, gang and the job",
+		"keep_all": "Your raids, stars, gang and training",
+		"keep_perks": "Your raids, stars, gang, training and perks",
 		"gain": "You gain",
 		"gain_all": "+%d%% income for good, and %d experience",
 		"start": "You start with",
@@ -47,23 +44,246 @@
 		"pick_two": "Pick two plans. The hideout moves when you pick the second."
 	},
 	"lines": [
-		{"id": "yard", "name": "At the hideout", "for": "Suits you if you look in several times a day."},
-		{"id": "away", "name": "Time away", "for": "Suits you if you leave the hideout alone for a day or more."},
-		{"id": "stations", "name": "Businesses", "for": "Suits you if you like planning which businesses to build up."}
+		{
+			"id": "yard",
+			"name": "Hideout",
+			"for": "Helps after a move and with small jobs."
+		},
+		{
+			"id": "away",
+			"name": "Raids",
+			"for": "Helps with raids, clicks and small jobs."
+		},
+		{
+			"id": "stations",
+			"name": "Businesses",
+			"for": "Raises business income and keeps more when you move."
+		}
 	],
 	"perks": [
-		{"id": "fresh", "line": "yard", "opens": 0, "price": [2, 3, 4], "value": [0, 10, 20, 40], "name": "A good start", "says": "For your first %s minutes at the hideout after a move, it makes twice as much."},
-		{"id": "first", "line": "yard", "opens": 0, "price": [2, 3, 4], "value": [0, 10, 25, 45], "name": "First raids", "says": "When you go on raids, the first three earn %s%% more."},
-		{"id": "start", "line": "yard", "opens": 4, "price": [3, 5], "value": [2, 2.5, 3.5], "name": "Cash set aside", "says": "You start a new hideout with %s hours of cash."},
-		{"id": "quick", "line": "yard", "opens": 12, "price": [3, 5], "value": [0, 150, 300], "name": "Shorter breaks", "says": "While you are at the hideout, raids are ready %s%% faster."},
-		{"id": "night", "line": "away", "opens": 0, "price": [2, 3, 4], "value": [0, 1, 2, 4], "name": "A strong first night", "one": "After a move, your first hour away makes half as much again.", "says": "After a move, your first %s hours away make half as much again."},
-		{"id": "long", "line": "away", "opens": 0, "price": [2, 3, 4], "value": [0, 3, 6, 11], "name": "Longer trips", "says": "After two hours away, each hour counts %s%% more."},
-		{"id": "room", "line": "away", "opens": 4, "price": [2, 3, 4], "value": [6, 7, 8, 9], "name": "Room for more raids", "says": "Up to %s raids can wait for you."},
-		{"id": "full", "line": "away", "opens": 12, "price": [4, 6], "value": [24, 25, 27], "name": "Room to be late", "says": "The hideout runs at full speed for %s hours without you."},
-		{"id": "keep", "line": "stations", "opens": 0, "price": [2, 3, 4], "value": [0, 5, 10, 20], "name": "Keep some levels", "says": "Every business keeps %s%% of its levels when you move."},
-		{"id": "wide", "line": "stations", "opens": 0, "price": [2, 3, 4], "value": [0, 0.1, 0.2, 0.35], "name": "Many businesses", "says": "The whole hideout makes %s%% more for each business at level 25 or higher."},
-		{"id": "deep", "line": "stations", "opens": 4, "price": [2, 3, 4], "value": [0, 3, 6, 9], "name": "A few big ones", "says": "Every business at level 100 or higher makes %s%% more."},
-		{"id": "built", "line": "stations", "opens": 12, "price": [4, 6], "value": [0, 1, 2], "name": "Bring them along", "one": "Your newest business stays open when you move.", "says": "Your %s newest businesses stay open when you move."},
-		{"id": "second", "line": "stations", "opens": 0, "rebuilds": 20, "price": [10], "value": [1, 2], "name": "Two plans at once", "says": "You pick %s plans at each move."}
+		{
+			"id": "fresh",
+			"line": "yard",
+			"opens": 0,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				10,
+				20,
+				40
+			],
+			"name": "Double income after a move",
+			"says": "After a move, your hideout makes twice as much for the first %s minutes you play."
+		},
+		{
+			"id": "first",
+			"line": "yard",
+			"opens": 0,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				10,
+				25,
+				45
+			],
+			"name": "Better small jobs",
+			"says": "Small jobs pay %s%% more."
+		},
+		{
+			"id": "start",
+			"line": "yard",
+			"opens": 4,
+			"price": [
+				3,
+				5
+			],
+			"value": [
+				2,
+				2.5,
+				3.5
+			],
+			"name": "More cash after a move",
+			"says": "You start a new hideout with cash worth %s hours of income."
+		},
+		{
+			"id": "quick",
+			"line": "yard",
+			"opens": 12,
+			"price": [
+				3,
+				5
+			],
+			"value": [
+				0,
+				25,
+				50
+			],
+			"name": "Faster small jobs",
+			"says": "While you play, small jobs are ready %s%% faster."
+		},
+		{
+			"id": "night",
+			"line": "away",
+			"opens": 0,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				10,
+				20,
+				35
+			],
+			"name": "Better paid raids",
+			"says": "Raids pay %s%% more cash."
+		},
+		{
+			"id": "long",
+			"line": "away",
+			"opens": 0,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				25,
+				50,
+				100
+			],
+			"name": "Better clicks",
+			"says": "Each click on the strongbox earns %s%% more."
+		},
+		{
+			"id": "room",
+			"line": "away",
+			"opens": 4,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				6,
+				7,
+				8,
+				9
+			],
+			"name": "Room for more small jobs",
+			"says": "You can have up to %s small jobs ready at once."
+		},
+		{
+			"id": "full",
+			"line": "away",
+			"opens": 12,
+			"price": [
+				4,
+				6
+			],
+			"value": [
+				0,
+				3,
+				6
+			],
+			"name": "Stronger on raids",
+			"says": "Your Guns, Tools and Horses are %s%% higher."
+		},
+		{
+			"id": "keep",
+			"line": "stations",
+			"opens": 0,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				5,
+				10,
+				20
+			],
+			"name": "Keep some levels",
+			"says": "Every business keeps %s%% of its levels when you move."
+		},
+		{
+			"id": "wide",
+			"line": "stations",
+			"opens": 0,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				0.1,
+				0.2,
+				0.35
+			],
+			"name": "More for many businesses",
+			"says": "The whole hideout makes %s%% more for each business at level 25 or higher."
+		},
+		{
+			"id": "deep",
+			"line": "stations",
+			"opens": 4,
+			"price": [
+				2,
+				3,
+				4
+			],
+			"value": [
+				0,
+				3,
+				6,
+				9
+			],
+			"name": "More for big businesses",
+			"says": "Every business at level 100 or higher makes %s%% more."
+		},
+		{
+			"id": "built",
+			"line": "stations",
+			"opens": 12,
+			"price": [
+				4,
+				6
+			],
+			"value": [
+				0,
+				1,
+				2
+			],
+			"name": "Keep your newest businesses",
+			"one": "Your newest business stays open when you move.",
+			"says": "Your %s newest businesses stay open when you move."
+		},
+		{
+			"id": "second",
+			"line": "stations",
+			"opens": 0,
+			"rebuilds": 20,
+			"price": [
+				10
+			],
+			"value": [
+				1,
+				2
+			],
+			"name": "Two plans at once",
+			"says": "You pick %s plans at each move."
+		}
 	]
 }

@@ -3,12 +3,17 @@ class_name Tower extends Art
 
 const TOPS := {train = 62.0, bank = 82.0, coach = 58.0, bridge = 104.0, boat = 84.0, mine = 106.0}
 ## Where the safe is, and so where it blows.
-const MOUTHS := {train = Vector2(55, -17), bank = Vector2(0, -15), coach = Vector2(2, -26), bridge = Vector2(38, -68), boat = Vector2(6, -22), mine = Vector2(40, -14)}
+const MOUTHS := {train = Vector2(55, -17), bank = Vector2(0, -15), coach = Vector2(2, -26), bridge = Vector2(27, -54), boat = Vector2(6, -22), mine = Vector2(40, -14)}
 var shape := "train"
 var built := 0.0          # 0 to 1: how much is ready
 var grade := 0            # 0 to 10
 var finished := false     # blown open
 var seed_ := 1.0
+var close := false: set = _close        # seen from near by, soft edges would be a blur
+func _close(on: bool) -> void: if on != close: close = on; queue_redraw()
+func line(x1: float, y1: float, x2: float, y2: float, c: Color, w := 2.0) -> void: draw_line(Vector2(x1, y1), Vector2(x2, y2), c, w, not close)
+func dot(x: float, y: float, r: float, c: Color) -> void: draw_circle(Vector2(x, y), r, c, true, -1.0, not close)
+func ring(x: float, y: float, r: float, c: Color, w := 2.0, a := 0.0, b := TAU) -> void: draw_arc(Vector2(x, y), r, a, b, 28 if not close else 48, c, w, not close)
 var hoist: Hoist
 var lamps: Node2D
 
@@ -195,8 +200,9 @@ func _gear() -> void:
 	var x0 := {train = 100.0, bank = 62.0, coach = 36.0, bridge = 84.0, boat = 96.0, mine = 68.0}[shape] as float
 	if built >= 0.12: crate(x0 - 4, 6, 15, 10); sign_text("TNT", x0 + 3.5, 1.4, 11, 5.0, Color("7a1f14"))
 	if built >= 0.30: barrel(x0 + 18, 6.5, 0.95); line(x0 + 18, -5, x0 + 23, -9, Color("d9c08c"), 0.9)
-	if built >= 0.48: crate(x0 - 1, -4, 11, 7.6, Color("a87a50"))
-	for i in 3: box(x0 + 1.4 + i * 2.6, -15.4, 1.8, 4.2, Color("b23c28"))
+	if built >= 0.48:
+		crate(x0 - 1, -4, 11, 7.6, Color("a87a50"))
+		for i in 3: box(x0 + 1.4 + i * 2.6, -15.4, 1.8, 4.2, Color("b23c28"))
 	if built >= 0.64: ring(x0 + 32, 3.4, 4.2, Color("d9c08c"), 1.5); ring(x0 + 32, 2.6, 4.0, Color("b99c66"), 1.3); line(x0 + 36, 3, x0 + 41, 6, Color("d9c08c"), 1.2)
 	if built >= 0.80: line(x0 + 34, 5, x0 + 34, -9, Pal.WOOD_L, 2.0); line(x0 + 58, 5, x0 + 58, -9, Pal.WOOD_L, 2.0); line(x0 + 32, -8, x0 + 60, -8, Pal.WOOD_L, 2.0); horse(x0 + 48, 7, 0.96, Color("7a4a30"), -1)
 

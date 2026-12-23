@@ -1,7 +1,7 @@
 class_name Person extends Node2D
 ## One small outlaw. The parts are drawn once; only their positions move.
 
-enum Job {WALK, HAMMER, HAUL, REST, CLIMB, GREET}
+enum Job {WALK, HAMMER, HAUL, REST, GREET}
 var job := Job.REST
 var who := ""
 var cloak := Color.WHITE
@@ -18,7 +18,9 @@ var flame: Sprite2D
 
 
 class Part extends Art:
-	var kind := ""; var c := Color.WHITE; var look := {}; var clasp := Pal.EMBER; var masked := false; var fine := false        # fine is for pictures; in the yard a face is a few pixels wide
+	var kind := "": set = _kind
+	func _kind(k: String) -> void: if k != kind: kind = k; queue_redraw()
+	var c := Color.WHITE; var look := {}; var clasp := Pal.EMBER; var masked := false; var fine := false        # fine is for pictures; in the yard a face is a few pixels wide
 	func _init(k := "", col := Color.WHITE) -> void: kind = k; c = col
 	# true shapes instead of soft-edged ones, so a face is as sharp close up as from far away
 	func dot(x: float, y: float, r: float, col: Color) -> void:
@@ -32,6 +34,15 @@ class Part extends Art:
 			"leg": poly([-1.5, 0, 1.5, 0, 1.35, 3.0, -1.35, 3.0], Color("3f4757")); poly([-1.6, 2.4, 1.6, 2.4, 1.5, 4.5, 3.4, 5.4, 3.4, 6.3, -1.2, 6.3, -1.7, 6.3], Color("4a2c1c")); line(-1.6, 2.6, 1.6, 2.6, Color("7a4e30"), 0.7); dot(-2.1, 5.4, 0.45, Color("d8b46a"))
 			"arm": _sleeve(); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
 			"hammer": _sleeve(); line(-1, 7, 7.5, 7.5, Pal.WOOD_L, 1.6); box(6, 4.6, 3, 6, Pal.STONE_L)
+			"gun": _sleeve(); poly([-0.9, 6.6, 1.3, 6.6, 1.1, 9.4, -0.9, 9.4], Color("5a3520")); box(-0.9, 8.6, 1.9, 6.4, Color("33302f")); box(-0.9, 8.6, 0.6, 6.4, Color("8d8781")); box(-1.3, 9.0, 2.7, 2.2, Color("4a4544")); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
+			"rifle": line(-3.4, 12.0, -0.6, 3.0, Color("6a4028"), 2.2); line(-1.4, 5.6, 4.4, -13.0, Color("3a3536"), 1.4)
+			"match": _sleeve(); line(0.6, 7.6, 3.4, 10.4, Color("e8d6ae"), 0.7); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
+			"hat":        # their own hat, waved in the air
+				_sleeve(); draw_set_transform(Vector2(0.4, 6.4), PI, Vector2.ONE * 0.92)
+				if look.get("bare", 0) == 3: _stetson(Color("9a7146"), Color("bd9462"), Color("4b2d1c"), 1.12)
+				else: _stetson(Color("35292a"), Color("4d3c3b"), clasp.lerp(Color("c9a35e"), 0.6), 1.0)
+				draw_set_transform(Vector2.ZERO); dot(0, 7.5, 1.15, Pal.SKINS[look.get("skin", 1)])
+			"keg": barrel(0, 5, 0.92, Color("9a4a34")); box(-3.6, -2.6, 7.2, 4.0, Color("ead3a2")); sign_text("TNT", 0, 1.0, 6.4, 3.8, Color("7a1f14"))
 			"crate": crate(-6, -1, 12, 9, Color("a87a50"))
 			"sack": poly([-5.4, -2, -6.2, -5.4, -4.2, -9.0, -1.4, -10.2, -2.2, -12.4, 2.2, -12.4, 1.4, -10.2, 4.2, -9.0, 6.2, -5.4, 5.4, -2], Color("cdb488")); poly([1.4, -10.2, 4.2, -9.0, 6.2, -5.4, 5.4, -2, 1.6, -2, 2.6, -6], Color("a88e62")); line(-1.7, -10.3, 1.7, -10.3, Color("6b4a2c"), 0.8); line(-1.6, -7.6, 1.4, -7.6, Color("5d4a2a"), 0.7); line(-1.6, -5.9, 1.4, -5.9, Color("5d4a2a"), 0.7); line(-1.6, -4.2, 1.4, -4.2, Color("5d4a2a"), 0.7); line(-0.1, -8.6, -0.1, -3.2, Color("5d4a2a"), 0.6)
 			"lantern": line(-1.0, 0.9, 0, 0, Pal.WOOD_L, 0.45); line(0, 0, 1.0, 0.9, Pal.WOOD_L, 0.45); poly([-1.9, 2.1, -0.9, 0.8, 0.9, 0.8, 1.9, 2.1], Color("3d3a48")); box(-1.6, 2.1, 3.2, 3.9, c.lerp(Color("7a4a24"), 0.25)); poly([-0.95, 5.8, -0.75, 4.1, 0.0, 2.6, 0.75, 4.1, 0.95, 5.8], c.lightened(0.55)); line(-1.6, 2.1, -1.6, 6.0, Color("3d3a48"), 0.4); line(1.6, 2.1, 1.6, 6.0, Color("3d3a48"), 0.4); box(-2.0, 5.9, 4.0, 0.75, Color("3d3a48"))
@@ -146,13 +157,44 @@ func setup(name_: String, col: Color, fire_col: Color, i: int, look := {}) -> Pe
 	return self
 
 
+## One frame of a raid: what somebody does with their arms and legs. sit is for the saddle.
+var arm2: Part
+var kick := 0.0            # a shot throws the arm back
+func pose(k: String, d: float, sit := false) -> void:
+	t += d; kick = move_toward(kick, 0.0, d * 3.2); var w := 0.0; var a := 0.1 * sin(t); var y := 0.35 * sin(t * 1.6); var lean := 0.0; var long := 1.0; var spread := 0.0
+	match k:
+		"run", "haul": w = sin(t * 15.0) * 0.85; y = -absf(cos(t * 15.0)) * 1.5; a = -w * 0.8 if k == "run" else -0.85; lean = 0.12
+		"climb": w = sin(t * 11.0) * 0.5; a = -2.7 + w * 0.5; lean = 0.04
+		"reins": a = -1.12 + 0.12 * sin(t * 14.0); lean = 0.10
+		"aim": a = -2.85 + kick; long = 1.12
+		"flee": w = sin(t * 17.0) * 0.9; y = -absf(cos(t * 17.0)) * 1.5; a = -2.42 + 0.16 * sin(t * 17.0); long = 1.28; lean = 0.10
+		"up": a = -2.42 + 0.07 * sin(t * 9.0); long = 1.28
+		"cheer": a = -2.55 + 0.42 * sin(t * 10.0); long = 1.2
+		"hat": a = -2.30 + 0.32 * sin(t * 7.0); long = 1.4
+		"give": a = -1.7; long = 1.1
+		"kneel": y = 3.2; spread = 1.0; a = -0.9; lean = 0.14
+		"duck": y = 4.0; spread = 1.05; a = -2.5; lean = 0.20
+	var both := k in ["up", "duck", "flee"]
+	if both and arm2 == null: arm2 = Part.new("arm", cloak); arm2.look = (arm as Part).look; add_child(arm2); move_child(arm2, body.get_index())
+	if arm2: arm2.visible = both; arm2.rotation = -a; arm2.scale.y = long; arm2.position = Vector2(-2.5, -15.5 + y)
+	body.position.y = y; arm.position.y = -15.5 + y; arm.rotation = a; arm.scale.y = long; legs[0].visible = not sit; legs[0].rotation = w + spread; legs[1].rotation = -0.5 if sit else -w - spread; rotation = lean * signf(scale.x)
+## What is in their hand: "arm" for nothing, or "gun", "match", "hat". A hat that is waved is not on the head.
+func hold(k: String) -> void:
+	(arm as Part).kind = k; var look: Dictionary = (body as Part).look
+	if (k == "hat") != look.has("bare"):
+		look = look.duplicate(); (body as Part).look = look
+		if k == "hat": look.bare = look.get("hat", 0); look.hat = 0
+		else: look.hat = look.bare; look.erase("bare")
+		body.queue_redraw()
+
+
 ## Scarves up for a job, and down again.
 func mask(on: bool) -> void:
 	if (body as Part).masked != on: (body as Part).masked = on; body.queue_redraw()
 
 
-## What they carry: a crate held in front, or a sack over the shoulder.
-func carry(what: String) -> void: (load_ as Part).kind = what; load_.position = Vector2(7.4, -7.4) if what == "crate" else Vector2(-6.4, -7.6); load_.rotation = 0.0 if what == "crate" else -0.16; load_.show_behind_parent = what == "sack"; load_.queue_redraw()
+## What they carry: a crate or a keg held in front, or a sack over the shoulder.
+func carry(what: String) -> void: (load_ as Part).kind = what; load_.position = Vector2(7.4, -7.4) if what != "sack" else Vector2(-6.4, -7.6); load_.rotation = 0.0 if what != "sack" else -0.16; load_.show_behind_parent = what == "sack"
 
 
 func set_job(j: Job) -> void:

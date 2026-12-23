@@ -11,8 +11,8 @@ func _ready() -> void:
 		if only != "" and only != str(w): continue
 		await wait(0.4); await snap("w%d" % w)
 	if only == "job" or only == "":
-		v.set_yard(8, true); v.set_week(c.weeks[0], 0, 1.0, 6); v.play_lighting(c.weeks[0], 0, 6); v.hurry(); var at := 0.0
-		for s: float in [0.6, 2.0, 4.0, 4.35, 4.7, 5.4, 7.0]: await wait(s - at); at = s; await snap("job%d" % int(s * 10))
+		v.set_yard(8, true); v.set_week(c.weeks[0], 0, 1.0, 6); v.play_raid(c.weeks[0], 0, 1); var at := 0.0
+		for s: float in [3.0, 5.2, 12.5, 14.8, 21.0, 25.0, 28.0]: await wait(s - at); at = s; await snap("job%d" % int(s * 10))
 	print("DONE"); get_tree().quit()
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func snap(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % n)

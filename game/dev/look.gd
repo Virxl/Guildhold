@@ -10,10 +10,10 @@ func _ready() -> void:
 		await _save(v, s[0]); v.queue_free()
 	for s in 6:
 		var v := _view(); var w := World.new(); w.scale = Vector2(2, 2); v.add_child(w); w.setup(1920); w.set_yard(9 + s * 2, true); w.set_people(_folk(content)); w.tower.show_state(["train", "bank", "coach", "bridge", "boat", "mine"][s], 1, 4 + s, true, s)
-		w.sky.material.set_shader_parameter("land", float(s % 3)); w.town.setup(W_(w), s, s % 3); w.set_lit(1); w.set_front(2400); w.great.visible = true; w.great.position = Vector2(w.tower_x, w.base) + w.tower.mouth() + Vector2(0, 12); w.great.scale = Vector2(20, 22) / 4.0; w.embers.position = w.great.position - Vector2(0, 12); w.embers.emitting = true; w.embers.preprocess = 2.0; w.halo.position = w.great.position; w.halo.modulate.a = 0.36
+		w.sky.material.set_shader_parameter("land", float(s % 3)); w.town.setup(W_(w), s, s % 3); w.set_lit(1); w.set_front(2400)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		w.town.set_lit(30); w._families()
+		w.town.set_lit(30)
 		for i in 25: w._process(0.1)
 		await _save(v, "d_lit_%d" % s); v.queue_free()
 	get_tree().quit()

@@ -13,7 +13,7 @@ var veil := ColorRect.new()
 var cast: Array = []                # the characters there are, null where there is room
 var slot := 0                       # the one being made
 var keep := false                   # an older hideout without a face: make the character, keep the hideout
-var looks: Array[Dictionary] = []   # the six to choose from
+var looks: Array[Dictionary] = []   # the three to choose from
 var picked := 0
 var littles: Array[Little] = []
 var name_edit: LineEdit
@@ -90,11 +90,12 @@ func _card(i: int, x: float) -> Button:
 	var floor_ := Kit.Ledge.new(); floor_.position = Vector2(0, 178); floor_.size = Vector2(264, 18); stand.add_child(floor_)
 	var pic := Person.Portrait.new(Vector2(264, 196), 5.4, Vector2(134, 182)); pic.size = Vector2(264, 196); stand.add_child(pic); pic.show_person(Person.new().setup("", Pal.CLOAKS[g.me.cloak], fire, 0, {skin = g.me.skin, hair = g.me.hair, tint = g.me.tint, hat = g.me.hat, beard = g.me.beard}), 0.6, false)
 	var rim := Control.new(); rim.size = Vector2(264, 196); rim.mouse_filter = MOUSE_FILTER_IGNORE; rim.draw.connect(func() -> void: rim.draw_rect(Rect2(Vector2(1, 1), rim.size - Vector2(2, 2)), Kit.PRINT, false, 2.0)); stand.add_child(rim)
-	v.add_child(Kit.gap(0, 3)); var days := g.today() - int(floorf((g.last_seen + float(Time.get_time_zone_from_system().bias) * 60.0) / 86400.0))
+	v.add_child(Kit.gap(0, 3))
 	v.add_child(Kit.text(g.me.name if g.made else words.title.unnamed, 25, Kit.PRINT, "serif")); var was := Kit.row(7); was.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(was)
-	if g.made: was.add_child(Kit.Mark.new(words.maker.trades[g.me.trade].emblem, Color("6b2d1c"), 19))
-	was.add_child(Kit.text(words.maker.trades[g.me.trade].name if g.made else words.title.unnamed_help, 16, Kit.PRINT))
-	v.add_child(Kit.gap(0, 1)); v.add_child(Kit.text(words.title.week % [g.week_n + 1, g.week_info().tower], 14, Kit.PRINT_2)); v.add_child(Kit.text(words.title.today if days <= 0 else (words.title.yesterday if days == 1 else words.title.days % days), 14, Kit.PRINT_2))
+	if g.made: was.add_child(Kit.Mark.new(words.maker.classes[g.me.role].emblem, Color("6b2d1c"), 19))
+	was.add_child(Kit.text(words.maker.classes[g.me.role].name if g.made else words.title.unnamed_help, 16, Kit.PRINT))
+	var raid: Raid = g.feature("raid"); var stars := raid.all_stars(); v.add_child(Kit.gap(0, 1)); v.add_child(Kit.text(Hud.words.title.next % g.week_info(raid.target()).tower, 15, Kit.PRINT_2))
+	if stars > 0: var h_ := Kit.row(6); h_.mouse_filter = MOUSE_FILTER_IGNORE; h_.add_child(Kit.Mark.new("star", Color("8a5a1c"), 17)); h_.add_child(Kit.text(Hud.words.title.star if stars == 1 else Hud.words.title.stars % stars, 15, Kit.PRINT_2)); v.add_child(h_)
 	var fill := Kit.gap(); fill.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(fill); var h := Kit.row(8); h.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(h)
 	var b := Kit.button(words.title.play if g.made else words.title.finish, "print", 16); b.custom_minimum_size.y = 42; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(act); h.add_child(b); var d := Kit.button(words.title.delete, "note", 14); d.pressed.connect(func() -> void: _sure(i)); h.add_child(d); return b
 
@@ -130,45 +131,45 @@ func _sure(i: int) -> void:
 
 # ---- who are you?
 
-## Six little people to choose from, one for each old trade. Shuffle gives all of them a new look.
+## Three little people to choose from, one for each class. Shuffle gives all of them a new look.
 func shuffle(first_time := false) -> void:
 	var r := RandomNumberGenerator.new(); r.randomize(); looks.clear(); var skins := range(Pal.SKINS.size()); var hairs := range(1, 7); var cloaks := range(12)
 	for a: Array in [skins, hairs, cloaks]: a.shuffle()
-	for i in 6: looks.append({trade = i, skin = skins[i], hair = hairs[i], tint = r.randi_range(0, 6 if r.randf() < 0.8 else 7), hat = [1, 3, 1, 3, 2, 4][r.randi() % 6] if r.randf() < 0.8 else 0, beard = r.randi_range(1, 2) if r.randf() < 0.35 else 0, cloak = cloaks[i], flame = r.randi_range(0, 11)})
-	if first_time: who = {name = words.names.given[r.randi() % words.names.given.size()], company = ""}; picked = r.randi() % 6
+	for i in 3: looks.append({role = i, skin = skins[i], hair = hairs[i], tint = r.randi_range(0, 6 if r.randf() < 0.8 else 7), hat = [1, 3, 1, 3, 2, 4][r.randi() % 6] if r.randf() < 0.8 else 0, beard = r.randi_range(1, 2) if r.randf() < 0.35 else 0, cloak = cloaks[i], flame = r.randi_range(0, 11)})
+	if first_time: who = {name = words.names.given[r.randi() % words.names.given.size()], company = ""}; picked = r.randi() % 3
 
 
-## One little person on the ground, with their old trade below.
+## One little person, their class, and the two things that class is good for.
 class Little extends Button:
-	var on := false; var pic: Person.Portrait
-	func _init(word: String, emblem: String) -> void:
-		custom_minimum_size = Vector2(148, 232); mouse_default_cursor_shape = CURSOR_POINTING_HAND; tooltip_text = word
+	const SIZE_ := Vector2(300, 356)
+	var on := false; var pic: Person.Portrait; var label: Label; var mark_: Kit.Mark
+	func _init(c: Dictionary) -> void:
+		custom_minimum_size = SIZE_; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		for n in ["normal", "hover", "pressed", "focus"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
-		pic = Person.Portrait.new(Vector2(148, 186), 5.0, Vector2(75, 170)); pic.size = Vector2(148, 186); add_child(pic); label = Kit.text(word, 16, Pal.MUTED); label.mouse_filter = MOUSE_FILTER_IGNORE; mark_ = Kit.Mark.new(emblem, Pal.MUTED, 20); var foot := Kit.row(6); foot.alignment = BoxContainer.ALIGNMENT_CENTER; foot.position = Vector2(0, 194); foot.size = Vector2(148, 26); foot.mouse_filter = MOUSE_FILTER_IGNORE; foot.add_child(mark_); foot.add_child(label); add_child(foot)
+		pic = Person.Portrait.new(Vector2(SIZE_.x, 226), 5.9, Vector2(152, 206)); pic.size = Vector2(SIZE_.x, 226); add_child(pic); label = Kit.text(c.name, 25, Pal.CREAM, "serif"); mark_ = Kit.Mark.new(c.emblem, Pal.MUTED, 26); var foot := Kit.row(9); foot.alignment = BoxContainer.ALIGNMENT_CENTER; foot.position = Vector2(0, 236); foot.size = Vector2(SIZE_.x, 36); foot.mouse_filter = MOUSE_FILTER_IGNORE; foot.add_child(mark_); foot.add_child(label); add_child(foot)
+		for i in 2: var l := Kit.text([c.raid, c.daily][i], 16, Pal.CREAM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.position = Vector2(0, 280 + i * 27); l.size = Vector2(SIZE_.x, 24); add_child(l)
 		for sig: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: sig.connect(queue_redraw)
-	var label: Label; var mark_: Kit.Mark
-	func put(yes: bool) -> void: on = yes; label.add_theme_color_override("font_color", Pal.EMBER if yes else Pal.CREAM); mark_.c = Pal.EMBER if yes else Pal.MUTED; mark_.queue_redraw(); pic.modulate = Color.WHITE if yes else Color(0.82, 0.76, 0.74); queue_redraw()
+	func put(yes: bool) -> void: on = yes; label.add_theme_color_override("font_color", Pal.EMBER if yes else Pal.CREAM); mark_.c = Pal.EMBER if yes else Pal.MUTED; mark_.queue_redraw(); pic.modulate = Color.WHITE if yes else Color(0.80, 0.74, 0.72); queue_redraw()
 	func _draw() -> void:
-		draw_set_transform(Vector2(74, 173), 0.0, Vector2(1, 0.22)); draw_circle(Vector2.ZERO, 42, Color(0.05, 0.02, 0.01, 0.45), true, -1, true); draw_set_transform(Vector2.ZERO)
-		if on: draw_style_box(Kit.flat(Color("493528", 0.92), 4, Pal.EMBER), Rect2(Vector2.ZERO, size))
-		elif is_hovered() or has_focus(): draw_style_box(Kit.flat(Color("392a20", 0.75), 4, Color("8f7459")), Rect2(Vector2.ZERO, size))
+		var s := Kit.flat(Color("49331f", 0.96), 5, Pal.EMBER) if on else Kit.flat(Color("392a20", 0.95) if is_hovered() or has_focus() else Color("271a13", 0.92), 5, Color("8f7459") if is_hovered() or has_focus() else Color("5b4637")); if on: s.set_border_width_all(2)
+		draw_style_box(s, Rect2(Vector2.ZERO, size)); draw_set_transform(Vector2(150, 209), 0.0, Vector2(1, 0.20)); draw_circle(Vector2.ZERO, 58, Color(0.05, 0.02, 0.01, 0.5), true, -1, true); draw_set_transform(Vector2.ZERO)
 
 
 func _maker() -> void:
 	if who.is_empty(): shuffle(true)
-	var m: Dictionary = words.maker; var t := Kit.text(m.title, 38, Pal.CREAM, "serif"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(t, 340, 84, 600, 48)
-	littles.clear(); var row := Kit.row(12); _at(row, 166, 172, 948, 232)
-	for i in 6: var b := Little.new(words.maker.trades[i].name, words.maker.trades[i].emblem); b.pressed.connect(func() -> void: picked = i; _dress()); row.add_child(b); littles.append(b)
-	var l := Kit.text(m.name, 15, Color("d8cec9")); _at(l, 490, 440, 300, 22); var e := LineEdit.new(); name_edit = e; e.text = who.name; e.max_length = 16; e.alignment = HORIZONTAL_ALIGNMENT_CENTER; e.add_theme_font_override("font", Kit.serif()); e.add_theme_font_size_override("font_size", 22); e.add_theme_color_override("font_color", Pal.CREAM); e.add_theme_color_override("caret_color", Pal.EMBER)
-	e.add_theme_stylebox_override("normal", Kit.flat(Color("1e140e"), 4, Color("7a5f48"), 12, 4)); e.add_theme_stylebox_override("focus", Kit.flat(Color(0, 0, 0, 0), 4, Pal.EMBER, 12, 4)); e.text_changed.connect(func(s: String) -> void: who.name = s; _dress()); e.text_submitted.connect(func(_s: String) -> void: if not go.disabled: _set_out()); _at(e, 490, 466, 300, 46)
-	go = Kit.button(m.go, "go", 18); go.pressed.connect(_set_out); _at(go, 490, 530, 300, 48)
-	var foot := Kit.row(10); foot.alignment = BoxContainer.ALIGNMENT_CENTER; _at(foot, 490, 592, 300, 38); var back := Kit.button(m.back, "quiet", 15); back.pressed.connect(func() -> void: open("title")); foot.add_child(back); var again := Kit.button(m.shuffle, "quiet", 15); again.pressed.connect(func() -> void: shuffle(); _dress(true)); foot.add_child(again); _dress(true)
+	var m: Dictionary = words.maker; var mine: Dictionary = Hud.words.maker; var t := Kit.text(mine.title, 38, Pal.CREAM, "serif"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(t, 340, 26, 600, 48); var sub := Kit.text(mine.help, 17, Color("e4dcd9")); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(sub, 240, 80, 800, 26)
+	littles.clear(); var row := Kit.row(18); _at(row, 172, 126, 936, Little.SIZE_.y)
+	for i in 3: var b := Little.new(m.classes[i]); b.pressed.connect(func() -> void: picked = i; _dress()); row.add_child(b); littles.append(b)
+	var l := Kit.text(m.name, 16, Color("e4dcd9")); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _at(l, 372, 522, 106, 24); var e := LineEdit.new(); name_edit = e; e.text = who.name; e.max_length = 16; e.alignment = HORIZONTAL_ALIGNMENT_CENTER; e.add_theme_font_override("font", Kit.serif()); e.add_theme_font_size_override("font_size", 22); e.add_theme_color_override("font_color", Pal.CREAM); e.add_theme_color_override("caret_color", Pal.EMBER)
+	e.add_theme_stylebox_override("normal", Kit.flat(Color("1e140e"), 4, Color("7a5f48"), 12, 4)); e.add_theme_stylebox_override("focus", Kit.flat(Color(0, 0, 0, 0), 4, Pal.EMBER, 12, 4)); e.text_changed.connect(func(s: String) -> void: who.name = s; _dress()); e.text_submitted.connect(func(_s: String) -> void: if not go.disabled: _set_out()); _at(e, 490, 511, 300, 46)
+	var again := Kit.button(mine.shuffle, "soft", 15); again.pressed.connect(func() -> void: shuffle(); _dress(true)); _at(again, 802, 513, 140, 42)
+	go = Kit.button(m.go, "go", 19); go.pressed.connect(_set_out); _at(go, 490, 577, 300, 54); var back := Kit.button(m.back, "quiet", 15); back.pressed.connect(func() -> void: open("title")); _at(back, 590, 645, 100, 36); _dress(true)
 
 
-## Show who is chosen. new_looks also draws the six again.
+## Show who is chosen. new_looks also draws the three again.
 func _dress(new_looks := false) -> void:
-	for i in 6:
-		var b: Little = littles[i]; var q: Dictionary = looks[i]; b.put(i == picked)
+	for i in littles.size():
+		var b := littles[i]; var q: Dictionary = looks[i]; b.put(i == picked)
 		if new_looks: b.pic.show_person(Person.new().setup("", Pal.CLOAKS[q.cloak], Pal.FLAMES[q.flame], 0, q), 0.6, false)
 	for k: String in looks[picked]: who[k] = looks[picked][k]
 	go.disabled = who.name.strip_edges() == ""

@@ -1,0 +1,244 @@
+class_name Goals extends Feature
+## Goals: small things to reach on the way to the next raid. Each track is one count with ever higher steps, and every step pays when you collect it.
+## All numbers and words are in goals.json. Progress is read from the game itself, so an old save gets its credit; only what can fall again (by moving the hideout, or with another class) is kept here.
+## What you have collected is kept as the count it was for, not as a number of steps, so the steps can change without spoiling a save. The lasting income follows from it.
+
+const MOST := 1.0e15                 # no count is ever believed above this. Cash is
+const BARS := {guns = 0, tools = 1, horses = 2}
+
+var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/goals.json"))
+var num: Dictionary = data.numbers
+var ui: Dictionary = data.ui
+var tracks: Array = data.tracks
+var had := {}                        # track: the highest step you have collected
+var top := {}                        # track: the most it has ever been, and "rate", the best income there has been
+var serial := 0                      # goes up when something is collected
+var _income := 0                     # percent, from all the collected steps
+var _next_look := 0.0
+
+
+func id() -> String: return "goals"
+func reset() -> void:
+	had.clear(); top.clear(); top.rate = 0.0; _income = 0; _next_look = 0.0; serial += 1
+	for t: Dictionary in tracks: had[t.id] = 0.0; top[t.id] = 0.0
+func to_dict() -> Dictionary: return {had = had, top = top}
+func from_dict(d: Dictionary) -> void:
+	reset(); var a: Dictionary = d.top if d.get("top") is Dictionary else {}; var b: Dictionary = d.had if d.get("had") is Dictionary else {}
+	for t: Dictionary in tracks: top[t.id] = clampf(Game._n(a, t.id, 0.0), 0.0, Rules.MAX_VALUE if t.has("cash") else MOST)
+	top.rate = clampf(Game._n(a, "rate", 0.0), 0.0, game.rules.life); look()
+	for t: Dictionary in tracks: had[t.id] = clampf(Game._n(b, t.id, 0.0), 0.0, top[t.id])        # nobody has collected what they have not reached
+	_count()
+
+
+# ---- what happens
+
+func passed(s: float, _here: bool) -> void:
+	_next_look -= s
+	if _next_look <= 0.0: _next_look = 1.0; look()
+func bought(_k: int, n: int) -> void: top.upgrades += n; look()
+func trained(_b: int, _n: int) -> void: look()
+func raided(_e: Dictionary) -> void: look()
+func rebuilt() -> void: look()
+func shifts(_n: int) -> void: look()
+
+
+## Remember the most there has been of everything.
+func look() -> void:
+	for t: Dictionary in tracks: top[t.id] = maxf(top[t.id], _now(t.id))
+	top.rate = maxf(top.rate, game.rules.rate())
+
+
+## What a track counts, as it is at this moment.
+func _now(track: String) -> float:
+	var r := game.rules; var raid: Raid = game.feature("raid")
+	match track:
+		"open": return maxf(game.yard_high + 1, Rules.STATIONS - Array(r.lv).count(0))
+		"level": return Array(r.lv).max()
+		"upgrades": return game.levels() - 1
+		"jobs": return game.shifts_worked
+		"clicks": return game.clicks
+		"cash": return r.life
+		"guns", "tools", "horses": return raid.have(BARS[track])
+		"stars": return raid.all_stars()
+		"three": return raid.stars.count(Raid.STARS)
+		"bags": return game.road.reduce(func(sum: int, e: Dictionary) -> int: return sum + int(e.bags), 0)
+		"gang": return 0.0 if game.crew == 0 else float(_best_member().x)
+		"moves": return r.renewals
+	return 0.0
+## The level and the number of whoever in the gang is best.
+func _best_member() -> Vector2i:
+	var c: Crew = game.feature("crew"); var best := Vector2i(0, 0)
+	for i in game.crew: var l := c.overall(i); if l > best.x: best = Vector2i(l, i)
+	return best
+
+
+# ---- the steps
+
+## Not while the first steps are on: they end when you have bought something for a raid.
+func open() -> bool: return game.road.size() > 0 or game.rules.renewals > 0 or (game.feature("raid") as Raid).lv.max() > 0
+## Some tracks wait until they mean something.
+func shown(t: Dictionary) -> bool:
+	match t.id:
+		"guns", "tools", "horses", "stars": return (game.feature("raid") as Raid).open()
+		"three", "bags": return game.road.size() > 0
+		"gang": return game.crew >= Raid.FROM_CREW
+		"moves": return game.rules.renewals > 0 or game.rules.can_renew()
+	return true
+
+
+func track(id_: String) -> Dictionary:
+	for t: Dictionary in tracks: if t.id == id_: return t
+	return {}
+func value(t: Dictionary) -> float: return maxf(top[t.id], _now(t.id))
+
+
+## The count that step i asks for, from 0. INF when the track has ended.
+func step(t: Dictionary, i: int) -> float:
+	var n: int = t.steps.size()
+	if i < n: return t.steps[i]
+	if t.has("add"): return float(t.steps[-1]) + float(t.add) * (i - n + 1)
+	if t.has("times"): var many: int = t.times.size(); var x := float(t.steps[-1]) * float(t.times[(i - n) % many]) * pow(t.times[-1], (i - n) / many); return x if x < Rules.MAX_VALUE / 1000.0 else INF        # 2, 5, 10, 20, 50 and so on
+	return INF
+## How many steps a count has passed.
+func passed_steps(t: Dictionary, v: float) -> int:
+	var n: int = t.steps.size()
+	for i in n: if v < float(t.steps[i]): return i
+	if t.has("add"): return n + int(floorf((minf(v, MOST) - float(t.steps[-1])) / float(t.add)))
+	var i := n
+	while step(t, i) <= v: i += 1
+	return i
+
+
+## The steps of a track that are done and not collected: from the first to just before the second.
+func waiting(t: Dictionary) -> Vector2i: return Vector2i(passed_steps(t, had[t.id]), passed_steps(t, value(t)))
+func done(t: Dictionary) -> bool: var w := waiting(t); return w.y > w.x
+## Nothing left to reach.
+func over(t: Dictionary) -> bool: return step(t, passed_steps(t, had[t.id])) == INF
+
+
+## The goal of a track to show: the highest finished one, or the next. {t, id, goal, now, done, says, share}
+func goal(t: Dictionary) -> Dictionary:
+	var w := waiting(t); var d := w.y > w.x; var g := step(t, w.y - 1 if d else w.y); var v := value(t)
+	return {t = t, id = t.id, goal = g, now = minf(v, g), done = d, says = says(t, g), share = clampf(v / g, 0.0, 1.0)}
+
+
+## Everything to show: what is done first, then what is nearest.
+func list() -> Array:
+	var out := []
+	if not open(): return out
+	for t: Dictionary in tracks: if shown(t) and not over(t): var g := goal(t); g.eta = -1.0 if g.done else eta(g); out.append(g)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.eta < b.eta or (a.eta == b.eta and tracks.find(a.t) < tracks.find(b.t))); return out
+func ready() -> Array: return list().filter(func(g: Dictionary) -> bool: return g.done)
+
+
+## About how many seconds of play it still takes. Only for the order, so a rough guess will do.
+func eta(g: Dictionary) -> float:
+	var r := game.rules; var raid: Raid = game.feature("raid"); var left: float = g.goal - g.now
+	match g.id:
+		"open":
+			var sum := 0.0; var more := int(g.goal) - (Rules.STATIONS - Array(r.lv).count(0))
+			for k in Rules.STATIONS: if r.lv[k] == 0 and more > 0: sum += r.price(k); more -= 1
+			return _wait(sum)
+		"level":
+			var least := INF
+			for k in Rules.STATIONS: if r.lv[k] > 0: least = minf(least, r.price_n(k, maxi(1, int(g.goal) - r.lv[k])))
+			return _wait(least)
+		"upgrades": return left * float(num.upgrade_seconds)
+		"jobs": return maxf(0.0, left - floorf(r.charges)) * Rules.JOB_HERE
+		"clicks": return left * float(num.click_seconds)
+		"cash": return left / maxf(r.rate(), 1e-9)
+		"guns", "tools", "horses": return _wait(raid.cost(BARS[g.id], maxi(1, int(left))))
+		"stars": return _raid_eta() * left
+		"three": return _raid_eta() * left * (1.0 if raid.stars.has(2) else 2.0)
+		"bags": return _raid_eta() * ceilf(left / Raid.BAGS)
+		"gang":
+			var c: Crew = game.feature("crew"); var i := _best_member().y; var sum := 0.0
+			for h in c.hours[i]: sum += h
+			return maxf(0.0, pow((g.goal - 1.0) / Crew.CLIMB, 2.0) - sum) / c.speed(i) * 3600.0
+		"moves": return float(num.move_seconds) * left if not r.can_renew() else 30.0
+	return INF
+func _wait(cost: float) -> float: return maxf(0.0, cost - game.rules.bank) / maxf(game.rules.rate(), 1e-9)
+func _raid_eta() -> float:
+	var raid: Raid = game.feature("raid"); var sum := 0.0; var n := raid.target()
+	for b in Raid.BARS: var short := raid.need(n, b) - raid.have(b); if short > 0: sum += raid.cost(b, short)
+	return _wait(sum) + float(num.raid_seconds)
+
+
+# ---- what they pay
+
+func _lasts(t: Dictionary, i: int) -> bool: return (i + 1) % int(t.every) == 0
+func _minutes(t: Dictionary, i: int) -> float: return minf(t.minutes[2], float(t.minutes[0]) + float(t.minutes[1]) * i)
+## What a minute counts for: your income, but right after moving the hideout a share of the best it has been.
+func _minute() -> float: return maxf(game.rules.rate(), top.rate * float(num.after_move)) * 60.0
+
+
+## What the steps from a to just before b pay together: {cash, income in percent, train}.
+func pays(t: Dictionary, a: int, b: int) -> Dictionary:
+	var out := {cash = 0.0, income = 0, train = [0, 0, 0], steps = maxi(0, b - a)}; var lasting := b / int(t.every) - a / int(t.every); var m := 0.0; var most := 0.0; var least := 0.0
+	if t.gift.has("income"): out.income = int(t.gift.income) * lasting
+	else: for i in 3: out.train[i] = int(t.gift.train[i]) * lasting
+	for i in range(a, b):
+		if _lasts(t, i): continue
+		var x := _minutes(t, i); m += x; least += x * float(num.least); most += clampf(x / 3.0, 0.5, 2.0) * float(num.most_of_all)
+		if m >= float(num.most_at_once): m = num.most_at_once; break        # an old save has many done at once
+	if m > 0.0: out.cash = minf(Rules.MAX_VALUE, maxf(minf(m * _minute(), game.rules.life * most), least))        # while the hideout is young a minute of income is a lot
+	return out
+## What the goal shown for a track pays when you collect it, or will pay.
+func reward(t: Dictionary) -> Dictionary: var w := waiting(t); return pays(t, w.x, maxi(w.y, w.x + 1))
+static func _sum(a: Dictionary, b: Dictionary) -> Dictionary: return {cash = a.cash + b.cash, income = a.income + b.income, train = range(3).map(func(i: int) -> int: return a.train[i] + b.train[i]), steps = a.steps + b.steps}
+
+
+## Take what a finished goal pays. steps is 0 if there was nothing to take.
+func collect(id_: String) -> Dictionary:
+	var t := track(id_); var none := {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0}
+	if t.is_empty() or not open() or not shown(t) or not done(t): return none
+	look(); var w := waiting(t); var got := pays(t, w.x, w.y); had[id_] = step(t, w.y - 1); serial += 1; game.rules._credit(got.cash)
+	var raid: Raid = game.feature("raid"); for b in Raid.BARS: raid.lv[b] = mini(Raid.MOST, raid.lv[b] + int(got.train[b]))
+	_count(); game.boosts(); look(); return got
+## Everything that is done now, at today's income.
+func collect_all() -> Dictionary:
+	var sum := {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0}
+	for g: Dictionary in ready(): sum = _sum(sum, collect(g.id))
+	return sum
+func all_pay() -> Dictionary: return ready().reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return _sum(a, reward(g.t)), {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0})
+
+
+func _count() -> void:
+	_income = 0
+	for t: Dictionary in tracks: if t.gift.has("income"): _income += int(t.gift.income) * (passed_steps(t, had[t.id]) / int(t.every))
+func income() -> int: return _income
+func rate_factor(_k: int) -> float: return 1.0 + _income / 100.0
+
+
+# ---- in words
+
+## 1500 is "1,500". Cash is "$1.5 K", without zeros that say nothing.
+static func count(x: float) -> String:
+	if x >= 1.0e6: return short(x)
+	var s := "%d" % int(x); return s if s.length() < 4 else s.left(-3) + "," + s.right(3)
+static func short(x: float) -> String:
+	var s := Game.fmt(x).split(" "); if s[0].contains(".") and not s[0].contains("e"): s[0] = s[0].rstrip("0").trim_suffix(".")
+	return " ".join(s)
+static func cash(x: float) -> String: return "$" + short(x)
+func number(t: Dictionary, x: float) -> String: return cash(x) if t.has("cash") else count(x)
+func says(t: Dictionary, g: float) -> String: return t.one if g == 1.0 and t.has("one") else t.says % number(t, g)
+func progress(g: Dictionary) -> String: return "%d%%" % int(g.share * 100.0) if g.t.has("cash") else ui.count % [number(g.t, g.now), number(g.t, g.goal)]
+
+
+## "$12 K", "+1% income for good" or "$12 K, +1% income"
+func reward_text(p: Dictionary) -> String:
+	var out: Array[String] = []; var bars: Array = (game.feature("raid") as Raid).words.bars; var tr: Array = p.train
+	var same: bool = tr[0] == tr[1] and tr[1] == tr[2]; var one := int(p.cash > 0.0) + int(p.income > 0) + (int(tr[0] > 0) if same else tr.filter(func(x: int) -> bool: return x > 0).size()) == 1
+	if p.cash > 0.0: out.append(cash(p.cash))
+	if p.income > 0: out.append((ui.income if one else ui.income_short) % p.income)
+	if same and tr[0] > 0: out.append("+%d %s, %s%s%s" % [tr[0], bars[0].name, bars[1].name, ui.and, bars[2].name])
+	else: for b in 3: if tr[b] > 0: out.append("+%d %s" % [tr[b], bars[b].one if int(tr[b]) == 1 else bars[b].name])
+	return ", ".join(out)
+
+
+# ---- the screen: see ui/goals_panel.gd and ui/goals_tracker.gd
+
+func mark(where: String) -> bool: return where == "goals" and not ready().is_empty()
+func panel(where: String, box: Control, panels: Panels) -> void:
+	if where != "goals": return
+	var p := GoalsPanel.new(); box.add_child(p); p.setup(self, panels); panels.live.append(p.refresh)

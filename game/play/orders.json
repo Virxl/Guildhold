@@ -1,60 +1,101 @@
 {
 	"rules": {
-		"crew": 5, "after_minutes": 32,
-		"hours": [1, 14, 60],
-		"every_hours": [4, 20, 60],
-		"pays_hours": [0.5, 1.5, 4.0],
-		"goodwill": [1, 3, 6],
-		"pay_by_age": 0.05,
-		"lean": [0.75, 1.0, 1.25],
-		"aim": 0.75, "visit_every": 7,
-		"cost_share": 0.5,
-		"swap_hours": 8, "swaps": 3,
-		"towns_ahead": 4,
-		"steps": [3, 12, 30], "further": 40, "further_pct": 1,
-		"rate": [8, 14, 20], "all": [2, 3, 5], "price": [2, 4, 6], "shift": [10, 20, 30]
+		"steps": [
+			3,
+			12,
+			30
+		],
+		"further": 40,
+		"further_pct": 1,
+		"rate": [
+			8,
+			14,
+			20
+		],
+		"all": [
+			2,
+			3,
+			5
+		],
+		"price": [
+			2,
+			4,
+			6
+		],
+		"shift": [
+			10,
+			20,
+			30
+		]
 	},
-	"ui": {
-		"sizes": ["About an hour", "About a day", "A few days"],
-		"pays": "Pays $%s or %d trust",
-		"hand_in": "Hand in", "swap": "Swap",
-		"swap_tip": "Send this one back and get a different favor.",
-		"take": "$%s", "take_line": "As much as your hideout makes in %s.",
-		"good": "%d trust with %s", 
-		"good_at": "That makes %d with %s. At %d: %s",
-		"good_now": "From now on: %s",
-		"paid": "%s paid $%s.", "thanks": "%s: %d trust.", "thanks_step": "%s: %d trust. From now on: %s",
-		"never": "Take as long as you like. A favor stays open until you finish it.",
-		"next": "Next favor in %s.", "all_done": "No open favors. The next one comes in %s.",
-		"swaps": "You can swap %d more.", "swaps_none": "Next swap in %s.",
-		"towns": "What their trust gets you", "back": "Back to the favors",
-		"towns_line": "Every town remembers what you did for it. You keep their trust when you move the hideout.",
-		"town_next": "%d of %d", "at": "At %d: %s", "at_more": "At %d: %d%%."
-	},
-	"ask": {
-		"level": "Get %s to level %d",
-		"upgrades": "Buy %d upgrades",
-		"earn": "Earn $%s",
-		"shifts": "Go on %d raids", "shifts1": "Go on 1 raid",
-		"own": "Have %d businesses at level %d or higher",
-		"build": "Open %s"
-	},
-	"needs": [
-		"a jammed safe opened", "a load of lumber moved", "an honest card dealer", "whiskey for a wedding", "old silver melted down", "a team of horses", "school books printed", "hunting rifles repaired", "a hall for a dance", "flour, salt and nails",
-		"news of a late train", "beef for the winter", "seed grain shipped", "beds for road workers", "paid work for miners", "a charity game night", "oil for its street lamps", "loans at a fair rate", "its land deeds checked", "a train that stops there"
-	],
 	"towns": [
-		{"works": ["is digging a new well", "is mending its fences"], "hands": "needs help with the harvest", "gives": "rate", "stations": [0, 1, 2, 3, 4, 5], "text": "Your first six businesses make %d%% more."},
-		{"works": ["is building a grain store", "is repairing its farmhouses"], "hands": "needs help with the plowing", "gives": "shift", "text": "Each raid you go on earns %d%% more."},
-		{"works": ["is putting a roof on its school", "is painting the town hall"], "hands": "needs help moving school desks", "gives": "rate", "stations": [6, 7, 8, 9], "text": "Your print shop, gunsmith, saloon and general store make %d%% more."},
-		{"works": ["is building a flood wall", "is repairing the ferry"], "hands": "needs help filling sandbags", "gives": "price", "text": "Opening and upgrading cost %d%% less."},
-		{"works": ["is repairing its river dock", "is building a boat shed"], "hands": "needs help unloading the boats", "gives": "rate", "stations": [10, 11, 12], "text": "Your telegraph office, cattle ranch and freight yard make %d%% more."},
-		{"works": ["is building a wash house", "is feeding miners' families"], "hands": "needs help clearing its road", "gives": "shift", "text": "Each raid you go on earns %d%% more."},
-		{"works": ["is building a doctor's office", "is digging a water tank"], "hands": "needs help hauling water", "gives": "price", "text": "Opening and upgrading cost %d%% less."},
-		{"works": ["is reopening its shops", "is fixing the town clock"], "hands": "needs help setting up its market", "gives": "rate", "stations": [13, 14, 15], "text": "Your hotel, silver mine and gambling hall make %d%% more."},
-		{"works": ["is building warmer cabins", "is repairing the sawmill"], "hands": "needs help splitting firewood", "gives": "all", "text": "Every business makes %d%% more."},
-		{"works": ["is building homes for widows", "is closing an unsafe shaft"], "hands": "needs help in its soup kitchen", "gives": "rate", "stations": [16, 17], "text": "Your oil well and private bank make %d%% more."},
-		{"works": ["is mending its footbridge", "is adding a bunkhouse"], "hands": "needs help clearing the track", "gives": "rate", "stations": [18, 19], "text": "Your land office and railroad make %d%% more."},
-		{"works": ["is stocking up for winter", "is building a new depot"], "hands": "needs help before the snow", "gives": "all", "text": "Every business makes %d%% more."}
+		{
+			"gives": "rate",
+			"stations": [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5
+			]
+		},
+		{
+			"gives": "shift"
+		},
+		{
+			"gives": "rate",
+			"stations": [
+				6,
+				7,
+				8,
+				9
+			]
+		},
+		{
+			"gives": "price"
+		},
+		{
+			"gives": "rate",
+			"stations": [
+				10,
+				11,
+				12
+			]
+		},
+		{
+			"gives": "shift"
+		},
+		{
+			"gives": "price"
+		},
+		{
+			"gives": "rate",
+			"stations": [
+				13,
+				14,
+				15
+			]
+		},
+		{
+			"gives": "all"
+		},
+		{
+			"gives": "rate",
+			"stations": [
+				16,
+				17
+			]
+		},
+		{
+			"gives": "rate",
+			"stations": [
+				18,
+				19
+			]
+		},
+		{
+			"gives": "all"
+		}
 	]
 }

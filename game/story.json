@@ -1,7 +1,7 @@
 {
 	"ui": {
 		"book": "Your decision",
-		"away": "%s wants a word. Open Gang.",
+		"away": "%s wants to talk about the raid.",
 		"closing": "Summit",
 		"return_trip": "Second time: %s",
 		"watch": "Once more: %s"
@@ -13,12 +13,12 @@
 			"ask": "The money goes back to forty farms, and nobody can see us doing it. How do we hand it out?",
 			"a": [
 				"At each gate",
-				"I've sewn a farm's name on every sack. Walt will hang them on the gates on Sunday night.",
+				"I've sewn a farm's name on every sack. Walt will hang them on the gates after the raid.",
 				"The farmers in Dry Creek kept the sacks. They use them for seed."
 			],
 			"b": [
 				"In the church",
-				"I spoke to the minister. He'll leave the door open on Sunday, and he won't ask who came in.",
+				"I spoke to the minister. He'll leave the door open that night, and he won't ask who came in.",
 				"The church in Dry Creek is never locked now. The minister says it did some good."
 			],
 			"back": [
@@ -34,7 +34,7 @@
 		{
 			"town": "Larkin",
 			"maker": "Mabel Rusk",
-			"ask": "I'm going into the bank to look around before Sunday. Who should I say I am?",
+			"ask": "I'm going into the bank to look around before the raid. Who should I say I am?",
 			"a": [
 				"A widow",
 				"I said I had jewelry to store. The manager walked me past the vault and back.",
@@ -85,7 +85,7 @@
 			"ask": "Once we have the toll box, that gate shouldn't close again. What should I do to it?",
 			"a": [
 				"Take it off",
-				"I've loosened the hinges. Two people can lift it off on Sunday.",
+				"I've loosened the hinges. Two people can lift it off during the raid.",
 				"There's still no gate on Cold River Bridge. People cross without slowing down."
 			],
 			"b": [
@@ -109,12 +109,12 @@
 			"ask": "I got a seat at the card table on the River Queen. The dealer cheats. What should I do?",
 			"a": [
 				"Lose on purpose",
-				"I went aboard and lost forty dollars. Now they want me back on Sunday.",
+				"I went aboard and lost forty dollars. Now they want me back at the table.",
 				"The River Queen has a new dealer. The boatmen keep an eye on him."
 			],
 			"b": [
 				"Swap the cards",
-				"I've got a deck that looks like theirs, without the pinholes. I'll swap it on Sunday.",
+				"I've got a deck that looks like theirs, without the pinholes. I'll swap it during the raid.",
 				"The River Queen plays with fair cards now. The passengers check."
 			],
 			"back": [
@@ -138,7 +138,7 @@
 			],
 			"b": [
 				"Hot coffee",
-				"I've brought them coffee every night this week. They don't ask who I am anymore.",
+				"I've brought them coffee every night so far. They don't ask who I am anymore.",
 				"The guards at Copper Gulch make their own coffee now. They say it isn't as good."
 			],
 			"back": [
@@ -157,8 +157,8 @@
 			"ask": "When we hit the express, the guard will wire Red Mesa for help. What do I do about that?",
 			"a": [
 				"Cut the wire",
-				"I know where to cut it. I'll mend it on Monday, because the town needs it too.",
-				"The wire at Red Mesa still has that repair in it. The doctor uses it every week."
+				"I know where to cut it. I'll mend it the next morning, because the town needs it too.",
+				"The wire at Red Mesa still has that repair in it. The doctor uses it all the time."
 			],
 			"b": [
 				"Answer it",
@@ -190,10 +190,10 @@
 				"The grocer in Dos Pinos has opened a second shop."
 			],
 			"back": [
-				"We got a silver brooch last week with a name on the back. I usually melt those down.",
+				"We got a silver brooch the other day with a name on the back. I usually melt those down.",
 				"I found the owner in Dos Pinos. I gave it back, and I didn't charge her."
 			],
-			"watch": "The shops in Dos Pinos are closed for the night. All of them will open tomorrow.",
+			"watch": "The shops in Dos Pinos are closed for the night. All of them are still in business.",
 			"home": {
 				"a": "The blacksmith has his tools back. He's already working.",
 				"b": "The grocer has her stock back. The shop is open tonight."
@@ -226,7 +226,7 @@
 		{
 			"town": "Silver Fork",
 			"maker": "Asa Merritt",
-			"ask": "I want the mine empty on Sunday, so nobody gets hurt. How do we get everyone out?",
+			"ask": "I want the mine empty during the raid, so nobody gets hurt. How do we get everyone out?",
 			"a": [
 				"Ring the bell",
 				"I found the alarm bell. Three rings means everybody out, and nobody stops to ask why.",
@@ -234,11 +234,11 @@
 			],
 			"b": [
 				"Send a note",
-				"Mabel wrote it on the mine's own paper. It gives the night crew Sunday off, with pay.",
-				"The night crew in Silver Fork has every Sunday off now. They have it in writing."
+				"Mabel wrote it on the mine's own paper. It gives the night crew the night off, with pay.",
+				"The night crew in Silver Fork gets one paid night off a month now. They have it in writing."
 			],
 			"back": [
-				"I never go back to a town after a job. I wanted to see if the families got their money.",
+				"I never go back to a town after a raid. I wanted to see if the families got their money.",
 				"They did. One of them asked me to stay for supper, so I stayed."
 			],
 			"watch": "The mine is closed for the night. Silver Fork is asleep.",
@@ -299,7 +299,7 @@
 	"closing": [
 		"You take the papers to the newspaper in Summit. The editor reads the telegram first, and then the insurance claim.",
 		"“So the railroad robbed its own payroll,” she says. “And then it got paid twice for it.”",
-		"It's on the front page on Tuesday. Voss is arrested at noon and says who gave the orders. The Chairman is next.",
+		"It's on the front page the next morning. Voss is arrested at noon and says who gave the orders. The Chairman is next.",
 		"The judge drops the case against you and takes down the reward posters. He signs a letter that says you didn't do it.",
 		"You read it out to everybody at the hideout. “Good,” somebody says. “That's one robbery we didn't do.”"
 	],
@@ -317,7 +317,7 @@
 		"The first message was about a payroll. It wasn't meant for you.",
 		"Some of the cattle have had three different brands.",
 		"Most of the crates come in at night and leave before morning.",
-		"The sheriff took a room for a week. He says the bed is good.",
+		"The sheriff took a room for a few nights. He says the bed is good.",
 		"They found silver on the ninth day. Somebody ran up to tell you.",
 		"The roulette wheel is fair. You make money on it anyway.",
 		"The oil came up at noon. Everybody needed a new shirt.",

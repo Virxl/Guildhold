@@ -16,12 +16,10 @@ func _init() -> void:
 	_test_suggestions()
 	_test_away_time()
 	_test_live_play()
-	_test_charges_and_gifts()
+	_test_jobs()
 	_test_renewal()
 	_test_tools()
-	_test_weekly_project()
 	_test_plans()
-	_test_twists()
 	_test_save_round_trip()
 	_test_corrupt_saves()
 	_test_numeric_limits()
@@ -84,10 +82,7 @@ func _test_initial_state() -> void:
 	_check("No initial insight or renewals", r.insight == 0 and r.renewals == 0)
 	_check("No initial tools", r.tools == 0)
 	_check_float("Initial marks", r.marks, 0.0)
-	_check_float("Initial gifts", r.gifts, 0.0)
 	_check_float("Initial charges", r.charges, 0.0)
-	_check_float("Initial weekly effort", r.effort_week, 0.0)
-	_check("No initial plan or twist", r.plan == 0 and r.twist == "")
 
 
 func _test_prices_and_output() -> void:
@@ -132,8 +127,8 @@ func _test_prices_and_output() -> void:
 
 	r.insight = 10
 	r.tools = 2
-	_check_float("Insight and tools multiply", r.mult(), 1.8816)
-	_check_float("Station output includes permanent bonuses", r.station_rate(0), 188.16)
+	_check_float("Insight and tools multiply", r.mult(), 1.7496)
+	_check_float("Station output includes permanent bonuses", r.station_rate(0), 174.96)
 	_check_float("Permanent bonuses leave prices unchanged", r.price(1), 100.0)
 
 	_check_float("Negative station price is safe", r.price(-1), 0.0)
@@ -173,7 +168,6 @@ func _test_bulk_prices() -> void:
 		)
 
 	var discounted: GameRules = GameRules.new()
-	discounted.twist = "walls"
 	discounted.plan = 3
 	var discounted_bulk: float = discounted.price_n(0, 30)
 	var discounted_singles: float = 0.0
@@ -318,22 +312,15 @@ func _test_away_time() -> void:
 		_check_float("Away bank for %s hours" % elapsed, r.bank, expected * 1800.0)
 		_check_float("Away life for %s hours" % elapsed, r.life, expected * 1800.0)
 		_check_float(
-			"Away effort for %s hours" % elapsed,
-			r.effort_week,
-			minf(elapsed, 24.0)
-		)
-		_check_float(
 			"Away charges for %s hours" % elapsed,
 			result["charges"],
-			minf(6.0, elapsed / 4.0)
+			minf(6.0, elapsed / 0.4)
 		)
-		_check_float("No implicit shift supplies for %s hours" % elapsed, result["from_shifts"], 0.0)
 
 	var negative: GameRules = GameRules.new()
 	_check_float("Negative away time counts zero", negative.counted_away_hours(-10.0), 0.0)
 	negative.return_from_away(-10.0)
 	_check_float("Negative away time earns nothing", negative.bank, 0.0)
-	_check_float("Negative away time adds no effort", negative.effort_week, 0.0)
 
 
 func _test_live_play() -> void:
@@ -342,21 +329,19 @@ func _test_live_play() -> void:
 	r.earn(60.0)
 	_check_float("One minute earns 30 supplies", r.bank, 30.0)
 	_check_float("Earn updates lifetime supplies", r.life, 30.0)
-	_check_float("Earn alone does not add effort", r.effort_week, 0.0)
 	_check_float("Earn alone does not add charges", r.charges, 0.0)
 
 	r.tick(7200.0)
 	_check_float("Two live hours add 3600 supplies", r.bank, 3630.0)
 	_check_float("Live production updates life", r.life, 3630.0)
-	_check_float("Two live hours add two effort", r.effort_week, 2.0)
-	_check_float("Two live hours add half a charge", r.charges, 0.5)
+	_check_float("Two live hours fill all the jobs", r.charges, 6.0)
 
-	r.tick(7200.0)
-	_check_float("Four live hours complete one charge", r.charges, 1.0)
-	_check_float("Four live hours add four effort", r.effort_week, 4.0)
+	r.charges = 0.0
+	r.tick(240.0)
+	_check_float("Four live minutes bring a job", r.charges, 1.0)
+	r.tick(6960.0)
 
 	r.tick(30.0 * 3600.0)
-	_check_float("Live effort is not capped at 24 hours", r.effort_week, 34.0)
 	_check_float("Live charges cap at six", r.charges, 6.0)
 	_check_float("Live production has no away slowdown", r.bank, 61230.0)
 
@@ -368,62 +353,30 @@ func _test_live_play() -> void:
 	_check("Invalid live durations change nothing", r.to_dict() == before)
 
 
-func _test_charges_and_gifts() -> void:
+func _test_jobs() -> void:
 	var r: GameRules = GameRules.new()
 	r.return_from_away(400.0)
-	_check_float("Away charges cap at six", r.charges, 6.0)
+	_check_float("Jobs wait up to six", r.charges, 6.0)
 
 	var bank_before: float = r.bank
 	var life_before: float = r.life
-	var effort_before: float = r.effort_week
-	var rally: Dictionary = r.use_charges()
-
-	_check("All six charges are used", int(rally["count"]) == 6)
-	_check_float("Six standard charges pay three hours", rally["supplies"], 5400.0)
-	_check_float("Rally supplies enter bank", r.bank, bank_before + 5400.0)
-	_check_float("Rally supplies enter life", r.life, life_before + 5400.0)
-	_check_float("Rallies do not add effort", r.effort_week, effort_before)
-	_check_float("Whole charges are removed", r.charges, 0.0)
+	var jobs: Dictionary = r.use_charges()
+	_check("All six are used", int(jobs["count"]) == 6)
+	_check_float("Each pays three minutes", jobs["supplies"], 540.0)
+	_check_float("into the bank", r.bank, bank_before + 540.0)
+	_check_float("and the lifetime total", r.life, life_before + 540.0)
+	_check_float("Whole jobs are removed", r.charges, 0.0)
 
 	r.charges = 2.75
-	rally = r.use_charges()
-	_check("Only whole charges are used", int(rally["count"]) == 2)
-	_check_float("Two charges pay one hour", rally["supplies"], 1800.0)
-	_check_float("Fractional charge remains", r.charges, 0.75)
+	jobs = r.use_charges()
+	_check("Only whole jobs are used", int(jobs["count"]) == 2)
+	_check_float("Two pay six minutes", jobs["supplies"], 180.0)
+	_check_float("The part of the next one remains", r.charges, 0.75)
 
-	rally = r.use_charges()
-	_check("Fractional charge cannot be spent", int(rally["count"]) == 0)
-	_check_float("Empty rally pays nothing", rally["supplies"], 0.0)
-	_check_float("Empty rally preserves fraction", r.charges, 0.75)
-
-	r = GameRules.new()
-	r.receive_shift(30.0)
-	_check_float("A 30-minute gift adds half an hour", r.gifts, 0.5)
-	r.receive_shift(60.0)
-	_check_float("Waiting gifts accumulate", r.gifts, 1.5)
-	r.receive_shift(300.0)
-	_check_float("Waiting gifts cap at three hours", r.gifts, 3.0)
-	r.receive_shift(-120.0)
-	_check_float("Negative shift cannot remove gifts", r.gifts, 3.0)
-	_check_float("Waiting gifts do not pay immediately", r.bank, 0.0)
-
-	r.lv[0] = 2
-	var result: Dictionary = r.return_from_away(2.0)
-	_check_float("Gifts pay current production", result["from_shifts"], 10800.0)
-	_check_float("Away supplies include waiting gifts", result["supplies"], 18000.0)
-	_check_float("Combined supplies enter bank", r.bank, 18000.0)
-	_check_float("Combined supplies enter life", r.life, 18000.0)
-	_check_float("Claim clears gifts", r.gifts, 0.0)
-	_check_float("Gifts do not increase counted hours", result["hours_counted"], 2.0)
-	_check_float("Gifts do not add effort", r.effort_week, 2.0)
-	_check_float("Gifts do not add charges", r.charges, 0.5)
-
-	result = r.return_from_away(0.0)
-	_check_float("Gifts cannot be claimed twice", result["supplies"], 0.0)
-
-	r.receive_shift(30.0)
-	result = r.return_from_away(0.0)
-	_check_float("Zero elapsed time still pays waiting gifts", result["supplies"], 1800.0)
+	jobs = r.use_charges()
+	_check("Part of a job cannot be used", int(jobs["count"]) == 0)
+	_check_float("and pays nothing", jobs["supplies"], 0.0)
+	_check_float("and is not lost", r.charges, 0.75)
 
 
 func _test_renewal() -> void:
@@ -449,11 +402,9 @@ func _test_renewal() -> void:
 	r.tools = 1
 	r.marks = 4.5
 	r.charges = 2.75
-	r.gifts = 1.25
-	r.effort_week = 63.0
 	r.bank = 999999.0
 
-	_check_float("Old production before renewal", r.rate(), 1.4)
+	_check_float("Old production before renewal", r.rate(), 1.35)
 
 	before = r.to_dict()
 	_check("Invalid renewal plan rejected", not r.renew(4))
@@ -464,7 +415,7 @@ func _test_renewal() -> void:
 	_check("First renewal grants ten insight", r.insight == 10)
 	_check("Renewal counter advances", r.renewals == 1)
 	_check("Renewal selects requested plan", r.plan == 1)
-	_check_float("Head start uses two hours of old output", r.bank, 10080.0)
+	_check_float("Head start uses two hours of old output", r.bank, 9720.0)
 	_check_float("Head start leaves lifetime output unchanged", r.life, old_life)
 	_check("Renewal resets highest station", r.best == 0)
 	_check("Renewal restores first station", r.lv[0] == 1)
@@ -478,9 +429,7 @@ func _test_renewal() -> void:
 	_check("Renewal keeps tools", r.tools == 1)
 	_check_float("Renewal keeps marks", r.marks, 4.5)
 	_check_float("Renewal keeps charges", r.charges, 2.75)
-	_check_float("Renewal keeps pending gifts", r.gifts, 1.25)
-	_check_float("Renewal keeps weekly effort", r.effort_week, 63.0)
-	_check_float("New insight and plan apply after head start", r.rate(), 4.2)
+	_check_float("New insight and plan apply after head start", r.rate(), 4.05)
 	_check("Cannot renew again immediately", not r.can_renew())
 
 	r.life = 30000000.0 * pow(69.5, 1.0 / 0.45)
@@ -507,100 +456,17 @@ func _test_renewal() -> void:
 	_check("Second renewal counter", r.renewals == 2)
 	_check_float("Second head start includes old plan", r.bank, prior_rate * 7200.0)
 	_check_float("Second head start preserves life", r.life, old_life)
-	_check_float("Previous production plan expires", r.rate(), 2.52)
+	_check_float("Previous production plan expires", r.rate(), 2.43)
 	_check_float("New discount plan applies", r.price(0), 9.04)
 
 
 func _test_tools() -> void:
 	var r: GameRules = GameRules.new()
-
-	_check("Five marks buy no tools", r.add_marks(5.0) == 0)
-	_check_float("Unspent marks remain", r.marks, 5.0)
-	_check("Sixth mark buys first tool", r.add_marks(1.0) == 1)
-	_check("First tool is recorded", r.tools == 1)
-	_check_float("First tool consumes six marks", r.marks, 0.0)
-	_check_float("First tool multiplies output by 1.12", r.rate(), 0.56)
-	_check_float("First tool leaves price unchanged", r.price(0), 30.0)
-
-	_check("Eight plus ten marks buy two more tools", r.add_marks(18.0) == 2)
-	_check("Three tools owned", r.tools == 3)
-	_check_float("Tools compound permanently", r.mult(), 1.404928)
-	_check_float("Exact batch leaves no marks", r.marks, 0.0)
-
-	r = GameRules.new()
-	_check("Twenty-five marks buy three tools", r.add_marks(25.0) == 3)
-	_check_float("Batch preserves remaining mark", r.marks, 1.0)
-	_check("Fractional marks accumulate", r.add_marks(0.5) == 0)
-	_check_float("Fractional remainder is preserved", r.marks, 1.5)
-	_check("Negative marks buy nothing", r.add_marks(-100.0) == 0)
-	_check_float("Negative marks do not reduce balance", r.marks, 1.5)
-
-	r = GameRules.new()
-	_check("Large batch uses arithmetic series", r.add_marks(1005000.0) == 1000)
-	_check_float("Large exact batch remainder", r.marks, 0.0)
-
-
-func _test_weekly_project() -> void:
-	_check("Zero effort reaches stage zero", GameRules.stage_for(0.0) == 0)
-	_check("Below first threshold", GameRules.stage_for(179.99) == 0)
-	_check("Exact first threshold", GameRules.stage_for(180.0) == 1)
-	_check("Exact third threshold", GameRules.stage_for(540.0) == 3)
-	_check("Exact seventh threshold", GameRules.stage_for(1260.0) == 7)
-	_check("Exact final threshold", GameRules.stage_for(1800.0) == 10)
-	_check("Stage caps at ten", GameRules.stage_for(100000.0) == 10)
-
-	_check_float("Empty crew has twelve helpers", GameRules.crew_effort([]), 480.0)
-	_check_float("Weak members keep helper floor", GameRules.crew_effort([0, 10, 39, 40]), 480.0)
-	_check_float("One active member replaces helper", GameRules.crew_effort([150]), 590.0)
-	_check_float("Mixed crew applies individual floor", GameRules.crew_effort([150, 100, 20]), 650.0)
-	_check_float(
-		"Only twelve crew seats count",
-		GameRules.crew_effort([50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 999]),
-		600.0
-	)
-	_check_float(
-		"Invalid crew values receive helper floor",
-		GameRules.crew_effort([NAN, INF, -50, null, "bad"]),
-		480.0
-	)
-	_check("Empty crew reaches stage two", GameRules.stage_for(GameRules.crew_effort([])) == 2)
-
-	var reward: Dictionary = GameRules.payout(150.0, 7)
-	_check("150 effort at stage seven pays 18 personal marks", int(reward["own"]) == 18)
-	_check("150 effort at stage seven pays 11 shared marks", int(reward["shared"]) == 11)
-	_check("150 effort at stage seven pays 29 total", int(reward["total"]) == 29)
-
-	reward = GameRules.payout(150.0, 3)
-	_check("150 effort at stage three pays 24 total", int(reward["total"]) == 24)
-	_check("Stage three shared award is six", int(reward["shared"]) == 6)
-
-	reward = GameRules.payout(0.0, 10)
-	_check("No personal effort earns no marks", int(reward["total"]) == 0)
-
-	reward = GameRules.payout(7.99, 0)
-	_check("Below eight effort earns no personal mark", int(reward["own"]) == 0)
-
-	reward = GameRules.payout(8.0, 0)
-	_check("Eight effort earns one personal mark", int(reward["own"]) == 1)
-
-	reward = GameRules.payout(48.0, 3)
-	_check("Half participation earns half shared marks", int(reward["shared"]) == 3)
-	_check("Forty-eight effort earns six personal marks", int(reward["own"]) == 6)
-
-	reward = GameRules.payout(24.0, 1)
-	_check("Python rounding sends 0.5 to zero", int(reward["shared"]) == 0)
-
-	reward = GameRules.payout(72.0, 1)
-	_check("Python rounding sends 1.5 to two", int(reward["shared"]) == 2)
-
-	reward = GameRules.payout(96.0, 10)
-	_check("Full shared participation awards fourteen", int(reward["shared"]) == 14)
-
-	reward = GameRules.payout(10000.0, 99)
-	_check("Personal and shared awards both cap", int(reward["total"]) == 32)
-
-	reward = GameRules.payout(-10.0, -1)
-	_check("Invalid negative payout is zero", int(reward["total"]) == 0)
+	r.tools = 1
+	_check_float("One star multiplies income by 1.08", r.rate(), 0.54)
+	_check_float("and leaves prices alone", r.price(0), 30.0)
+	r.tools = 3
+	_check_float("Stars compound", r.mult(), 1.259712)
 
 
 func _test_plans() -> void:
@@ -686,79 +552,8 @@ func _test_plans() -> void:
 
 	r.charges = 1.0
 	var rally: Dictionary = r.use_charges()
-	_check_float("Discount plan leaves rally length unchanged", rally["supplies"], 900.0)
+	_check_float("Discount plan leaves rally length unchanged", rally["supplies"], 90.0)
 	_check_float("Discount plan leaves away time unchanged", r.counted_away_hours(48.0), 30.0)
-
-
-func _test_twists() -> void:
-	var r: GameRules = GameRules.new()
-	var standard: GameRules = GameRules.new()
-
-	r.twist = "walls"
-	for k: int in range(20):
-		_check_float(
-			"Walls station %d discounted price" % k,
-			r.price(k),
-			standard.price(k) * 0.85
-		)
-
-	_check_float("Walls discounts bulk prices", r.price_n(0, 2), 67.5 * 0.85)
-	_check_float("Walls leaves production unchanged", r.rate(), 0.5)
-	_check_float("Walls leaves multiplier unchanged", r.mult(), 1.0)
-	_check_float("Walls leaves away time unchanged", r.counted_away_hours(48.0), 30.0)
-
-	r.charges = 1.0
-	var rally: Dictionary = r.use_charges()
-	_check_float("Walls leaves rally length unchanged", rally["supplies"], 900.0)
-
-	r.life = 5100000000.0
-	r.renew(0)
-	_check_float("Walls leaves head start at two hours", r.bank, 3600.0)
-	_check("Walls persists through renewal", r.twist == "walls")
-
-	r = GameRules.new()
-	r.twist = "walls"
-	r.plan = 3
-	_check_float("Walls and discount plan stack multiplicatively", r.price(0), 20.4)
-	_check_float("Stacked discounts leave output unchanged", r.rate(), 0.5)
-
-	r = GameRules.new()
-	r.twist = "gate"
-	_check_float("Gate leaves prices unchanged", r.price(0), 30.0)
-	_check_float("Gate leaves production unchanged", r.rate(), 0.5)
-	_check_float("Gate leaves away hours unchanged", r.counted_away_hours(48.0), 30.0)
-
-	r.charges = 2.25
-	rally = r.use_charges()
-	_check("Gate spends whole charges only", int(rally["count"]) == 2)
-	_check_float("Gate rallies pay forty minutes each", rally["supplies"], 2400.0)
-	_check_float("Gate preserves fractional charge", r.charges, 0.25)
-	_check_float("Gate rallies do not add effort", r.effort_week, 0.0)
-
-	r.receive_shift(30.0)
-	_check_float("Gate respects explicit received minutes", r.gifts, 0.5)
-	r.life = 5100000000.0
-	r.renew(0)
-	_check_float("Gate leaves head start at two hours", r.bank, 3600.0)
-
-	r = GameRules.new()
-	r.twist = "beacon"
-	_check_float("Beacon leaves prices unchanged", r.price(0), 30.0)
-	_check_float("Beacon leaves production unchanged", r.rate(), 0.5)
-	_check_float("Beacon leaves away hours unchanged", r.counted_away_hours(48.0), 30.0)
-
-	r.charges = 1.0
-	rally = r.use_charges()
-	_check_float("Beacon leaves rally length unchanged", rally["supplies"], 900.0)
-
-	r.lv[1] = 1
-	r.life = 5100000000.0
-	var old_life: float = r.life
-	_check("Beacon renewal succeeds", r.renew(1))
-	_check_float("Beacon grants four hours of old production", r.bank, 18000.0)
-	_check_float("Beacon head start leaves life unchanged", r.life, old_life)
-	_check_float("Beacon leaves new plan production unchanged", r.rate(), 3.75)
-	_check("Beacon persists after renewal", r.twist == "beacon")
 
 
 func _test_save_round_trip() -> void:
@@ -773,9 +568,6 @@ func _test_save_round_trip() -> void:
 	original.tools = 3
 	original.marks = 4.25
 	original.charges = 5.75
-	original.gifts = 2.5
-	original.effort_week = 123.75
-	original.twist = "walls"
 	original.plan = 2
 
 	var saved: Dictionary = original.to_dict()
@@ -806,7 +598,6 @@ func _test_save_round_trip() -> void:
 	_check_float("JSON round trip preserves bank", json_copy.bank, original.bank)
 	_check_float("JSON round trip preserves lifetime", json_copy.life, original.life)
 	_check_float("JSON round trip preserves production", json_copy.rate(), original.rate())
-	_check("JSON round trip preserves plan and twist", json_copy.plan == 2 and json_copy.twist == "walls")
 
 	var original_tick: Dictionary = original.return_from_away(13.5)
 	var copied_tick: Dictionary = json_copy.return_from_away(13.5)
@@ -840,9 +631,6 @@ func _test_corrupt_saves() -> void:
 		"best": 999,
 		"marks": -20.0,
 		"charges": -4.0,
-		"gifts": -1.0,
-		"effort_week": -INF,
-		"twist": "unknown",
 		"plan": 999
 	})
 
@@ -861,9 +649,6 @@ func _test_corrupt_saves() -> void:
 	_check("Invalid tools restored to zero", r.tools == 0)
 	_check_float("Negative marks restored to zero", r.marks, 0.0)
 	_check_float("Negative charges restored to zero", r.charges, 0.0)
-	_check_float("Negative gifts restored to zero", r.gifts, 0.0)
-	_check_float("Invalid effort restored to zero", r.effort_week, 0.0)
-	_check("Unknown twist removed", r.twist == "")
 	_check("Unknown plan removed", r.plan == 0)
 	_check_float("Corruption recovery produces correct rate", r.rate(), 14.0)
 
@@ -875,9 +660,6 @@ func _test_corrupt_saves() -> void:
 		"tools": true,
 		"marks": false,
 		"charges": 1000.0,
-		"gifts": 1000.0,
-		"effort_week": null,
-		"twist": 123,
 		"plan": 1.5
 	})
 
@@ -887,8 +669,6 @@ func _test_corrupt_saves() -> void:
 	_check("Invalid numeric containers rejected", r.insight == 0 and r.tools == 0)
 	_check_float("Boolean marks rejected", r.marks, 0.0)
 	_check_float("Saved charges clamped to six", r.charges, 6.0)
-	_check_float("Saved gifts clamped to three", r.gifts, 3.0)
-	_check("Wrong twist type rejected", r.twist == "")
 	_check("Fractional plan rejected", r.plan == 0)
 
 	var oversized: Array = []
@@ -925,8 +705,6 @@ func _test_numeric_limits() -> void:
 		"tools": 1.0e308,
 		"marks": 1.0e308,
 		"charges": 1.0e308,
-		"gifts": 1.0e308,
-		"effort_week": 1.0e308,
 		"plan": 2
 	})
 
@@ -952,12 +730,11 @@ func _test_numeric_limits() -> void:
 	r.tick(1.0e308)
 	r.return_from_away(1.0e308)
 	r.use_charges()
-	r.add_marks(1.0e308)
 
 	var saved: Dictionary = r.to_dict()
 	var numeric_fields: Array[String] = [
 		"bank", "life", "insight", "renewals", "tools", "best",
-		"marks", "charges", "gifts", "effort_week", "plan"
+		"marks", "charges", "plan"
 	]
 
 	for field: String in numeric_fields:
@@ -977,26 +754,15 @@ func _test_numeric_limits() -> void:
 	r.life = INF
 	r.marks = -INF
 	r.charges = NAN
-	r.gifts = INF
-	r.effort_week = -25.0
 	_check_float("Direct NaN bank assignment sanitized", r.bank, 0.0)
 	_check_float("Direct infinite life assignment sanitized", r.life, 0.0)
 	_check_float("Direct infinite marks assignment sanitized", r.marks, 0.0)
 	_check_float("Direct NaN charge assignment sanitized", r.charges, 0.0)
-	_check_float("Direct infinite gifts assignment sanitized", r.gifts, 0.0)
-	_check_float("Direct negative effort assignment sanitized", r.effort_week, 0.0)
 
 	_check_float("Infinite away duration rejected", r.counted_away_hours(INF), 0.0)
 	_check_float("NaN away duration rejected", r.counted_away_hours(NAN), 0.0)
-	_check("NaN stage input is safe", GameRules.stage_for(NAN) == 0)
 
-	var reward: Dictionary = GameRules.payout(INF, 10)
-	_check("Infinite effort payout is safe", int(reward["total"]) == 0)
 
-	r.add_marks(1.0e300)
-	_check("Huge mark award completes with bounded tools", r.tools == GameRules.MAX_COUNT)
-	_check("Huge mark award leaves finite marks", _finite_nonnegative(r.marks))
-	_check("Huge mark award leaves finite rate", _finite_nonnegative(r.rate()))
 
 
 func _test_cache_invalidation() -> void:
@@ -1027,23 +793,18 @@ func _test_cache_invalidation() -> void:
 	_check_float("Direct insight mutation refreshes production", r.rate(), 38.625)
 
 	r.tools = 1
-	_check_float("Direct tools mutation refreshes production", r.rate(), 43.26)
+	_check_float("Direct tools mutation refreshes production", r.rate(), 41.715)
 
-	var old_price: float = r.price(1)
-	r.twist = "walls"
-	_check_float("Twist mutation refreshes cached prices", r.price(1), old_price * 0.85)
-	_check_float("Price cache update leaves production unchanged", r.rate(), 43.26)
+	_check_float("Price cache update leaves production unchanged", r.rate(), 41.715)
 
 	r.plan = 1
-	_check_float("Plan mutation refreshes production", r.rate(), 216.3)
+	_check_float("Plan mutation refreshes production", r.rate(), 208.575)
 	r.plan = 0
-	_check_float("Removing plan restores production", r.rate(), 43.26)
+	_check_float("Removing plan restores production", r.rate(), 41.715)
 
-	r.twist = ""
-	_check_float("Removing twist restores prices", r.price(1), old_price)
 
 	r.lv = PackedInt32Array([1, 2, 3])
-	_check_float("Replacement level array refreshes production", r.rate(), 9.66)
+	_check_float("Replacement level array refreshes production", r.rate(), 9.315)
 	_check("Replacement array normalized to twenty levels", r.lv.size() == 20)
 	_check("Replacement array refreshes best", r.best == 2)
 

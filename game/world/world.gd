@@ -1,5 +1,5 @@
 class_name World extends Node2D
-## Everything above the bar: sky, hideout, this week's target, people, the dust and the town behind it.
+## Everything above the bar: sky, hideout, the next target, people, the dust and the town behind it.
 
 signal stone_clicked
 signal scene_line(title: String, line: String)
@@ -24,10 +24,9 @@ var front := 1330.0
 var lit := 0.0
 var playing := false
 var motion := true
-var great: Sprite2D
-var halo: Sprite2D
-var embers: CPUParticles2D
-var tw: Tween
+var show_: RaidShow        # the raid that is going on
+var gang: Array = []       # who lives here, as they were given to set_people
+var bags_left := 0         # money bags the next raid may still throw out: see play/raid.gd
 var slow: Array[SubViewport] = []     # the sky and the dark, drawn small and only a few times a second
 var tick := 0
 var awake := true
@@ -36,9 +35,6 @@ var ground := G            # where feet touch the road
 var base := G - 2          # where the tower stands
 var ts := 1.0              # size of the tower
 var ps := 1.32             # size of a person
-var fs := 1.0              # size of the flames
-var stand := 84.0          # how the twelve line up on Sunday
-var gap := 21.0
 var front0 := 0.0          # where the dark waits
 
 
@@ -67,10 +63,6 @@ func setup(width: float) -> void:
 	yard_back = Node2D.new(); add_child(yard_back); yard_front = Node2D.new(); add_child(yard_front)
 	tower = Tower.new(); tower.position = Vector2(tower_x, G - 2); add_child(tower)
 	folk = Node2D.new(); add_child(folk); fx = Node2D.new(); add_child(fx)
-	halo = Pal.glow(Vector2.ZERO, 330, Color("ff9a45"), 0.0); fx.add_child(halo)
-	great = Pal.fire(Vector2.ZERO, 1, 1, Color("ff9a3c")); great.visible = false; fx.add_child(great)
-	embers = CPUParticles2D.new(); embers.emitting = false; embers.amount = 26; embers.lifetime = 2.6; embers.direction = Vector2(0.25, -1); embers.spread = 26; embers.gravity = Vector2(9, -14); embers.initial_velocity_min = 14; embers.initial_velocity_max = 40; embers.scale_amount_min = 0.7; embers.scale_amount_max = 1.7; embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE; embers.emission_rect_extents = Vector2(15, 5)
-	var fade := Gradient.new(); fade.offsets = PackedFloat32Array([0, 0.5, 1]); fade.colors = PackedColorArray([Color("ffd98a"), Color("ff8a3c"), Color(1, 0.3, 0.1, 0)]); embers.color_ramp = fade; fx.add_child(embers)
 	front0 = tower_x + 118; set_front(front0); set_lit(0.0)
 
 
@@ -91,7 +83,7 @@ func _slow(name_: String, scale_: float) -> ColorRect:
 func _redraw_slow() -> void:
 	tick += 1
 	if not awake: return
-	var every := 1 if playing and tw != null and tw.is_running() else (maxi(1, Engine.max_fps / 10) if motion else 30)
+	var every := 1 if playing and show_.going else (maxi(1, Engine.max_fps / 10) if motion else 30)
 	for i in slow.size(): if (tick + i) % every == 0: slow[i].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -130,7 +122,7 @@ func set_yard(owned: int, instant := false) -> void:
 
 func set_people(list: Array) -> void:
 	for p in people: p.queue_free()
-	people.clear()
+	people.clear(); gang = list.duplicate()
 	for i in list.size():
 		var m: Dictionary = list[i]; var p := Person.new().setup(m.name, m.cloak, m.flame, i, m.get("look", {}))
 		p.scale = Vector2.ONE * ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)); p.position = Vector2(tower_x * (0.10 + 0.085 * i), _floor(i)); p.z_index = i % 3; p.set_meta("zone", i % 3); folk.add_child(p); people.append(p)
@@ -140,7 +132,7 @@ func set_people(list: Array) -> void:
 
 ## One more pair of hands, walking in from the left.
 func add_person(m: Dictionary, from: float) -> void:
-	var i := people.size(); var p := Person.new().setup(m.name, m.cloak, m.flame, i, m.get("look", {})); p.scale = Vector2.ONE * ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)); p.position = Vector2(from, _floor(i)); p.z_index = i % 3; p.set_meta("zone", i % 3); folk.add_child(p); people.append(p)
+	gang.append(m); var i := people.size(); var p := Person.new().setup(m.name, m.cloak, m.flame, i, m.get("look", {})); p.scale = Vector2.ONE * ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)); p.position = Vector2(from, _floor(i)); p.z_index = i % 3; p.set_meta("zone", i % 3); folk.add_child(p); people.append(p)
 	p.set_job(Person.Job.WALK); p.goal = tower_x * (0.18 + 0.05 * i); p.speed = 58; p.wait = 0.0
 	if not motion: p.position.x = p.goal
 
@@ -212,12 +204,10 @@ func _scenery(land: int, n: int) -> void:
 var shake := 0.0
 func _process(d: float) -> void:
 	_redraw_slow()
-	if shake > 0.0: shake = maxf(0.0, shake - d * 9.0); position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
-	if not motion and not playing: return
+	if shake > 0.0: shake = maxf(0.0, shake - d * 14.0); _aim()
+	if not motion or playing: return
 	for p in people:
-		if p.job == Person.Job.CLIMB: continue
 		p.step(d)
-		if playing: continue
 		if absf(p.goal - p.position.x) <= 1.5: p.wait -= d
 		if p.wait <= 0 and absf(p.goal - p.position.x) <= 1.5: _next(p)
 
@@ -228,60 +218,28 @@ func strike(at: Vector2) -> void:
 		a.tween_property(s, "position", at + v, 0.22).set_ease(Tween.EASE_OUT); a.tween_property(s, "position", at + v * Vector2(1.5, -0.2), 0.28); a.parallel().tween_property(s, "modulate:a", 0.0, 0.28); a.tween_callback(s.queue_free)
 
 
-## The Sunday scene. Scarves go up, twelve sparks run along the fuse, the safe blows, and the money goes home with everybody.
-func play_lighting(w: Dictionary, n: int, stage: int) -> void:
+## The raid as a show: see raid_show.gd. The people of the hideout are hidden while it goes on.
+func play_raid(info: Dictionary, n: int, star: int) -> void:
 	if playing: return
-	playing = true; tower.show_state(w.silhouette, 1.0, stage, false, n); var peak := Vector2(tower_x, base) + tower.mouth() * ts
-	great.position = peak + Vector2(0, 12 * fs); great.visible = true; great.scale = Vector2.ZERO; halo.position = peak
-	var quick := not motion; tw = create_tween()
-	for i in people.size():
-		var p := people[i]; p.set_job(Person.Job.WALK); p.goal = tower_x - stand - i * gap; create_tween().tween_property(p, "position:y", ground + 2 + (i % 3) * 2.2, 2.4); p.speed = maxf(60.0, absf(p.goal - p.position.x) / 3.2); p.lamp.visible = false; p.mask(true)
-	scene_line.emit(w.get("title", w.tower), "")
-	tw.tween_interval(0.3 if quick else 3.8); create_tween().tween_callback(func() -> void: if playing: cue.emit("sunday")).set_delay(0.3 if quick else 4.66)
-	for i in people.size():
-		tw.tween_callback(_carry.bind(i, peak)); tw.tween_interval(0.02 if quick else 1.4)        # each of the twelve has a moment, and a note of their own
-	tw.tween_interval(2.3 if quick else 0.86); tw.tween_callback(cue.emit.bind("fire"))
-	var big := 1.0 + stage * 0.045
-	tw.tween_callback(func() -> void: tower.show_state(w.silhouette, 1.0, stage, true, n); embers.position = peak; embers.restart(); embers.emitting = motion; shake = 7.0 if motion else 0.0)
-	tw.tween_property(great, "scale", Vector2(92, 84) * fs * big / 4.0, 0.16).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(halo, "modulate:a", 0.85, 0.12)
-	tw.tween_property(great, "scale", Vector2(20, 22) * fs / 4.0, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(halo, "modulate:a", 0.30, 1.2)
-	tw.tween_callback(func() -> void: scene_line.emit("The safe is open", w.homecoming)); tw.tween_callback(_loot)
-	tw.tween_method(set_front, front, W + 260.0, 0.1 if quick else 4.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_method(set_lit, 0.0, 1.0, 0.1 if quick else 3.4)
-	tw.tween_callback(cue.emit.bind("bell")); tw.tween_callback(_families)
-	for i in 24: tw.tween_callback(town.set_lit.bind(i + 1)); tw.tween_interval(0.01 if quick else 0.15)
-	tw.tween_interval(8.6 if quick else 3.5); tw.tween_callback(func() -> void: scene_done.emit())
+	playing = true; show_ = RaidShow.new(); add_child(show_); move_child(show_, fx.get_index() + 1); show_.begin(self, info, n, star, bags_left)
 
 
 ## For somebody who has seen it before.
-func hurry() -> void: if playing and tw: tw.set_speed_scale(6.0)
+func hurry() -> void: if show_: show_.rush = 6.0
 
 
-## One spark along the fuse, from the hand that lit it to the safe.
-func _carry(i: int, peak: Vector2) -> void:
-	cue.emit("flame"); var p := people[i]; var f := Pal.fire(p.position + Vector2(0, -8 * ps), 9 * fs, 12 * fs, Color("ffd27a"))
-	f.add_child(Pal.glow(Vector2(0, -2), 9, Color("ffb454"), 0.9)); fx.add_child(f); var a := f.create_tween(); var y := ground + 3.0
-	a.tween_property(f, "position", Vector2(p.position.x + 10, y), 0.25); a.tween_property(f, "position", Vector2(peak.x - 14 * ts, y), 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN); a.tween_property(f, "position", peak + Vector2(0, 6), 0.28); a.tween_callback(f.queue_free)
-	a.tween_callback(func() -> void: great.scale = Vector2(6 + i * 0.7, 8 + i * 1.0) * fs / 4.0; halo.modulate.a = 0.05 + i * 0.013)
+func end_raid() -> void:
+	if show_: show_.queue_free(); for h in show_.far_riders: h.queue_free()
+	show_ = null; playing = false; shake = 0.0; folk.show(); folk.modulate.a = 1.0; look(middle(), 1.0); town.set_lit(0); set_lit(0); set_front(front0)
 
 
-## Everybody takes a sack and walks for home.
-func _loot() -> void:
-	for i in mini(12, people.size()): var p := people[i]; p.carry("sack"); p.set_job(Person.Job.HAUL); p.goal = maxf(40.0, tower_x - stand - 60.0 * ts - i * gap * 1.5); p.speed = 52 + 3 * (i % 4)
+## The money bag at this place, or null.
+func bag_at(p: Vector2) -> Stuff.MoneyBag: return show_.bag_at(p) if show_ else null
 
 
-func _families() -> void:
-	for i in 8:
-		var c := Person.new().setup("", Pal.CLOAKS[(i * 5 + 3) % 12].darkened(0.1), Pal.EMBER, 40 + i); c.lamp.visible = false; c.add_to_group("families")
-		c.position = Vector2(town.position.x + 40 + i * 46, ground + 2 + (i % 3) * 2); c.scale = Vector2.ONE * ps * (0.70 if i % 3 == 1 else 0.96); folk.add_child(c); people.append(c)
-		c.set_job(Person.Job.GREET); c.goal = tower_x + (stand + 12) + i * gap * 0.62; c.speed = randf_range(46, 72)
+# ---- the camera. The strip has none, it only shakes.
 
-
-func end_lighting() -> void:
-	if tw: tw.kill()
-	for p in people.duplicate():
-		if p.is_in_group("families"): people.erase(p); p.queue_free()
-		else: p.lamp.visible = true; p.mask(false); p.carry("crate"); p.position.y = _floor(people.find(p)); _next(p)
-	great.visible = false; embers.emitting = false; halo.modulate.a = 0; playing = false; town.set_lit(0); set_lit(0); set_front(front0)
+func middle() -> Vector2: return Vector2(W / 2, H / 2)
+func look(_at: Vector2, _zoom: float) -> void: _aim()
+func _aim() -> void: if is_inside_tree(): get_viewport().canvas_transform = Transform2D(0.0, _jolt())
+func _jolt() -> Vector2: return Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake

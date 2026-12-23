@@ -40,43 +40,16 @@ const START_LEVEL: int = 1
 const FULL_HOURS: float = 24.0
 const SLOW_RATE: float = 0.25
 const SLOW_UNTIL: float = 168.0
-const LONG_AFTER: float = 2.0
 const FIRST_SESSION: int = 30
 
-# Rally
-const RALLY_EVERY: float = 4.0
-const RALLY_HOLD: int = 6
-const RALLY_MINUTES: int = 30
-const HELPER_RALLY_SHARE: float = 0.5
-const RALLY_WAIT_CAP: float = 3.0
+# Small jobs. They come round quickly while you play and slowly while you are gone.
+const JOB_HERE: float = 240.0        # seconds to the next one while you play
+const JOB_AWAY: float = 1440.0       # and while you do not
+const JOB_HOLD: int = 6
+const JOB_PAYS: float = 180.0        # seconds of income each
 
-# Weekly project
-const SEATS: int = 12
-const HELPER_EFFORT: float = 40.0
-const STAGES: Array[int] = [
-	180, 360, 540, 720, 900,
-	1080, 1260, 1440, 1620, 1800
-]
-const SHARED_MARKS: Array[int] = [
-	2, 2, 2, 2, 1, 1, 1, 1, 1, 1
-]
-const SHARED_FULL_AT: float = 96.0
-const OWN_MARKS: int = 18
-const OWN_STEP: float = 8.0
-
-# Permanent tools
-const TOOL_COST0: int = 6
-const TOOL_COST_STEP: int = 2
-const TOOL_BONUS: float = 0.12
-
-# Weekly twists
-const TWIST_NONE: String = ""
-const TWIST_WALLS: String = "walls"
-const TWIST_GATE: String = "gate"
-const TWIST_BEACON: String = "beacon"
-const WALLS_PRICE_FACTOR: float = 0.85
-const GATE_RALLY_MINUTES: int = 40
-const BEACON_HEAD_START: float = 4.0
+# Income for good, one step for every star won on a raid
+const TOOL_BONUS: float = 0.08
 
 # Renewal plans
 const PLAN_NONE: int = 0
@@ -137,21 +110,6 @@ var charges: float = 0.0:
 	set(value):
 		charges = minf(_safe_float(value), maxf(shift_room, charges))        # less room never throws away what already waits
 
-var gifts: float = 0.0:
-	set(value):
-		gifts = minf(_safe_float(value), RALLY_WAIT_CAP)
-
-var effort_week: float = 0.0:
-	set(value):
-		effort_week = _safe_float(value)
-
-var twist: String = "":
-	set(value):
-		var clean: String = _safe_twist(value)
-		if twist != clean:
-			twist = clean
-			_dirty = true
-
 var plan: int = 0:
 	set(value):
 		var clean: int = value
@@ -167,9 +125,7 @@ var _cheaper: PackedFloat64Array = PackedFloat64Array()
 var shift_factor: float = 1.0
 
 # Set by play/perks.gd. These are the ordinary values.
-var full_hours: float = FULL_HOURS      # time away that counts in full
-var long_bonus: float = 0.0             # extra for each hour in full after the first LONG_AFTER
-var shift_room: float = float(RALLY_HOLD)
+var shift_room: float = float(JOB_HOLD)
 var start_hours: float = HEAD_START     # supplies to start with after a rebuild
 var start_built: int = 0                # how many of the furthest stations stay after a rebuild, at START_LEVEL
 var keep_share: float = 0.0             # share of every station's levels that stays
@@ -264,14 +220,6 @@ static func _read_count(value: Variant, limit: int = MAX_COUNT) -> int:
 	return int(minf(number, float(limit)))
 
 
-static func _safe_twist(value: String) -> String:
-	match value:
-		TWIST_WALLS, TWIST_GATE, TWIST_BEACON:
-			return value
-		_:
-			return TWIST_NONE
-
-
 static func _add(a: float, b: float) -> float:
 	if a >= MAX_VALUE - b:
 		return MAX_VALUE
@@ -339,8 +287,6 @@ func _production_factor(k: int) -> float:
 
 func _price_factor() -> float:
 	var factor: float = 1.0
-	if twist == TWIST_WALLS:
-		factor *= WALLS_PRICE_FACTOR
 	if _has_plan(PLAN_DISCOUNT):
 		factor *= PLAN_PRICE_FACTOR
 	return factor
@@ -464,9 +410,9 @@ func mult() -> float:
 	return _multiplier
 
 
-## What it would make with one more level. Not the same as what the yard gains: a bonus can move from one station to another.
-func station_rate_after(k: int) -> float:
-	var d := to_dict(); d.lv = Array(lv); d.lv[k] += 1; var r := Rules.new(); r.set_boosts(_boost, _cheaper); r.plan2 = plan2; r.from_dict(d); return r.station_rate(k)
+## What it would make with one more level, or n. Not the same as what the yard gains: a bonus can move from one station to another.
+func station_rate_after(k: int, n := 1) -> float:
+	var d := to_dict(); d.lv = Array(lv); d.lv[k] += n; var r := Rules.new(); r.set_boosts(_boost, _cheaper); r.plan2 = plan2; r.from_dict(d); return r.station_rate(k)
 
 
 func station_rate(k: int) -> float:
@@ -583,35 +529,17 @@ func earn(seconds: float) -> float:
 
 func counted_away_hours(h: float) -> float:
 	var hours: float = _safe_float(h)
-	var full: float = minf(hours, full_hours)
-	var slow: float = maxf(0.0, minf(hours, SLOW_UNTIL) - full_hours)
-	return full + long_bonus * maxf(0.0, full - LONG_AFTER) + SLOW_RATE * slow
-
-
-func _accrue_charges(hours: float) -> void:
-	charges += hours / RALLY_EVERY
+	var full: float = minf(hours, FULL_HOURS)
+	var slow: float = maxf(0.0, minf(hours, SLOW_UNTIL) - FULL_HOURS)
+	return full + SLOW_RATE * slow
 
 
 func return_from_away(hours: float) -> Dictionary:
 	var elapsed: float = _safe_float(hours)
 	var counted: float = counted_away_hours(elapsed)
-	var hourly: float = _mul(rate(), SECONDS_PER_HOUR)
-	var away_supplies: float = _mul(hourly, counted)
-	var shift_supplies: float = _mul(hourly, gifts)
-	var supplies: float = _add(away_supplies, shift_supplies)
-
-	_credit(supplies)
-	gifts = 0.0
-	_accrue_charges(elapsed)
-	effort_week = _add(effort_week, minf(elapsed, FULL_HOURS))
-
-	# Supplies includes the portion earned from waiting shifts.
-	return {
-		"supplies": supplies,
-		"from_shifts": shift_supplies,
-		"hours_counted": counted,
-		"charges": charges
-	}
+	var supplies: float = _credit(_mul(_mul(rate(), SECONDS_PER_HOUR), counted))
+	charges += elapsed * SECONDS_PER_HOUR / JOB_AWAY
+	return {"supplies": supplies, "hours_counted": counted, "charges": charges}
 
 
 func tick(seconds: float) -> void:
@@ -620,9 +548,7 @@ func tick(seconds: float) -> void:
 		return
 
 	earn(elapsed)
-	var hours: float = elapsed / SECONDS_PER_HOUR
-	_accrue_charges(hours)
-	effort_week = _add(effort_week, hours)
+	charges += elapsed / JOB_HERE
 
 
 func use_charges() -> Dictionary:
@@ -631,16 +557,7 @@ func use_charges() -> Dictionary:
 		return {"count": 0, "supplies": 0.0}
 
 	charges -= float(count)
-	var minutes: int = GATE_RALLY_MINUTES if twist == TWIST_GATE else RALLY_MINUTES
-	var seconds: float = float(count * minutes) * SECONDS_PER_MINUTE
-	var supplies: float = earn(seconds * shift_factor)
-
-	return {"count": count, "supplies": supplies}
-
-
-func receive_shift(minutes: float) -> void:
-	var incoming: float = _safe_float(minutes) / MINUTES_PER_HOUR
-	gifts = minf(RALLY_WAIT_CAP, gifts + incoming)
+	return {"count": count, "supplies": earn(float(count) * JOB_PAYS * shift_factor)}
 
 
 func insight_total() -> int:
@@ -666,8 +583,7 @@ func can_renew() -> bool:
 
 ## What the yard would start with if it were rebuilt now.
 func start_supplies() -> float:
-	var hours: float = start_hours + ((BEACON_HEAD_START - HEAD_START) if twist == TWIST_BEACON else 0.0)
-	return _mul(rate(), hours * SECONDS_PER_HOUR)
+	return _mul(rate(), start_hours * SECONDS_PER_HOUR)
 
 
 func renew(new_plan: int = PLAN_NONE) -> bool:
@@ -697,96 +613,6 @@ func renew(new_plan: int = PLAN_NONE) -> bool:
 	return true
 
 
-func _tool_batch_cost(count: int) -> float:
-	if count <= 0:
-		return 0.0
-
-	var first_cost: float = float(TOOL_COST0) + float(TOOL_COST_STEP) * float(tools)
-	var increase: float = float(TOOL_COST_STEP) * float(count - 1)
-	return float(count) * (first_cost + increase * 0.5)
-
-
-func add_marks(m: float) -> int:
-	marks = _add(marks, _safe_float(m))
-
-	var first_cost: float = float(TOOL_COST0) + float(TOOL_COST_STEP) * float(tools)
-	if marks < first_cost or tools >= MAX_COUNT:
-		return 0
-
-	# The arithmetic series avoids an unbounded loop on very large saves.
-	var low: int = 0
-	var high: int = mini(
-		MAX_COUNT - tools,
-		int(minf(float(MAX_COUNT), marks / first_cost))
-	)
-
-	while low < high:
-		var middle: int = low + ((high - low + 1) >> 1)
-		if _tool_batch_cost(middle) <= marks:
-			low = middle
-		else:
-			high = middle - 1
-
-	var bought: int = low
-	if bought > 0:
-		marks = maxf(0.0, marks - _tool_batch_cost(bought))
-		tools += bought
-		_refresh()
-
-	return bought
-
-
-static func stage_for(total_effort: float) -> int:
-	var effort: float = _safe_float(total_effort)
-	var stage: int = 0
-
-	for threshold: int in STAGES:
-		if effort < float(threshold):
-			break
-		stage += 1
-
-	return stage
-
-
-static func crew_effort(member_efforts: Array) -> float:
-	var total: float = 0.0
-
-	for seat: int in range(SEATS):
-		var effort: float = HELPER_EFFORT
-		if seat < member_efforts.size():
-			effort = maxf(HELPER_EFFORT, _read_number(member_efforts[seat]))
-		total = _add(total, effort)
-
-	return total
-
-
-# Python round() uses nearest-even rounding at exact half marks.
-static func _round_even(value: float) -> int:
-	var lower: int = floori(value)
-	var fraction: float = value - float(lower)
-
-	if fraction < 0.5:
-		return lower
-	if fraction > 0.5:
-		return lower + 1
-	return lower + lower % 2
-
-
-static func payout(own_effort: float, stage: int) -> Dictionary:
-	var effort: float = _safe_float(own_effort)
-	var reached: int = clampi(stage, 0, SHARED_MARKS.size())
-	var available: int = 0
-
-	for i: int in range(reached):
-		available += SHARED_MARKS[i]
-
-	var own: int = floori(minf(float(OWN_MARKS), effort / OWN_STEP))
-	var fraction: float = minf(1.0, effort / SHARED_FULL_AT)
-	var shared: int = _round_even(float(available) * fraction)
-
-	return {"own": own, "shared": shared, "total": own + shared}
-
-
 func to_dict() -> Dictionary:
 	_refresh()
 	return {
@@ -798,11 +624,9 @@ func to_dict() -> Dictionary:
 		"renewals": renewals,
 		"tools": tools,
 		"best": best,
-		"marks": marks,
+		"marks": marks,        # gold bars, from before raids gave stars. Kept, but nothing uses them
 		"charges": charges,
-		"gifts": gifts,
-		"effort_week": effort_week,
-		"twist": twist,
+		"effort_week": 0.0,        # versions up to 0.2 do not open a save without it
 		"plan": plan
 	}
 
@@ -820,15 +644,6 @@ func from_dict(d: Variant) -> Rules:
 	tools = _read_count(data.get("tools", 0))
 	marks = _read_number(data.get("marks", 0.0))
 	charges = _read_number(data.get("charges", 0.0))
-	gifts = _read_number(data.get("gifts", 0.0))
-	effort_week = _read_number(data.get("effort_week", 0.0))
-
-	var saved_twist: Variant = data.get("twist", TWIST_NONE)
-	if typeof(saved_twist) == TYPE_STRING:
-		twist = _safe_twist(String(saved_twist))
-	else:
-		twist = TWIST_NONE
-
 	var saved_plan: int = _read_count(data.get("plan", PLAN_NONE))
 	plan = saved_plan if saved_plan <= PLAN_DISCOUNT else PLAN_NONE
 

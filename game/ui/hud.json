@@ -1,0 +1,66 @@
+{
+	"next": "Next raid: %s",
+	"percent": "%d%% ready",
+	"start": "Start the raid",
+	"open": "Open the Raid panel",
+	"gang": "Your gang needs %d more people first",
+	"gang_one": "Your gang needs 1 more person first",
+	"gang_help": "You can get ready for a raid once 3 people have joined you.",
+	"fill": "Buy Guns, Tools and Horses to fill this",
+	"can": "You can buy more %s now",
+	"job": "Small job",
+	"jobs": "Small jobs  ×%d",
+	"each": "+%s each",
+	"wait": "Next in %s",
+	"job_help": "A small job pays 3 minutes of income at once. A new one is ready every few minutes, and up to %d can wait.",
+	"tap": "Click here",
+	"box": "Strongbox  ·  each click earns %s",
+	"doubles": "doubles at %d",
+	"level": "Level %d",
+	"goals": {
+		"stone": "Click it to get cash. %d of 10 clicks.",
+		"pick": "Click the strongbox until you have %s.",
+		"people": "People join as you upgrade. %d upgrades to go.",
+		"near": "Someone is on their way to you now."
+	},
+	"title": {
+		"next": "Next raid: %s",
+		"stars": "%d stars",
+		"star": "1 star"
+	},
+	"maker": {
+		"title": "Who are you?",
+		"help": "Pick a class. You can change your class at any time.",
+		"shuffle": "Shuffle looks"
+	},
+	"gang_panel": {
+		"many": ["Gunslingers", "Safecrackers", "Riders"],
+		"adds": "%s +%d",
+		"sub": "Everyone makes you stronger on raids. They get better on their own.",
+		"you": "Your class: %s",
+		"change": "Change class",
+		"more": "%d more people will join as your hideout grows.",
+		"more_one": "1 more person will join as your hideout grows.",
+		"self": "That's you",
+		"nobody": "Nobody yet",
+		"level": "Level %d",
+		"class": "Change class",
+		"class_help": "It costs nothing, and you can change it again at any time.",
+		"back": "Back to the gang"
+	},
+	"move": {
+		"ready": "You can move the hideout",
+		"gain": "+%d%% income for good",
+		"look": "Take a look",
+		"title": "Move the hideout",
+		"gain_all": "+%d%% income forever, %d experience for perks",
+		"perks": "Choose perks",
+		"perk_head": "Perks",
+		"perk_sub": "You have %d experience to spend. Perks last for good.",
+		"perk_none": "You have %d experience. Every move earns %d more."
+	},
+	"settings": {
+		"more": "More settings",
+		"less": "Fewer settings"
+	}
+}

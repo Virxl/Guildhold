@@ -31,9 +31,9 @@ func _init() -> void:
 	ok(first >= 600.0 and first < 700.0, "first after ten minutes: %d s" % first); ok(longest >= 120.0, "they wait two minutes (%d)" % longest); ok(g.rules.bank == 0.0 and g.rules.life == 0.0, "nobody pays or takes anything if you leave them alone")
 	for i in came.size() - 1: ok(came[i + 1] - came[i] >= 400, "minutes between two")
 	ok(came.size() > 6 and came[7] - came[6] > 800, "fewer in a long sitting"); ok(kinds.size() == 7 and not kinds.has("loan"), "all kinds come, but nobody borrows from an empty yard: %s" % [kinds.keys()])
-	# nobody new on Sunday or while the crew speaks
+	# nobody new during a raid or while the crew speaks
 	e.now = {}; e.next = 1.0; e.hold = true; var s0 := e.serial; for i in 100: e.passed(1.0, true)
-	ok(e.serial == s0 and e.next == 0.0, "nothing comes during the lighting"); e.hold = false; e.passed(1.0, true); ok(e.serial == s0 + 1, "but right after"); e.quiet = true; var left: float = e.now.left; for i in 300: e.passed(1.0, true)
+	ok(e.serial == s0 and e.next == 0.0, "nothing comes during a raid"); e.hold = false; e.passed(1.0, true); ok(e.serial == s0 + 1, "but right after"); e.quiet = true; var left: float = e.now.left; for i in 300: e.passed(1.0, true)
 	ok(e.now.left == left, "it waits while somebody of the crew has something to say"); e.quiet = false; for i in 300: e.passed(1.0, false)
 	ok(e.now.left == left, "and while nobody is here")
 	g.settings.strip = true; e.now = {}; e.next = 0.0; s0 = e.serial; e.passed(5.0, true); ok(e.serial == s0, "none in the strip")
@@ -66,7 +66,7 @@ func _init() -> void:
 	for x in DirAccess.get_files_at("user://"): if x.begins_with("test_events_before_"): DirAccess.remove_absolute("user://" + x)
 	# time away, through the whole game
 	for h: float in [0.5, 1.0, 24.0, 35 * 24.0]:
-		g = yard(); e = ev(g); g.settings.solo = true; e.next = 300.0; g.touch(); g.skip += h * 3600.0 + 5.0; var rate := g.rules.rate(); g.visit(); e = ev(g); s0 = e.serial
+		g = yard(); e = ev(g); e.next = 300.0; g.touch(); g.skip += h * 3600.0 + 5.0; var rate := g.rules.rate(); g.visit(); e = ev(g); s0 = e.serial
 		if h < 1.0: ok(e.now.is_empty(), "half an hour out: nothing special"); continue
 		ok(e.now.get("back", false) and e.now.kind == "cart", "%d h out: one cart waits" % h); var want: float = 80.0 + minf(h, 12.0) * 60.0; var b := g.rules.bank; e.take(); var got := (g.rules.bank - b) / g.rules.rate(); ok(absf(got - want) < 2.0, "worth %d s, got %d" % [want, got]); ok(e.away == 0.0 and e.next >= 240.0, "then a pause"); ok(g.rules.rate() >= rate, "nothing is lost"); g.visit(); ok(e.now.is_empty(), "only one")
 	g = yard(); e = ev(g); e.kept = 150.0; g.touch(); g.skip += 7200.0; g.visit(); for i in 200: e.passed(1.0, true)

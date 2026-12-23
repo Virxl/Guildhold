@@ -1,96 +1,68 @@
-# Twelve Riders, first playable
+# Twelve Riders
 
-A western. A railroad blames your gang for a payroll robbery it staged itself. You build up a hideout, find eleven people, and rob one target a week until you can prove it. The names and terms are in `WESTERN.md` in the folder above.
+A single-player idle game set in the Old West. The railroad blames your gang for a payroll robbery you didn't do. You build up a hideout, find eleven people, and rob twelve targets until you can prove who did it.
 
-Start `Twelve Riders.exe` from a release, or run this folder with Godot 4.8 (`godot --path game`). The game opens in a normal window that you can resize, maximize or make full screen (F11). Settings, "View" turns it into a slim strip along the bottom of the desktop, and back.
+The rules and the words of this version are in `RAIDS.md` in the folder above. The story and the people are in `WESTERN.md`; its weekly calendar no longer holds.
 
-**Characters.** The game opens on the character screen: up to three, each with their own hideout and save file (`save.json`, `save_2.json`, `save_3.json`). Settings > Change character goes back to it. A save from before characters existed shows as Unnamed until you give it a name and look. Deleting asks first and renames the file to `.deleted`. Sound and window settings are shared. Saves from the medieval version still load. The folder they are in is still called "Twelve Fires": that is `config/name` in `project.godot`, and changing it would lose them.
+## How to play
+1. Click the strongbox for your first cash, then upgrade the crowbar. The bar at the bottom says what to do next.
+2. Open businesses and upgrade them. They make cash every second. As the hideout grows, people join your gang.
+3. Open **Raid** and spend cash on **Guns, Tools and Horses**. Your gang adds to all three. Small jobs pay some extra cash.
+4. When all three bars are full, press **Start the raid**. A raid never fails. It pays a lot of cash and gives you a star, and every star raises your income for good.
+5. Get ready for the next target. You can go back to an old one for its second and third star.
+6. Finish **Goals** along the way and collect what they pay. The nearest one is under your cash.
 
-**Controls:** click the strongbox, a business, a marked plot, a person, the target, or an old one on the horizon. The bar at the bottom says what to do next and shows you where. Space does the next step or upgrades the open business; T talks to whoever has something to say; E deals with whoever stopped on the road; 1, 2, 3 and 4 open the hideout, the gang, past jobs and the settings; Escape closes, and hurries a Sunday.
+Later you can move the hideout: your businesses start over, and you keep your raids, stars, gang and training. Each move raises your income for good and earns experience, which buys perks.
 
-**To see the point of the game quickly:** Settings, then "To Sunday". The other playtest buttons skip an hour, eight hours or a day.
+**Classes.** You pick one of three and can change it at any time for free.
 
-## In this version
-All 20 businesses, moving the hideout with three plans, raids, gear, the weekly job in 12 towns with six kinds of target (train, bank, stagecoach, bridge, riverboat, mine), the heist on Sunday, past jobs with replays, saving, time away. A story: each week one of the gang asks you for a decision and later tells you how it went, the clues lead to whoever robbed the first payroll, and a second round shows what became of everybody. That is 24 weeks of writing; after that the towns go on without new pages.
-
-The first hour teaches one thing at a time: 17 steps, and each part of the screen appears when it first means something. The eleven arrive one by one as the hideout grows. Each has something new to tell you once a day, and notices what you used to do for a living.
-
-Sound and music are made by two scripts (`tools/make_sounds.py`, `tools/make_music.py`); nothing is downloaded.
-
-## The six features in `play/`
-
-Each is one file with its numbers and words in a json beside it. The first five have a note in `research/` on the games they learned from. They come one at a time.
-
-| Feature | From about | What you decide |
+| Class | On raids | All the time |
 |---|---|---|
-| Visitors on the road (`events`) | 10 minutes | Take what comes up the road, or choose one of two offers |
-| Gang work (`crew`) | 20 minutes | Who works at what: best now, or learning for later |
-| The heist plan (`heist`) | 25 minutes and 3 people | One of three ways to do the week's job, and who does its three parts |
-| Favors (`orders`) | 32 minutes | Cash now, or trust with that town for good |
-| Improvements (`improve`) | 40 minutes, at levels 25, 50 and 100 | One of two for each business, until the next move |
-| Perks (`perks`) | the first move, day 2 or 3 | Which way of playing to back: at the hideout, away, or businesses |
+| Gunslinger | +10% Guns | Clicks on the strongbox earn twice as much |
+| Safecracker | +10% Tools | Raids pay 20% more |
+| Rider | +10% Horses | Small jobs are ready sooner |
 
-**The heist plan** never fails. A good plan pays about 2 to 6 hours of cash on Sunday; without one the gang picks for itself and brings in about 1 to 1.5. Over 30 days with two visits a day it is 0.4% of all cash, so nobody falls behind by leaving it alone. Whoever fills a place is a number that only `skill()` and `members()` look up, so a place can belong to another player once there are online gangs.
+**Keys.** Space does the next step or upgrades the open business. T talks to whoever has something to say. E deals with whoever stopped on the road. 1 to 5 open the raid, the hideout, the gang, the goals and the settings. Escape closes a panel and speeds up a raid scene. F11 switches full screen.
 
-`dev/together.gd` plays the whole game with all of them. Measured before the heist plan was added: two visits a day, average of three runs, without them and with them:
+**Characters.** There are up to three, each with their own hideout and save file (`save.json`, `save_2.json`, `save_3.json`). Settings, "Change character" goes back to the list. Deleting one asks first and renames its file to `.deleted`. The folder is still called "Twelve Fires": that is `config/name` in `project.godot`, and changing it would lose the saves.
 
-| | Without | With |
-|---|---|---|
-| Things bought in the first half hour | 54 | 56 |
-| Day 7: businesses / moves | 10 / 5 | 11 / 6 |
-| Day 30 | 15 / 15 | 15 / 16 |
-| Day 90 | 17 / 30 | 18 / 41 |
-| Day 180 (one run) | 18 / 47 | 19 / 59 |
+## Run it
+Start `Twelve Riders.exe` from a release, or run this folder with Godot 4.8: `godot --path game`. The game opens in a normal window. Settings, "View" turns it into a strip along the bottom of the desktop, and back.
 
-## Not in this version
-Real other players (the gang is simulated), a server, Steam, an installer.
+To try things out quickly, use "Playtest tools" in the settings. "Ready for raid" fills all three bars.
 
-## The three plans for moving
-Measured with the shipped rules (`dev/pace.gd`), over 56 days, as orders of magnitude (powers of ten) of lifetime cash ahead of having no plan. Two visits a day / five visits a day.
+## How the code is laid out
+| Where | What |
+|---|---|
+| `rules.gd` | The numbers: businesses, prices, income, small jobs, moving. Nothing on screen |
+| `game.gd` | One character's whole game: the rules, the gang, the story, time and the save file |
+| `main.gd` | The window, what is on it, keys and clicks |
+| `play/` | One file for each part on top of the rules, with its numbers and words in a json beside it. `feature.gd` is what they share |
+| `play/goals.gd` | The goals: what each track counts, its steps and what they pay |
+| `play/raid.gd` | Targets, stars, the three strengths and what a raid pays |
+| `play/crew.gd`, `perks.gd`, `events.gd`, `improve.gd` | The gang's levels and work, perks, visitors on the road, improvements that businesses get by themselves |
+| `play/orders.gd` | Not in use. It keeps what older saves have earned |
+| `ui/` | Panels, buttons, the card of a business, the character screens, sound |
+| `world/` | The drawn scene: land, businesses, people, targets, the raid |
+| `content.json` | Names of businesses, the gang, the twelve targets and the plans for moving |
+| `first.json` | Character screens, classes, the opening, the first steps, what people say when they join |
+| `story.json` | The question before each raid, two answers and how it went, and the ending |
+| `talk.json` | What the gang tells you |
+| `dev/` | Checks and pictures |
 
-| Plan | Day 14 | Day 28 | Day 56 |
-|---|---|---|---|
-| Better small businesses: your first six make five times as much | 1.30 / 0.82 | 0.54 / 0.29 | 0.18 / 0.00 |
-| Focus on your best business: it makes 25% more | 0.52 / 0.59 | 0.49 / 0.44 | 0.34 / 0.27 |
-| Cheaper prices: opening and upgrading cost 20% less | 0.54 / 0.62 | 0.47 / 0.40 | 0.32 / 0.23 |
+Sound and music are made by two scripts, `tools/make_sounds.py` and `tools/make_music.py` in the folder above.
 
-## Pace
-Measured with the shipped rules: `dev/pace.gd` and `dev/long.gd`.
-
-The first hideout has its own prices, so that the beginning is slow enough to read. Older saves keep the prices they had until they move.
-
-| | First version | Second | Now |
-|---|---|---|---|
-| Things bought in the first half hour | 107 | 154 | 54 |
-| Longest wait for something to buy, first half hour | 108 s | 55 s | 58 s |
-| Second, third, fourth business | | | 2, 6 and 14 minutes |
-| Moves by day 14 / 60 / 180, two visits a day | 25 / 56 / 81 | 9 / 21 / 45 | 8 / 19 / 44 |
-| Moves by day 14 / 60 / 180, a visit every other day | 6 / 29 / 51 | 3 / 12 / 30 | 3 / 12 / 30 |
-| Businesses reached by day 180, two visits a day | 18 of 20 | 18 of 20 | 18 of 20 |
-
-## Known gaps
-- Nobody has played the six features for days yet: how they feel over weeks comes from a simulation.
-- The sound has been measured, not judged: nobody has listened to it for an evening yet.
-- Someone who plays at random moments can still go about 11 days between new businesses, doublings or moves (Astra-1's model). The weekly job and the story pages fill that gap; an automatic upgrade was tried on paper and left out.
-- In the strip view, clicks on the visible strip go to the game, not to whatever is behind it. Folding the scene away leaves only the slim bar.
-- Putting the PC clock back and forward again pays that time twice. The online version's server will own the clock.
-
-## Checks
+## Test it
 From this folder, with the Godot console program:
-- `--headless --path . --script res://dev/test_rules.gd` and `res://dev/test_game.gd`: rules, time, weeks, saves
-- `--headless --path . --script res://dev/pace.gd`: how fast it plays, and the plans for moving
-- the same with `res://dev/long.gd`: half a year at three ways of playing
-- `--path . res://dev/winhands.tscn -- --offscreen --save=user://winhands.json`: plays the window with a real mouse and keyboard, at eight window shapes
-- `--path . res://dev/hands.tscn -- --offscreen --strip --save=user://hands.json`: the same for the strip
-- `oldsave` with a COPY of a save: what somebody with an older save sees
-- `dev/test_together.gd`: the features in one game; `dev/test_<feature>.gd`: each by itself; `hand_events`: the visitors with a real mouse; `whole`: pictures of everything on a COPY of a save
-- `castclick`: makes, switches and deletes characters with a real mouse; `cast`: pictures of the character screen
-- `winsizes`: the full window at eight sizes
-- `firsthour`: pictures of the title, the maker, the opening and the first steps
-- `winshoot`, `story`, `view` (window) and `shoot`, `sizes` (with `--strip`): pictures of every screen, in `shots/`
-- `west` (`--only=<week>` or `--only=job`): the land and every target; `shot_heist`: the plan
-- `cost`: where the drawing time goes
+- `--headless --path . --script res://dev/test_rules.gd`, and the same with `test_game`, `test_crew`, `test_perks`, `test_events` and `test_improve`: the rules, each part and the save file
+- `--headless --path . --script res://dev/pace.gd`: how long each raid takes to get ready for
+- `--path . res://dev/winhands.tscn -- --offscreen --save=user://winhands.json`: plays the window with a real mouse and keyboard. `hands` does the same for the strip (add `--strip`), `castclick` for the character screen, `hand_events` for the visitors
+- `--path . res://dev/shot_raid.tscn -- --offscreen --save=user://shotraid.json middle`: pictures of every panel, in `shots/`. `early` and `late` show other moments, and `raid` shows a whole raid
+- `oldsave` and `whole` show what somebody with an older save sees. Give them a COPY of a save
+
+Always pass `--save=` with a name of its own, so that a test never touches a real character.
+
+With Python: `python dev/words.py` checks the texts for words that no longer fit the game, lost placeholders, lines that got too long and names nobody has. `python dev/words.py <commit>` compares with that commit.
 
 ## Wording
-
-Say it plainly. The gang talk like working people: what happened, what they need, what they think. No riddles, no decorated descriptions, no hints that need decoding. Goals and help say what to click and what it does.
+Say it plainly, in short sentences. A button says what happens when you press it. The gang talk like working people: what happened, what they need, what they think. Nothing suggests leaving the game. Nobody is shot. Use they/them for the player. The words to use are listed in `RAIDS.md`.

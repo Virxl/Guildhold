@@ -107,7 +107,7 @@ func _fits(kind: String) -> bool:
 		"trader": return boost.is_empty()
 		"grinder": return boost.is_empty() and _share() == 1.0        # not for a few seconds only
 		"soup": return boost.is_empty() and _share() == 1.0 and game.crew > 0
-		"hand": return game.crew > 0 and not game.settings.solo and kept < num.hand_kept_most
+		"hand": return game.crew > 0 and kept < num.hand_kept_most
 		"loan": return owed.is_empty() and game.rules.bank >= cost()
 	return true
 
