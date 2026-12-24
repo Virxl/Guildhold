@@ -2,6 +2,13 @@ class_name Game extends RefCounted
 ## The player's whole game: the town (Rules), who you are, and the save file. The raids are in play/raid.gd.
 
 const SAVE := "user://save.json"
+## Until 0.7 the saves were in a folder with the first name of the game. The first start under the new name copies them; the old ones stay where they are.
+const OLD_DIR := "Godot/app_userdata/Twelve Fires"
+static func bring_saves(from := OS.get_data_dir().path_join(OLD_DIR), to := "user://") -> int:
+	var all: Array[String] = []; for f in ["save", "save_2", "save_3"]: for e in [".json", ".json.bak"]: all.append(f + e)
+	if all.any(func(f: String) -> bool: return FileAccess.file_exists(to.path_join(f)) or FileAccess.file_exists(to.path_join(f + ".deleted"))): return 0
+	var n := 0; for f in all: if FileAccess.file_exists(from.path_join(f)) and DirAccess.copy_absolute(from.path_join(f), ProjectSettings.globalize_path(to.path_join(f))) == OK: n += 1
+	return n
 var rules := Rules.new()
 var content: Dictionary
 var path := SAVE

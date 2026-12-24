@@ -97,6 +97,7 @@ func _ready() -> void:
 	var content: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))
 	game = Game.new(content); game.settings.shop = true        # whether the upgrades stand open
 	for a in args: if a.begins_with("--save="): game.path = a.trim_prefix("--save=")
+	if game.path == Game.SAVE: Game.bring_saves()
 	if held == null:
 		var lock := game.path + ".lock"        # Windows will not delete a file another program holds open, and lets go of it even after a crash
 		if FileAccess.file_exists(lock) and DirAccess.remove_absolute(lock) != OK:
@@ -858,8 +859,8 @@ func _do(what: String, arg: Variant) -> void:
 			_save()
 		"screen": var n := DisplayServer.get_screen_count(); var was: int = game.settings.screen; game.settings.screen = (get_window().current_screen + 1) % n; if not _resize(): game.settings.screen = was
 		"save": _save()
-		"skip": game.skip += float(arg); var a := game.visit(); over().shut(); _returned(a)
-		"ready":        # playtest: on to the next step of the raid
+		"skip" when OS.is_debug_build(): game.skip += float(arg); var a := game.visit(); over().shut(); _returned(a)
+		"ready" when OS.is_debug_build():        # playtest: on to the next step of the raid
 			var raid: Raid = game.feature("raid"); var g := raid.state()
 			match raid.phase():
 				"none": (game.feature("guild") as Guild).create("", 0, 0)

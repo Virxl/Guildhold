@@ -14,7 +14,7 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 
 It needs 64-bit Windows 10 or 11.
 
-## What is in version 0.7
+## What is in version 0.8
 
 - **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so finding other clans needs online play, which isn't there yet.
 - **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. A raid that isn't finished in its week goes on.
@@ -51,7 +51,7 @@ Settings, "View" turns the game into a slim strip along the bottom of the deskto
 
 Open an [issue](../../issues) and say what you did, what happened, and what you expected. A screenshot helps. Tell us too if something was confusing, slow or boring: that is what this version is for.
 
-Your game is saved in `%APPDATA%\Godot\app_userdata\Twelve Fires` (an earlier name). Delete that folder to start over completely.
+Your characters are saved in `%APPDATA%\Guildhold`. Characters from version 0.7 and earlier are copied there from `%APPDATA%\Godot\app_userdata\Twelve Fires` on the first start. To start over completely, delete both folders.
 
 ## Run it from the source
 

@@ -77,4 +77,11 @@ func _init() -> void:
 		h = Game.new(g.content); h.path = g.path; h.start(); h.visit(); ok(h.rules.rate() > 0 and h.settings.fps == 30, "rubbish save starts cleanly")
 	for p in [["%s" % Game.fmt(0), "0"], [Game.fmt(999.4), "999"], [Game.fmt(1000), "1.00 K"], [Game.fmt(1e6), "1.00 M"], [Game.fmt(999999), "1000 K"], [Game.fmt(1e40), "10.0 DDc"], [Game.fmt(1e33), "1.00 Dc"], [Game.fmt(1e80), "1.00e80"]]: ok(p[0] == p[1], "number %s should be %s" % p)
 	for p: String in [g.path, g.path + ".bak"]: DirAccess.remove_absolute(p)
+	var old_ := ProjectSettings.globalize_path("user://old_dir"); var new_ := "user://new_dir"
+	for q: String in [old_, ProjectSettings.globalize_path(new_)]:
+		DirAccess.make_dir_recursive_absolute(q); for x_ in DirAccess.get_files_at(q): DirAccess.remove_absolute(q.path_join(x_))
+	var put := func(p_: String, x: String) -> void: var h_ := FileAccess.open(p_, FileAccess.WRITE); h_.store_string(x); h_.close()
+	for x_: String in ["save.json", "save_2.json.bak", "other.json"]: put.call(old_.path_join(x_), x_)
+	ok(Game.bring_saves(old_, new_) == 2 and FileAccess.get_file_as_string(new_ + "/save.json") == "save.json" and FileAccess.file_exists(old_.path_join("save.json")), "saves of the old name are copied, and stay where they were")
+	put.call(new_ + "/save.json", "mine"); ok(Game.bring_saves(old_, new_) == 0 and FileAccess.get_file_as_string(new_ + "/save.json") == "mine", "never over newer ones")
 	print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)

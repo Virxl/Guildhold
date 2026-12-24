@@ -42,6 +42,7 @@ func open(k: String, arg: Variant = null) -> void:
 		"company": _company()
 		"settings": _settings()
 		"class": ClassPage.build(game, self)
+		"credits": _credits()
 		"rebuild": var p := PrestigePage.new(); body.add_child(p); p.setup(game, self)
 		"away": _away(arg)
 		"lit": _lit(arg)
@@ -169,12 +170,23 @@ func _group(col: Control, name_: String) -> VBoxContainer: var v := Kit.col(10);
 
 
 func _more(all: Control) -> void:
-	var w: Dictionary = Hud.words.settings; var s := game.settings; var row := Kit.row(14); all.add_child(row); var v := _group(_side(row), w.advanced); var t := _group(_side(row), w.tools)
+	var w: Dictionary = Hud.words.settings; var s := game.settings; var row := Kit.row(14); all.add_child(row); var v := _group(_side(row), w.advanced); var side := _side(row); var about := _group(side, w.about)
 	if s.strip: _pick(v, "Size", ["Small", "Medium", "Large"], s.size, "size", [0, 1, 2]); _pick(v, "Always on top", ["Off", "On"], int(s.top), "top", [false, true])
 	var rate_ := "fps" if s.strip else "win_fps"; _pick(v, "Frame rate", ["15", "30", "60"], [15, 30, 60].find(s[rate_]), rate_, [15, 30, 60]); _pick(v, "Sound in background", ["Off", "On"], int(not s.hush), "hush", [true, false])
 	if DisplayServer.get_screen_count() > 1: var b := _do_it("Move to the other screen", "screen", null); b.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(b)
-	var grid := GridContainer.new(); grid.columns = 2; t.add_child(grid)
+	about.add_child(Kit.text(w.version % ProjectSettings.get_setting("application/config/version"), 15)); var c := Kit.button(w.credits, "soft", 14); c.custom_minimum_size.y = 38; c.size_flags_horizontal = SIZE_SHRINK_BEGIN; c.pressed.connect(open.bind("credits")); about.add_child(c)
+	if not OS.is_debug_build(): return
+	var t := _group(side, w.tools); var grid := GridContainer.new(); grid.columns = 2; t.add_child(grid)
 	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Raid: next step", "ready", null]]: var b := _do_it(q[0], q[1], q[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(b)
+
+
+## What the game is made with. The license of the engine asks for its text to be in the program.
+func _credits() -> void:
+	var w: Dictionary = Hud.words.settings; _head(w.credits); body.add_child(Kit.wrap(w.engine, 15)); var s: String = Engine.get_license_text() + "\n\n" + w.parts + "\n"
+	for c: Dictionary in Engine.get_copyright_info():
+		s += "\n" + str(c.name) + "\n"; for p: Dictionary in c.parts: s += "  (c) " + "; ".join(p.copyright) + "\n  License: " + str(p.license) + "\n"
+	var all := Engine.get_license_info(); for k: String in all: s += "\n\n" + k + "\n\n" + str(all[k])
+	var r := RichTextLabel.new(); r.threaded = true; r.text = s; r.selection_enabled = true; r.custom_minimum_size = Vector2(560, clampf(page.y - 170.0, 170.0, 380.0)); r.add_theme_font_size_override("normal_font_size", 13); r.add_theme_color_override("default_color", Pal.MUTED); r.add_theme_font_override("normal_font", Kit.sans()); body.add_child(r)
 
 
 ## One setting: its name, and what it can be.

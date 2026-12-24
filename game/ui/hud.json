@@ -114,7 +114,12 @@
 		"game": "Game",
 		"advanced": "Other",
 		"tools": "Playtest tools",
-		"playing": "Character"
+		"playing": "Character",
+		"about": "About",
+		"version": "Guildhold %s",
+		"credits": "Credits and licenses",
+		"engine": "Guildhold is made with the Godot Engine. Its license, and those of the parts it uses, are below.",
+		"parts": "Parts used by the Godot Engine:"
 	},
 	"away": {
 		"sub": "You were away for %s.",

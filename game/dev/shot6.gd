@@ -14,6 +14,13 @@ func _ready() -> void:
 	if stage != "pick":
 		raid.start(3); for b in 3: s._bring(gl.link.me, b, 4 + b * 2, g.now()); if s.members.size() > 1: s._bring("p1", b, 5, g.now())
 		if stage == "fight": for b in 3: s._bring(gl.link.me, b, 999, g.now()); for i in 3: s.act(gl.link.me, "hit", {gear = raid.strengths()}, g.now()); if s.members.size() > 1: s.act("p1", "hit", {gear = [30, 40, 30]}, g.now())
+	if a.has("store"):        # for the store page: somebody some weeks in, with equipment, in the middle of a fight. Everything on the pictures can be reached in the game.
+		g.me.hat = 1; g.me.cloak = 6; g.me.hair = 4; for k in 20: r.lv[k] = [125, 120, 110, 105, 100, 95, 90, 80, 75, 70, 65, 55, 50, 45, 40, 30, 25, 20, 10, 5][k]
+		r.best = 19; r.life = 4e19; g.yard_high = 19; raid.lv.assign([92, 104, 88]); var arm: Armory = g.feature("armory"); for q: Dictionary in Armory.all: if q.tier <= 4: arm.own[q.id] = arm.own.get(q.id, 1)
+		arm.wear_best(); var at := 0; for m: String in Armory.mats: at += 1; arm.give(m, 7 + at * 5 % 23)
+		g.boosts(); r.rate(); r.bank = r.rate() * 500.0; for i in 4: g.feature("goals").collect_all() if g.feature("goals").has_method("collect_all") else null
+		if stage == "fight": s.raid.hp = s.raid.most * 0.56; s.raid.quarters = 1
+		s.chest.n = 9; s._count(s.goals[0].kind, gl.link.me, 5, g.now()); s._count(s.goals[1].kind, gl.link.me, 3, g.now()); s.act(gl.link.me, "edit", {notice = "Supplies first, then we attack together."}, g.now()); r.bank = r.rate() * 500.0
 	g.save(); (load("res://main.gd") as GDScript).set("inside", true); var main: Node = load("res://main.tscn").instantiate(); add_child(main); await wait(1.4)
 	for p: String in str(a.get("pages", "yard,raid,gear,company,team,goals,settings")).split(","):
 		main._go(p); await wait(float(a.get("wait", "0.7"))); var f := "user://shot6_%s.png" % p; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(f); print("SHOT ", ProjectSettings.globalize_path(f))
