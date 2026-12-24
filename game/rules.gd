@@ -20,8 +20,8 @@ const TOO_SMALL: float = 0.05                # a purchase that adds less than th
 const WAIT_WEIGHT: float = 30.0               # how much a wait counts against a purchase when one is suggested
 const BULK_BANK_FRACTION: float = 0.05
 
-# Prestige. It asks for boss stars, never for gold or time. Stars are not lost, so every rank comes once.
-const STARS_FOR: Array[int] = [4, 8, 12, 17, 22, 27, 32, 36]        # stars won in all for each rank
+# Prestige. It asks for gold earned in all, ever. That never falls, so every rank comes once.
+const RANK_GOLD: Array[float] = [2.0e9, 5.0e14, 2.0e17, 6.0e19, 1.0e22, 1.0e24, 3.0e26, 1.0e29]
 const PRESTIGE_TIMES: float = 5.0            # each rank multiplies all income by this, for good
 const START_LEVEL: int = 1
 const OPEN_LEVEL: int = 10                   # the level of the businesses that are open from the start, see start_open
@@ -45,7 +45,7 @@ const JOB_AWAY: float = 1440.0       # and while you do not
 const JOB_HOLD: int = 6
 const JOB_PAYS: float = 180.0        # seconds of income each
 
-# Income for good, one step for every star won on a raid
+# Income for good, one step for every boss beaten for the first time (and every star, in older saves)
 const TOOL_BONUS: float = 0.08
 
 # The plans of old saves. Nobody can choose one any more; the one an old save has lasts until its first prestige.
@@ -99,7 +99,7 @@ var renewals: int = 0:
 
 var rank: int = 0:                           # how often you have prestiged, 0 to 8
 	set(value):
-		rank = clampi(value, 0, STARS_FOR.size())
+		rank = clampi(value, 0, RANK_GOLD.size())
 		_dirty = true
 
 var tools: int = 0:
@@ -592,10 +592,10 @@ func begun_again() -> bool:
 	return rank > 0 or renewals > 0
 
 
-## How many ranks this many stars are worth.
-static func rank_for(stars: int) -> int:
+## How many ranks this much gold is worth.
+static func rank_for(gold: float) -> int:
 	var out: int = 0
-	while out < STARS_FOR.size() and stars >= STARS_FOR[out]:
+	while out < RANK_GOLD.size() and gold >= RANK_GOLD[out]:
 		out += 1
 	return out
 
@@ -607,7 +607,7 @@ func start_supplies() -> float:
 
 ## Gold and businesses begin again. Ask Game.prestige for all of it.
 func prestige(to: int) -> bool:
-	if to <= rank or to > STARS_FOR.size():
+	if to <= rank or to > RANK_GOLD.size():
 		return false
 	var starting_bank: float = start_supplies()
 	rank = to
@@ -663,7 +663,7 @@ func from_dict(d: Variant) -> Rules:
 	life = _read_number(data.get("life", 0.0))
 	insight = _read_number(data.get("insight", 0))
 	renewals = _read_count(data.get("renewals", 0))
-	rank = _read_count(data.get("rank", 0), STARS_FOR.size())
+	rank = _read_count(data.get("rank", 0), RANK_GOLD.size())
 	tools = _read_count(data.get("tools", 0))
 	marks = _read_number(data.get("marks", 0.0))
 	charges = _read_number(data.get("charges", 0.0))

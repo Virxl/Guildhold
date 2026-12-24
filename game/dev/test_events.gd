@@ -10,7 +10,7 @@ func fresh() -> Game:
 	for f in ["user://test_events.json", "user://test_events.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 	var g := Game.new(c); g.path = "user://test_events.json"; g.start(); return g
 func yard() -> Game:
-	var g := fresh(); g.crew = 11; g.rules.best = 5; g.rules.bank = 1e9; ev(g).open = 4000.0
+	var g := fresh(); g.met.append("grown"); g.rules.best = 5; g.rules.bank = 1e9; ev(g).open = 4000.0
 	for i in 6: g.rules.lv[i] = 20
 	return g
 func ev(g: Game) -> Events: return g.feature("events")
@@ -23,18 +23,18 @@ func write(g: Game, play: Variant) -> Game:
 func _init() -> void:
 	seed(7); var g := fresh(); var e := ev(g); ok(e != null, "it is there")
 	# when
-	var first := -1.0; var came := []; var kinds := {}; g.crew = 5; var longest := 0.0; var gone := 0.0
+	var first := -1.0; var came := []; var kinds := {}; g.met.append("grown"); var longest := 0.0; var gone := 0.0
 	for i in 6 * 3600:
 		var s := e.serial; e.passed(1.0, true)
 		if e.serial != s: came.append(i + 1); kinds[e.now.kind] = 1; if first < 0: first = i + 1; ok(e.now.kind == "cart", "the first is the cart")
 		longest = maxf(longest, 0.0 if e.now.is_empty() else e.num.patience - e.now.left)
 	ok(first >= 600.0 and first < 700.0, "first after ten minutes: %d s" % first); ok(longest >= 120.0, "they wait two minutes (%d)" % longest); ok(g.rules.bank == 0.0 and g.rules.life == 0.0, "nobody pays or takes anything if you leave them alone")
 	for i in came.size() - 1: ok(came[i + 1] - came[i] >= 400, "minutes between two")
-	ok(came.size() > 6 and came[7] - came[6] > 800, "fewer in a long sitting"); ok(kinds.size() == 7 and not kinds.has("loan"), "all kinds come, but nobody borrows from an empty yard: %s" % [kinds.keys()])
-	# nobody new during a raid or while the crew speaks
+	ok(came.size() > 6 and came[7] - came[6] > 800, "fewer in a long sitting"); ok(kinds.size() == 6 and not kinds.has("loan"), "all kinds come, but nobody borrows from an empty yard: %s" % [kinds.keys()])
+	# nobody new during a raid or while something else is on
 	e.now = {}; e.next = 1.0; e.hold = true; var s0 := e.serial; for i in 100: e.passed(1.0, true)
 	ok(e.serial == s0 and e.next == 0.0, "nothing comes during a raid"); e.hold = false; e.passed(1.0, true); ok(e.serial == s0 + 1, "but right after"); e.quiet = true; var left: float = e.now.left; for i in 300: e.passed(1.0, true)
-	ok(e.now.left == left, "it waits while somebody of the crew has something to say"); e.quiet = false; for i in 300: e.passed(1.0, false)
+	ok(e.now.left == left, "it waits while something else is on"); e.quiet = false; for i in 300: e.passed(1.0, false)
 	ok(e.now.left == left, "and while nobody is here")
 	g.settings.strip = true; e.now = {}; e.next = 0.0; s0 = e.serial; e.passed(5.0, true); ok(e.serial == s0, "none in the strip")
 	# every kind, every choice: what is promised is what is paid
@@ -56,8 +56,8 @@ func _init() -> void:
 		sums.append((g.rules.bank - b) / g.rules.rate()); ok(e.boost.is_empty(), "a boost ends")
 	for x: float in sums: ok(near(x, 80.0), "a boost is worth %f" % x)
 	# saving, and saves that are old or broken
-	g = yard(); e = ev(g); e._come("hand"); e.now.left = 77.0; e.boost = {kind = "grinder", k = 3, gain = 1.0, left = 55.0}; e.owed = {amount = 1234.5, seconds = 135.0, left = 99.0}; e.kept = 150.0; e.away = 500.0; var o := again(g); var f := ev(o)
-	ok(f.now.kind == "hand" and f.now.who == e.now.who and near(f.now.left, 77.0) and f.boost.k == 3 and near(f.boost.left, 55.0) and near(f.owed.amount, 1234.5) and f.kept == 150.0 and near(f.open, e.open) and f.next == e.next and f.bag == e.bag and f.count == e.count, "all of it is saved"); ok(JSON.stringify(f.to_dict()) == JSON.stringify(ev(again(o)).to_dict()), "and again")
+	g = yard(); e = ev(g); e._come("trader"); e.now.left = 77.0; e.boost = {kind = "grinder", k = 3, gain = 1.0, left = 55.0}; e.owed = {amount = 1234.5, seconds = 135.0, left = 99.0}; e.kept = 150.0; e.away = 500.0; var o := again(g); var f := ev(o)
+	ok(f.now.kind == "trader" and near(f.now.left, 77.0) and f.boost.k == 3 and near(f.boost.left, 55.0) and near(f.owed.amount, 1234.5) and f.kept == 150.0 and near(f.open, e.open) and f.next == e.next and f.bag == e.bag and f.count == e.count, "all of it is saved"); ok(JSON.stringify(f.to_dict()) == JSON.stringify(ev(again(o)).to_dict()), "and again")
 	for play: Variant in [null, {}, 5, {events = 3}, {events = []}, {events = {}}]: f = ev(write(yard(), play)); ok(f.now.is_empty() and f.open == 0.0 and f.next == 600.0, "without a past it begins at the beginning")
 	for q: Dictionary in [{now = {kind = "dragon"}}, {now = {kind = "hand", who = 99}}, {now = "x", boost = 4, owed = [], bag = {a = 1}}, {boost = {kind = "soup", gain = 1e30, left = 1e30}}, {boost = {kind = "grinder", k = -8}}, {owed = {amount = -5}}, {open = "a", next = -1e9, away = 1e30, kept = 1e30, count = -4}, {next = 1e30}, {now = {kind = "cart", left = 1e30, back = "yes"}}, {bag = ["cart", "cart", 3, "x"]}]:
 		o = write(yard(), {events = q}); f = ev(o); var b := o.rules.bank; f.passed(1.0, true); if not f.now.is_empty(): f.hint(); f.take(0)
@@ -77,7 +77,7 @@ func _init() -> void:
 	g = yard(); e = ev(g); s0 = e.serial; for i in 3 * 3600: e.passed(1.0, i < 300)
 	ok(e.serial - s0 <= 2 and e.now.get("back", false), "left open for three hours: one cart, not twenty (%d)" % (e.serial - s0))
 	# rebuilding
-	g = yard(); e = ev(g); g.rules.life = 1e12; e.owed = {amount = 135.0 * g.rules.rate(), seconds = 135.0, left = 100.0}; e.boost = {kind = "grinder", k = 5, gain = 1.0, left = 60.0}; (g.feature("raid") as Raid).stars.assign([3, 1]); g.week_n = 2; ok(g.prestige(), "rebuilt"); ok(e.owed.amount <= 135.0 * g.rules.rate() + 0.01 and g.rules.lv[e.boost.k] > 0, "what is owed shrinks with the yard"); var b3 := g.rules.bank; e.passed(50.0, true); ok(g.rules.bank >= b3, "and still pays")
+	g = yard(); e = ev(g); g.rules.life = 1e12; e.owed = {amount = 135.0 * g.rules.rate(), seconds = 135.0, left = 100.0}; e.boost = {kind = "grinder", k = 5, gain = 1.0, left = 60.0}; g.rules.life = maxf(g.rules.life, Rules.RANK_GOLD[0]); ok(g.prestige(), "rebuilt"); ok(e.owed.amount <= 135.0 * g.rules.rate() + 0.01 and g.rules.lv[e.boost.k] > 0, "what is owed shrinks with the yard"); var b3 := g.rules.bank; e.passed(50.0, true); ok(g.rules.bank >= b3, "and still pays")
 	# quick and slow hands
 	var ends := []
 	for wait: float in [0.0, 100.0]:

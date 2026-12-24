@@ -13,14 +13,14 @@ func write(g: Game, d: Dictionary) -> void:
 func good(p: Dictionary) -> bool: return is_finite(p.cash) and p.cash >= 0.0 and p.income >= 0 and p.train.min() >= 0 and (p.cash > 0.0 or p.income > 0 or p.train.max() > 0)
 ## A hideout some days old.
 func old(g: Game) -> void:
-	var r := g.rules; g.made = true; g.crew = 11; g.clicks = 2600; g.shifts_worked = 90; r.life = 4.0e13; r.renewals = 3; r.insight = 400
+	var r := g.rules; g.made = true; g.met.append("grown"); g.clicks = 2600; g.shifts_worked = 90; r.life = 4.0e13; r.renewals = 3; r.insight = 400
 	for k in 9: r.lv[k] = [90, 84, 80, 72, 60, 51, 44, 30, 8][k]
-	r.rate(); g.yard_high = r.best; g.week_n = 7; var raid: Raid = g.feature("raid"); raid.stars = [3, 3, 3, 2, 2, 1, 1] as Array[int]; raid.lv = [30, 28, 31] as Array[int]
+	r.rate(); g.yard_high = r.best; g.week_n = 7; var raid: Raid = g.feature("raid"); raid.old_stars = [3, 3, 3, 2, 2, 1, 1]; raid.lv = [30, 28, 31] as Array[int]
 	for i in 15: g.road.append({n = i % 7, star = 1, cash = 1000.0, bags = 8, at = g.now()})
 func _init() -> void:
 	var g := fresh(); var f: Goals = g.feature("goals"); var r := g.rules
 	# the tracks themselves
-	ok(f.tracks.size() in range(10, 17), "ten to sixteen tracks: %d" % f.tracks.size()); var ids := {}
+	var shown_ := f.tracks.filter(func(x: Dictionary) -> bool: return not x.get("old", false)).size(); ok(shown_ in range(10, 18), "ten to seventeen tracks: %d" % shown_); var ids := {}
 	for t: Dictionary in f.tracks:
 		ids[t.id] = true; ok(t.says.count("%s") == 1 and f._now(t.id) >= 0.0 and f.had.has(t.id), "words and a count for " + t.id); ok(t.gift.has("income") != t.gift.has("train"), "one lasting reward for " + t.id); ok(int(t.every) >= 1 and t.minutes[0] > 0 and t.minutes[2] <= 15, "sensible pay for " + t.id)
 		var before := 0.0; var ends := false; r.life = 1e6
@@ -33,15 +33,15 @@ func _init() -> void:
 			if not good(p): ok(false, "%s: step %d pays %s" % [t.id, i, p])
 			if f.says(t, s).contains("%") or f.reward_text(p) == "": ok(false, "%s: words for step %d" % [t.id, i])
 			if t.id == "open" and s > Rules.STATIONS: ok(false, "more businesses than there are")
-		ok(ends == (t.id in ["open", "luck"]) or t.has("times"), "%s goes on, or ends where the game does" % t.id); ok(t.id != "open" or before == Rules.STATIONS, "the last business is a goal"); ok(t.id != "luck" or before == float(Clicks._up("luck").most), "and the last level of luck")
+		ok(ends == (t.id in ["open", "luck", "bosses"]) or t.has("times"), "%s goes on, or ends where the game does" % t.id); ok(t.id != "open" or before == Rules.STATIONS, "the last business is a goal"); ok(t.id != "luck" or before == float(Clicks._up("luck").most), "and the last level of luck")
 	ok(ids.size() == f.tracks.size(), "every id once")
-	ok(Goals.count(1500) == "1,500" and Goals.count(999) == "999" and Goals.count(250000) == "250,000" and Goals.cash(1e7) == "10 M gold" and Goals.cash(1000) == "1 K gold" and Goals.cash(1.25e9) == "1.25 B gold" and Goals.cash(40) == "40 gold", "numbers in words: %s %s" % [Goals.count(250000), Goals.cash(1e7)])
+	ok(Goals.count(1500) == "1,500" and Goals.count(999) == "999" and Goals.count(250000) == "250,000" and Goals.cash(1e7) == "10M gold" and Goals.cash(1000) == "1k gold" and Goals.cash(1.25e9) == "1.25B gold" and Goals.cash(40) == "40 gold", "numbers in words: %s %s" % [Goals.count(250000), Goals.cash(1e7)])
 	# nothing before the first of the gang comes
-	g = fresh(); f = g.feature("goals"); r = g.rules; g.clicks = 400; ok(f.list().is_empty() and not f.mark("goals") and f.collect("clicks").steps == 0 and f.collect_all().steps == 0, "no goals during the first steps"); g.crew = 3; ok(f.list().is_empty(), "nor when the gang comes"); (g.feature("raid") as Raid).lv[0] = 1; ok(f.list().size() > 3 and f.mark("goals") and f.list()[0].done, "and then there are"); ok(not f.list().any(func(x: Dictionary) -> bool: return x.id in ["bags", "three", "moves"]), "none about what you do not know yet")
+	g = fresh(); f = g.feature("goals"); r = g.rules; g.clicks = 400; ok(f.list().is_empty() and not f.mark("goals") and f.collect("clicks").steps == 0 and f.collect_all().steps == 0, "no goals during the first steps"); g.met.append("grown"); ok(f.list().is_empty(), "nor when the gang comes"); (g.feature("guild") as Guild).create("Test", 0, 0); ok(f.list().size() > 3 and f.mark("goals") and f.list()[0].done, "and then there are"); ok(not f.list().any(func(x: Dictionary) -> bool: return x.id in ["bags", "three", "moves"]), "none about what you do not know yet")
 	# collecting
 	var had := r.bank; var life := r.life; var got := f.collect("clicks"); ok(got.steps == 2 and got.cash > 0.0 and is_equal_approx(r.bank - had, got.cash) and is_equal_approx(r.life - life, got.cash), "two steps of one track in one go: %s" % got); ok(f.collect("clicks").steps == 0 and r.bank == had + got.cash, "only once"); ok(f.collect("nothing").steps == 0 and f.collect("").steps == 0, "no goal of that name"); ok(f.goal(f.track("clicks")).goal == 500.0 and not f.goal(f.track("clicks")).done, "then the next one")
 	# buying and small jobs count, through the game itself
-	g = fresh(); f = g.feature("goals"); r = g.rules; g.crew = 3; (g.feature("raid") as Raid).lv[2] = 1; r.bank = 1e9; for i in 24: g.buy(0, 1)
+	g = fresh(); f = g.feature("goals"); r = g.rules; g.met.append("grown"); (g.feature("guild") as Guild).create("Test", 0, 0); r.bank = 1e9; for i in 24: g.buy(0, 1)
 	ok(f.value(f.track("upgrades")) == 24.0 and not f.done(f.track("upgrades")) and f.done(f.track("level")), "24 upgrades"); g.buy(1, 1); ok(f.done(f.track("upgrades")), "and one more"); r.charges = 3.0; g.take_shifts(); ok(f.done(f.track("jobs")) and f.collect("jobs").steps == 2, "small jobs count"); var raid: Raid = g.feature("raid"); raid.train(0, 12); ok(f.done(f.track("guns")), "training counts")
 	# lasting income reaches the income, and training is given
 	g = fresh(); old(g); f = g.feature("goals"); r = g.rules; raid = g.feature("raid"); g.boosts(); var was := r.rate(); var lv := raid.lv.duplicate(); var many := f.ready().size(); var pay := f.all_pay(); got = f.collect_all(); ok(many > 8 and got.steps > 60, "an old hideout has %d tracks and %d steps to collect" % [many, got.steps]); ok(is_equal_approx(got.cash, pay.cash) or got.cash >= pay.cash, "what it said is what you get: %s and %s" % [pay.cash, got.cash])
@@ -51,12 +51,12 @@ func _init() -> void:
 	# saving
 	ok(g.save(), "saved"); var h := again(g); var e: Goals = h.feature("goals"); ok(e.had == f.had and e.income() == f.income() and e.ready().size() <= 1 and is_equal_approx(e.rate_factor(3), f.rate_factor(3)), "the same after loading")
 	# moving the hideout: nothing is lost, and nothing has to be done twice
-	r.life = 1e15; var top := f.top.duplicate(); g.week_n = maxi(2, g.week_n); while raid.stars.size() < 2: raid.stars.append(3)
+	r.life = 1e15; var top := f.top.duplicate(); g.week_n = maxi(2, g.week_n)
 	ok(g.prestige(), "moved"); ok(["open", "level", "upgrades", "guns"].all(func(k: String) -> bool: return f.value(f.track(k)) >= top[k]), "the counts stay"); ok(f.income() > 0 and f.rate_factor(0) > 1.0, "and the income"); var small := f.reward(f.track("moves")); ok(good(small) and f.done(f.track("moves")), "moving is a goal"); got = f.collect("level"); ok(f.pays(f.track("jobs"), 0, 1).cash > r.rate() * 60.0 * 2.0, "right after a move a reward is still worth something"); f.top.upgrades = 0.0; g.save(); h = again(g); ok(h.feature("goals").value(h.feature("goals").track("upgrades")) >= h.levels() - 1, "never less than there is")
 	# another class makes nobody lose a goal that was done
 	g = fresh(); old(g); f = g.feature("goals"); g.set_role(0); f.look(); var guns := f.value(f.track("guns")); g.set_role(1); ok(f.value(f.track("guns")) == guns and (g.feature("raid") as Raid).have(0) < guns, "the class can change")
 	# a save from before there were goals
-	g = fresh(); old(g); g.save(); var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(g.path)); d.play.erase("goals"); write(g, d); h = again(g); e = h.feature("goals"); ok(e.ready().size() > 8 and e.income() == 0 and e.value(e.track("open")) == 9.0 and e.value(e.track("bags")) == 120.0 and e.value(e.track("three")) == 3.0, "an old save gets its credit: %d tracks" % e.ready().size())
+	g = fresh(); old(g); g.save(); var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(g.path)); d.play.erase("goals"); write(g, d); h = again(g); e = h.feature("goals"); ok(e.ready().size() > 8 and e.income() == 0 and e.value(e.track("open")) == 9.0 and e.value(e.track("bags")) == 120.0 and e.value(e.track("wins")) == 15.0 and e.value(e.track("bosses")) == 7.0, "an old save gets its credit: %d tracks" % e.ready().size())
 	# damaged ones
 	var odd: Array = [null, 5, "x", [], {}, true, -7, 1e308, -1e308, {"top": 4, "had": []}, {"top": {}, "had": {"clicks": "a", "cash": null, "guns": [1]}}, {"top": {"clicks": -5, "rate": 1e300, "cash": 1e308, "level": 1e300, "guns": 9e99}, "had": {"clicks": 1e300, "open": 1e9, "cash": 1e308}}, {"had": {"moves": 1e18, "stars": -3.5}}]
 	for o: Variant in odd:
@@ -71,5 +71,5 @@ func _init() -> void:
 	# a new character
 	f.top.clicks = 99.0; g.reset(); ok(f.had.values().max() == 0.0 and f.income() == 0 and f.top.rate == 0.0, "a new character starts with none")
 	# time does not matter: long and short steps agree
-	g = fresh(); old(g); f = g.feature("goals"); f.collect_all(); f.collect_all(); f.collect_all(); var t0 := g.now(); g.last_seen = t0; g.last_touch = t0; g.advance(t0 + 3600.0); ok(f.done(f.track("gang")) or f.value(f.track("gang")) >= 2.0, "the gang learns")
+	g = fresh(); old(g); f = g.feature("goals"); f.collect_all(); f.collect_all(); f.collect_all(); var t0 := g.now(); g.last_seen = t0; g.last_touch = t0; g.advance(t0 + 3600.0)
 	print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)

@@ -6,7 +6,7 @@ func snap(n: String) -> void: await RenderingServer.frame_post_draw; get_viewpor
 func show_(n: String) -> void: main = load("res://main.tscn").instantiate(); main.slot = -1; main.inside = false; add_child(main); await wait(1.6); await snap(n)
 func make(i: int, who: Dictionary, week: int, ago: float) -> void:
 	var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = Game.slot_path("user://cast.json", i); g.start(); g.begin(who); g.week_n = week; for x in week: (g.feature("raid") as Raid).stars.append(1 + (x + 1) % 3)
-	g.last_seen -= ago; g.crew = 11; g.save()
+	g.last_seen -= ago; g.met.append("grown"); g.save()
 func _ready() -> void:
 	for i in 3: for e in ["", ".bak"]: if FileAccess.file_exists(Game.slot_path("user://cast.json", i) + e): DirAccess.remove_absolute(Game.slot_path("user://cast.json", i) + e)
 	await show_("1_none"); main.queue_free(); await wait(0.2)

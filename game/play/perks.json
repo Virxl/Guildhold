@@ -5,11 +5,11 @@
 		{"name": "Bronze", "unlock": "chest", "title": "Chest keeper", "says": "The treasure chest opens itself 3 times a second while you play."},
 		{"name": "Silver", "unlock": "quests", "title": "Quest master", "says": "Quests are done by themselves while you play."},
 		{"name": "Gold", "unlock": "buyer", "title": "Steward", "says": "Business levels that cost under 1% of your gold are bought by themselves while you play."},
-		{"name": "Platinum", "unlock": "sweep", "title": "Full victory", "says": "A raid wins every star you are strong enough for, all at once."},
+		{"name": "Platinum", "unlock": "sweep", "title": "More attacks", "says": "You can save up 15 attacks for a raid instead of 10."},
 		{"name": "Diamond", "unlock": "open", "title": "Old partners", "says": "Your first 6 businesses are open at level 10 after every prestige, starting with this one."},
-		{"name": "Master", "unlock": "away", "title": "Night watch", "says": "The town earns its full income for 3 days while you are away, not just for 1."},
+		{"name": "Master", "unlock": "away", "title": "Night watch", "says": "The town keeps its full income for 3 days, not just for 1."},
 		{"name": "Champion", "unlock": "tenth", "title": "Trained eye", "says": "Every tenth click is always a lucky one."},
-		{"name": "Legend", "unlock": "stars", "title": "Living legend", "says": "Every star you win from now on gives 1 prestige point."}
+		{"name": "Legend", "unlock": "stars", "title": "Living legend", "says": "Every raid you win from now on gives 1 prestige point."}
 	],
 	"chest_clicks": 3,
 	"buyer_share": 0.01,
@@ -43,8 +43,8 @@
 		"lose_all": "All business levels and your gold",
 		"lose_some": "Most business levels and your gold",
 		"keep": "You keep",
-		"keep_all": "Your members, stars and raid gear",
-		"keep_perks": "Your members, stars, raid gear and perks",
+		"keep_all": "Your clan and raid training",
+		"keep_perks": "Your clan, raid training and perks",
 		"gain": "You gain",
 		"gain_all": "+%d%% income for good, and %d prestige points",
 		"start": "You start with",
@@ -212,7 +212,7 @@
 				6
 			],
 			"name": "Stronger on raids",
-			"says": "Your Weapons, Magic and Armor are %s%% higher."
+			"says": "Your Attack, Magic and Defense are %s%% higher."
 		},
 		{
 			"id": "keep",

@@ -2,7 +2,7 @@
 	"stations": [
 		{
 			"name": "Treasure chest",
-			"line": "Your guild opens the chests it finds."
+			"line": "Your town opens the chests it finds."
 		},
 		{
 			"name": "Farm",
@@ -81,159 +81,78 @@
 			"line": "Griffins carry people and goods."
 		}
 	],
-	"company": [
-		{
-			"name": "Ada",
-			"trade": "Locksmith",
-			"role": 1
-		},
-		{
-			"name": "Walt",
-			"trade": "Wagon driver",
-			"role": 2
-		},
-		{
-			"name": "Silas",
-			"trade": "Cook",
-			"role": 0
-		},
-		{
-			"name": "Nell",
-			"trade": "Baker",
-			"role": 1
-		},
-		{
-			"name": "Otis",
-			"trade": "Blacksmith",
-			"role": 0
-		},
-		{
-			"name": "Kit",
-			"trade": "Stable hand",
-			"role": 2
-		},
-		{
-			"name": "Delia",
-			"trade": "Jeweler",
-			"role": 1
-		},
-		{
-			"name": "Ike",
-			"trade": "Coach guard",
-			"role": 0
-		},
-		{
-			"name": "Mabel",
-			"trade": "Actor",
-			"role": 0
-		},
-		{
-			"name": "Rufus",
-			"trade": "Watchman",
-			"role": 2
-		},
-		{
-			"name": "Asa",
-			"trade": "Miner",
-			"role": 1
-		}
-	],
 	"weeks": [
 		{
 			"tower": "Goblin Chief",
 			"town": "Millbrook",
 			"land": "plains",
-			"silhouette": "goblin",
-			"homecoming": "The goblins had taken all of Millbrook's grain. The farmers get it back before winter.",
-			"clue": "The goblins walked right past the ward stone. It should have kept them out, but it's dark."
+			"silhouette": "goblin"
 		},
 		{
 			"tower": "Cave Spider",
 			"town": "Larkfield",
 			"land": "plains",
-			"silhouette": "spider",
-			"homecoming": "The road to Larkfield is open again. The first wagons came in today.",
-			"clue": "The ward stone here is dark too. The old guild used to look after all of them."
+			"silhouette": "spider"
 		},
 		{
 			"tower": "River Serpent",
 			"town": "Wellford",
 			"land": "plains",
-			"silhouette": "serpent",
-			"homecoming": "The ferry at Wellford is running again. The first trip across is free.",
-			"clue": "Ward stones need a new crystal every year. None came for ten years."
+			"silhouette": "serpent"
 		},
 		{
 			"tower": "Stone Troll",
 			"town": "Stonebridge",
 			"land": "plains",
-			"silhouette": "troll",
-			"homecoming": "The troll made everybody pay to cross. People cross for free tonight.",
-			"clue": "The bridge keeper pays a ward tax every year. It's meant for the crystals."
+			"silhouette": "troll"
 		},
 		{
 			"tower": "Skeleton King",
 			"town": "Oldbarrow",
 			"land": "desert",
-			"silhouette": "skeleton",
-			"homecoming": "People move back to Oldbarrow. The old guild's banner is back in your hall.",
-			"clue": "The tax goes to Harrow, the queen's steward. He buys the crystals."
+			"silhouette": "skeleton"
 		},
 		{
 			"tower": "Red Dragon",
 			"town": "Redhill",
 			"land": "desert",
-			"silhouette": "dragon",
-			"homecoming": "The dragon was sleeping on the mine's gold. The miners get their wages.",
-			"clue": "The mine's books show what it paid Harrow for crystals, ten years in a row. None ever came."
+			"silhouette": "dragon"
 		},
 		{
 			"tower": "Goblin Warlord",
 			"town": "Ashby",
 			"land": "desert",
-			"silhouette": "goblin",
-			"homecoming": "The Warlord took food from five villages. Ashby sends it all back by wagon.",
-			"clue": "He had a stolen letter, from the old guild to Harrow: “The stones are going dark. Why?”"
+			"silhouette": "goblin"
 		},
 		{
 			"tower": "Spider Queen",
 			"town": "Dunmore",
 			"land": "desert",
-			"silhouette": "spider",
-			"homecoming": "The spiders had shut every shop in Dunmore. All of them are open again today.",
-			"clue": "The old guild wrote to the queen as well. Harrow opened that letter and kept it."
+			"silhouette": "spider"
 		},
 		{
 			"tower": "Sea Serpent",
 			"town": "Coldhaven",
 			"land": "mountains",
-			"silhouette": "serpent",
-			"homecoming": "Ships can get into Coldhaven again. The first one brings the winter flour.",
-			"clue": "The harbor master's book shows the crystals. Harrow sold them abroad, four crates a year."
+			"silhouette": "serpent"
 		},
 		{
 			"tower": "Troll King",
 			"town": "Silverford",
 			"land": "mountains",
-			"silhouette": "troll",
-			"homecoming": "The Troll King is gone. Forty families have work in the mine.",
-			"clue": "Harrow owns this mine. He paid for it with the ward tax."
+			"silhouette": "troll"
 		},
 		{
 			"tower": "Bone Lord",
 			"town": "Highpass",
 			"land": "mountains",
-			"silhouette": "skeleton",
-			"homecoming": "The pass is open before the snow. Two villages get their winter food.",
-			"clue": "The old guild's wagon is still here. Its crystals are glass. Harrow sent them."
+			"silhouette": "skeleton"
 		},
 		{
 			"tower": "Black Dragon",
 			"town": "Blackmoor",
 			"land": "mountains",
-			"silhouette": "dragon",
-			"homecoming": "The Black Dragon is beaten. The proof is in its cave.",
-			"clue": "It's all there: the old guild's book, the box of glass, and Harrow's seal on the lid."
+			"silhouette": "dragon"
 		}
 	],
 	"plans": [

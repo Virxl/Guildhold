@@ -1,13 +1,34 @@
 {
-	"next": "Next raid: %s",
-	"percent": "%d%% ready",
-	"start": "Fight",
-	"open": "Open the Raid panel",
-	"gang": "Your guild needs %d more people first",
-	"gang_one": "Your guild needs 1 more person first",
-	"gang_help": "You can get ready for a raid once 3 people have joined you.",
-	"fill": "Buy Weapons, Magic and Armor to fill this",
-	"can": "You can buy more %s now",
+	"dock": [
+		[
+			"yard",
+			"Upgrades",
+			"Everything you can buy"
+		],
+		[
+			"company",
+			"Clan",
+			"Your clan: tasks, hall, members and chat"
+		],
+		[
+			"raid",
+			"Raid",
+			"This week's raid boss"
+		],
+		[
+			"gear",
+			"Equipment",
+			"What you wear on raids"
+		],
+		[
+			"goals",
+			"Goals",
+			"Your goals and what they pay"
+		]
+	],
+	"next": "Raid: %s",
+	"start": "Attack the %s",
+	"gang": "Clans open after %d more upgrades",
 	"job": "Quest",
 	"jobs": "Quests  ×%d",
 	"each": "+%s each",
@@ -18,42 +39,19 @@
 	"doubles": "×%s at level %d",
 	"level": "Level %d",
 	"goals": {
+		"train": "Next attack in %s. Train %s in Upgrades to hit harder.",
 		"stone": "Click it to get gold. %d of 10 clicks.",
-		"pick": "Click the chest until you have %s gold.",
-		"people": "People join as you upgrade businesses. %d to go.",
-		"near": "Someone is on their way to you now."
+		"pick": "Click the chest until you have %s gold."
 	},
 	"title": {
-		"next": "Next raid: %s",
-		"stars": "%d stars",
-		"star": "1 star"
+		"next": "Raid boss: %s",
+		"raids": "%d raids won",
+		"raid": "1 raid won"
 	},
 	"maker": {
 		"title": "Who are you?",
 		"help": "Pick a class. You can change your class at any time.",
 		"shuffle": "Shuffle looks"
-	},
-	"gang_panel": {
-		"many": ["Rangers", "Mages", "Knights"],
-		"adds": "%s +%d",
-		"sub": "Everyone makes you stronger on raids. They get better on their own.",
-		"you": "Your class: %s",
-		"change": "Change class",
-		"more": "%d more people will join as your town grows.",
-		"more_one": "1 more person will join as your town grows.",
-		"self": "You",
-		"nobody": "Nobody yet",
-		"level": "Level %d",
-		"class": "Change class",
-		"class_help": "It costs nothing, and you can change it again at any time.",
-		"back": "Back to the guild",
-		"class_on": "Your class",
-		"class_pick": "Choose",
-		"later": "Joins later",
-		"after": "After %d more upgrades",
-		"after_one": "After 1 more upgrade",
-		"soon": "On the way to you",
-		"adds_tip": "%s adds 1 on raids, and 1 more for every %d levels."
 	},
 	"prestige": {
 		"title": "Prestige",
@@ -72,18 +70,15 @@
 		],
 		"stays": "Stays",
 		"stays_list": [
-			"Members",
-			"Boss stars",
-			"Raid gear",
-			"Guild hall",
+			"Clan",
+			"Raid training",
+			"Equipment",
 			"Goals",
 			"Perks"
 		],
-		"more": "%d more boss stars",
-		"more_one": "1 more boss star",
-		"have": "%d of %d",
-		"where": "Win raids to get stars. Every boss has three.",
-		"raid": "Go to the raid",
+		"more": "%s more gold in total",
+		"have": "%s of %s",
+		"where": "All the gold you have ever earned counts. Spending it takes nothing away.",
 		"back": "After about %s of play you earn as much as now again.",
 		"go": "Prestige",
 		"sure": "Your gold, businesses and Lockpick start again now. This cannot be undone.",
@@ -123,7 +118,92 @@
 	},
 	"away": {
 		"sub": "You were away for %s.",
-		"made": "Your town made",
-		"rate": "It makes %s a second now."
+		"gold": "Gold from your town",
+		"quests": "%d quests ready",
+		"quest": "1 quest ready",
+		"guild": "%d clan tasks finished",
+		"guild_one": "1 clan task finished",
+		"goals": "%d goals finished",
+		"goal": "1 goal finished",
+		"hits": "%d attacks ready",
+		"hit": "1 attack ready",
+		"on": "against the %s",
+		"collect": "Collect all",
+		"collect_raid": "Collect all and go to the raid",
+		"raid": "Go to the raid",
+		"prestige": "Look at the next rank",
+		"next": "Continue"
+	},
+	"raid": {
+		"none_title": "Join a clan",
+		"none": "Start",
+		"none_line": "Clans beat raid bosses together",
+		"pick": "This week's raid",
+		"choose": "Choose a boss",
+		"pick_line": "Your clan is ready",
+		"supplies": "Supplies %d%%",
+		"bring": "Bring %d  ·  %s",
+		"bring_tip": "Bring %s for %s.",
+		"health": "%d%% health",
+		"hits": "%d of %d attacks",
+		"wait": "Next in %s",
+		"attack": "Attack",
+		"attack_tip": "About %s damage: %s%% of its health.",
+		"critical": "Critical",
+		"next_title": "Raid boss beaten",
+		"next_line": "Next raid in %s",
+		"next": "Clan tasks"
+	},
+	"close": "Close  (Esc)",
+	"aim": {
+		"log": "Collection reward",
+		"open": "Open the log"
+	},
+	"next_buy": {
+		"open": "Open %s",
+		"up": "Upgrade %s",
+		"key": "Space",
+		"tip": "The best upgrade you can buy next. Space buys it, too."
+	},
+	"toast": {
+		"goal": "Clan task finished",
+		"goal_pay": "%s waiting in Clan",
+		"hall": "%s is now level %d",
+		"level": "The clan is now level %d",
+		"level_line": "+%d%% income for every member",
+		"quarter": "%s at %d%% health",
+		"quarter_line": "+%s",
+		"got": "New equipment",
+		"material": "New material",
+		"found": "Added to your log",
+		"new": "New: %s",
+		"new_line": "Key %d opens it"
+	},
+	"open": "Open the page Raid",
+	"gang_one": "Clans open after 1 more upgrade",
+	"gang_help": "You raid together with your clan. Clans open once your town has grown.",
+	"class_page": {
+		"change": "Change class",
+		"title": "Change class",
+		"sub": "It costs nothing, and you can change it again at any time.",
+		"on": "Your class",
+		"pick": "Choose"
+	},
+	"clan_card": {
+		"level": "Level %d",
+		"next": "New task in %s",
+		"collect": "Collect %s",
+		"tip": "Your clan and its tasks. Click to open Clan.",
+		"tip_collect": "Collect the reward for finished clan tasks",
+		"tasks": {
+			"quest": "Do quests",
+			"donate": "Donate to the hall",
+			"click": "Click the chest",
+			"supply": "Bring supplies",
+			"upgrade": "Buy upgrades",
+			"hit": "Attack the boss",
+			"craft": "Craft equipment",
+			"goal": "Finish your own goals"
+		}
 	}
 }

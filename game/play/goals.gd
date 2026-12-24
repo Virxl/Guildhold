@@ -60,30 +60,23 @@ func _now(track: String) -> float:
 		"crowbar", "luck": return (game.feature("clicks") as Clicks).level(track)
 		"cash": return r.life
 		"guns", "tools", "horses": return raid.have(BARS[track])
-		"stars": return raid.all_stars()
-		"three": return raid.stars.count(Raid.STARS)
+		"wins": return game.road.size()
+		"bosses": return range(GuildState.bosses()).filter(raid.beaten).size()
 		"bags": return game.road.reduce(func(sum: int, e: Dictionary) -> int: return sum + int(e.bags), 0)
-		"gang": return 0.0 if game.crew == 0 else float(_best_member().x)
 		"moves": return r.renewals + r.rank
 	return 0.0
-## The level and the number of whoever in the gang is best.
-func _best_member() -> Vector2i:
-	var c: Crew = game.feature("crew"); var best := Vector2i(0, 0)
-	for i in game.crew: var l := c.overall(i); if l > best.x: best = Vector2i(l, i)
-	return best
-
 
 # ---- the steps
 
 ## Not while the first steps are on: they end when you have bought something for a raid.
-func open() -> bool: return game.road.size() > 0 or game.rules.begun_again() or (game.feature("raid") as Raid).lv.max() > 0
+func open() -> bool: return game.road.size() > 0 or game.rules.begun_again() or (game.feature("guild") as Guild).has()
 ## Some tracks wait until they mean something.
 func shown(t: Dictionary) -> bool:
+	if t.has("old"): return false
 	match t.id:
-		"guns", "tools", "horses", "stars": return (game.feature("raid") as Raid).open()
-		"three", "bags": return game.road.size() > 0
+		"guns", "tools", "horses", "wins", "bosses": return (game.feature("raid") as Raid).open()
+		"bags": return game.road.size() > 0
 		"luck": return (game.feature("clicks") as Clicks).open("luck")
-		"gang": return game.crew >= Raid.FROM_CREW
 		"moves": return game.rules.begun_again() or game.can_prestige()
 	return true
 
@@ -101,14 +94,15 @@ func step(t: Dictionary, i: int) -> float:
 	if t.has("add"): return float(t.steps[-1]) + float(t.add) * (i - n + 1)
 	if t.has("times"): var many: int = t.times.size(); var x := float(t.steps[-1]) * float(t.times[(i - n) % many]) * pow(t.times[-1], (i - n) / many); return x if x < Rules.MAX_VALUE / 1000.0 else INF        # 2, 5, 10, 20, 50 and so on
 	return INF
+var _steps := {}                     # what step() has worked out for each track, up to the first beyond the count
 ## How many steps a count has passed.
 func passed_steps(t: Dictionary, v: float) -> int:
 	var n: int = t.steps.size()
 	for i in n: if v < float(t.steps[i]): return i
 	if t.has("add"): return n + int(floorf((minf(v, MOST) - float(t.steps[-1])) / float(t.add)))
-	var i := n
-	while step(t, i) <= v: i += 1
-	return i
+	var l: Array = _steps.get_or_add(t.id, [])
+	while l.is_empty() or l[-1] <= v: l.append(step(t, l.size()))
+	return l.bsearch(v, false)
 
 
 ## The steps of a track that are done and not collected: from the first to just before the second.
@@ -128,11 +122,13 @@ func goal(t: Dictionary) -> Dictionary:
 func list() -> Array:
 	var out := []
 	if not open(): return out
+	_rate = maxf(game.rules.rate(), 1e-9)
 	for t: Dictionary in tracks: if shown(t) and not over(t): var g := goal(t); g.eta = -1.0 if g.done else eta(g); out.append(g)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.eta < b.eta or (a.eta == b.eta and tracks.find(a.t) < tracks.find(b.t))); return out
-func ready() -> Array: return list().filter(func(g: Dictionary) -> bool: return g.done)
+func ready() -> Array: return tracks.filter(func(t: Dictionary) -> bool: return shown(t) and done(t) and not over(t)).map(goal) if open() else []
 
 
+var _rate := 1.0                     # the income, once for a whole list
 ## About how many seconds of play it still takes. Only for the order, so a rough guess will do.
 func eta(g: Dictionary) -> float:
 	var r := game.rules; var raid: Raid = game.feature("raid"); var left: float = g.goal - g.now
@@ -149,22 +145,16 @@ func eta(g: Dictionary) -> float:
 		"jobs": return maxf(0.0, left - floorf(r.charges)) * Rules.JOB_HERE
 		"clicks": return left * float(num.click_seconds)
 		"crowbar", "luck": return _wait((game.feature("clicks") as Clicks).price(g.id, maxi(1, int(left))))
-		"cash": return left / maxf(r.rate(), 1e-9)
+		"cash": return left / _rate
 		"guns", "tools", "horses": return _wait(raid.cost(BARS[g.id], maxi(1, int(left))))
-		"stars": return _raid_eta() * left
-		"three": return _raid_eta() * left * (1.0 if raid.stars.has(2) else 2.0)
+		"wins", "bosses": return _raid_eta() * left
 		"bags": return _raid_eta() * ceilf(left / Raid.BAGS)
-		"gang":
-			var c: Crew = game.feature("crew"); var i := _best_member().y; var sum := 0.0
-			for h in c.hours[i]: sum += h
-			return maxf(0.0, pow((g.goal - 1.0) / Crew.CLIMB, 2.0) - sum) / c.speed(i) * 3600.0
 		"moves": return float(num.move_seconds) * left if not game.can_prestige() else 30.0
 	return INF
-func _wait(cost: float) -> float: return maxf(0.0, cost - game.rules.bank) / maxf(game.rules.rate(), 1e-9)
+func _wait(cost: float) -> float: return maxf(0.0, cost - game.rules.bank) / _rate
 func _raid_eta() -> float:
-	var raid: Raid = game.feature("raid"); var sum := 0.0; var n := raid.target()
-	for b in Raid.BARS: var short := raid.need(n, b) - raid.have(b); if short > 0: sum += raid.cost(b, short)
-	return _wait(sum) + float(num.raid_seconds)
+	var raid: Raid = game.feature("raid"); if raid.phase() != "fight": return float(num.raid_seconds) * 20.0
+	return float(num.raid_seconds) + maxf(0.0, ceilf(raid.state().raid.hp / maxf(1.0, raid.damage())) - raid.hits()) * float(GuildState.num.hit_every)
 
 
 # ---- what they pay
@@ -203,7 +193,7 @@ func collect_all() -> Dictionary:
 	var sum := {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0}
 	for g: Dictionary in ready(): sum = _sum(sum, collect(g.id))
 	return sum
-func all_pay() -> Dictionary: return ready().reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return _sum(a, reward(g.t)), {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0})
+func all_pay(of := ready()) -> Dictionary: return of.reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return _sum(a, reward(g.t)), {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0})
 
 
 func _count() -> void:
@@ -215,13 +205,13 @@ func rate_factor(_k: int) -> float: return 1.0 + _income / 100.0
 
 # ---- in words
 
-## 1500 is "1,500". Gold is "1.5 K gold", without zeros that say nothing.
+## 1500 is "1,500". Gold is "1.5k gold", without zeros that say nothing.
 static func count(x: float) -> String:
 	if x >= 1.0e6: return short(x)
 	var s := "%d" % int(x); return s if s.length() < 4 else s.left(-3) + "," + s.right(3)
 static func short(x: float) -> String:
 	var s := Game.fmt(x).split(" "); if s[0].contains(".") and not s[0].contains("e"): s[0] = s[0].rstrip("0").trim_suffix(".")
-	return " ".join(s)
+	return " ".join(s).replace(" K", "k").replace(" ", "")
 static func cash(x: float) -> String: return short(x) + " gold"
 func number(t: Dictionary, x: float) -> String: return cash(x) if t.has("cash") else count(x)
 func says(t: Dictionary, g: float) -> String: return t.one if g == 1.0 and t.has("one") else t.says % number(t, g)

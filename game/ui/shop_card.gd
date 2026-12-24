@@ -171,7 +171,7 @@ func _draw() -> void:
 
 
 ## When a locked card opens, in the middle of it.
-func _wrapped(s: String) -> void: if s != "": draw_string(Kit.sans(), Vector2(PAD, size.y - 24.0), s, HORIZONTAL_ALIGNMENT_CENTER, size.x - PAD * 2.0, 14, Pal.FAINT)
+func _wrapped(s: String) -> void: if s != "": draw_multiline_string(Kit.sans(), Vector2(PAD, size.y - (24.0 if wide(s) <= size.x - PAD * 2.0 else 34.0)), s, HORIZONTAL_ALIGNMENT_CENTER, size.x - PAD * 2.0, 14, 2, Pal.FAINT)
 
 
 func _price(b: Rect2, over: bool) -> void:

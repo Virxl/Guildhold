@@ -127,55 +127,10 @@ func set_people(list: Array) -> void:
 	for i in list.size():
 		var m: Dictionary = list[i]; var p := Person.new().setup(m.name, m.cloak, m.flame, i, m.get("look", {}))
 		p.scale = Vector2.ONE * ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)); p.position = Vector2(tower_x * (0.10 + 0.085 * i), _floor(i)); p.z_index = i % 3; p.set_meta("zone", i % 3); folk.add_child(p); people.append(p)
-		if posts.has(i): p.position.x = _post_x(i)        # already at work
 		_next(p)
 
 
-## One more pair of hands, walking in from the left.
-func add_person(m: Dictionary, from: float) -> void:
-	gang.append(m); var i := people.size(); var p := Person.new().setup(m.name, m.cloak, m.flame, i, m.get("look", {})); p.scale = Vector2.ONE * ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)); p.position = Vector2(from, _floor(i)); p.z_index = i % 3; p.set_meta("zone", i % 3); folk.add_child(p); people.append(p)
-	p.set_job(Person.Job.WALK); p.goal = tower_x * (0.18 + 0.05 * i); p.speed = 58; p.wait = 0.0
-	if not motion: p.position.x = p.goal
-
-
-## Who works at which station: person: station. They walk over and stay beside it.
-var posts := {}
-func set_posts(d: Dictionary) -> void:
-	if d == posts or playing: return
-	var was := posts; posts = d
-	for i in people.size():
-		if posts.get(i, -1) == was.get(i, -1): continue
-		var p := people[i]; var y := _floor(i)
-		if not motion: p.position = Vector2(_post_x(i) if posts.has(i) else p.position.x, y); _next(p); continue
-		if absf(p.position.y - y) > 40.0: _step_over(p, y)
-		else: p.position.y = y; _next(p)
-
-
-## To another step of the hill: gone from here, and there a moment later.
-func _step_over(p: Person, y: float) -> void:
-	var a := p.create_tween(); a.tween_property(p, "modulate:a", 0.0, 0.35); a.tween_callback(func() -> void:
-		var i := people.find(p)
-		if i >= 0 and not playing: p.position = Vector2(_post_x(i) - 30.0 if posts.has(i) else p.position.x, y); _next(p))
-	a.tween_property(p, "modulate:a", 1.0, 0.35)
-
-
-## Just right of the station, so that nobody hides it. The last one of the top step has the slope there.
-func _post_x(i: int) -> float: var k: int = posts[i]; return slot(k).x + 38.0 * _size(k) * (-1.0 if k == 19 else 1.0)
-
-
-## Somebody with a station works beside it, and stretches their legs now and then.
-func _at_post(p: Person) -> bool:
-	var i := people.find(p)
-	if i < 0 or not posts.has(i) or posts[i] >= stations.size(): return false
-	var x := _post_x(i); p.speed = randf_range(24, 34)
-	if absf(p.position.x - x) > 2.0: p.set_job(Person.Job.WALK); p.goal = x; p.wait = 0.0
-	elif randf() < 0.16: p.set_job(Person.Job.WALK); p.goal = x - randf_range(20, 44) * signf(x - slot(posts[i]).x); p.wait = randf_range(1, 3)
-	else: p.set_job(Person.Job.HAMMER if randf() < 0.8 else Person.Job.REST); p.wait = randf_range(9, 20); p.goal = p.position.x; p.scale.x = absf(p.scale.x) * signf(slot(posts[i]).x - x)
-	return true
-
-
 func _next(p: Person) -> void:
-	if _at_post(p): return
 	var r := randf(); p.speed = randf_range(20, 32)
 	if r < 0.36: p.set_job(Person.Job.HAUL); p.goal = tower_x - 48 * ts + randf_range(-26, 26)
 	elif r < 0.62 or _crowded(p): p.set_job(Person.Job.WALK); var z: int = p.get_meta("zone", 0); p.goal = tower_x * [randf_range(0.04, 0.45), randf_range(0.45, 0.84), randf_range(0.86, 1.07)][z]

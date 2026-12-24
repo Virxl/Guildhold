@@ -1,6 +1,6 @@
 class_name RaidPic extends Control
 ## A raid boss in its own country: large on top of the Raid page, small in the list and on the card after a raid.
-## The land is painted once, at twice the size it has on the screen, and again only when something in it changes. On the large picture the boss and the guild in front of it move a little.
+## The land is painted once, at twice the size it has on the screen, and again only when something in it changes. On the large picture the boss and the guild in front of it move, and strike() shows an attack.
 ## words is room kept dark on the left for the name, foot is what lies over its lower edge. A boss you have not reached is only a dark shape. beaten shows the gold it left.
 
 const TALL := 200.0        # everything is measured for a picture this tall, and grows with it
@@ -15,18 +15,20 @@ static var made_at := -1
 var kind := ""; var land := 0; var n := 0; var dark := false; var beaten := false; var words := 0.0; var foot := 0.0; var moves := true
 var view: SubViewport; var root: Node2D; var sky: ColorRect; var dusk: ColorRect; var far: MeshInstance2D; var floor_: Floor; var tower: Tower; var front: MeshInstance2D; var veil: Control
 var live: SubViewport; var stage: Node2D; var glass: TextureRect; var folk: Array[Person] = []; var home: Array[float] = []; var rank: Array[int] = []; var gang: Array = []; var shown := -1; var built := 0.0; var fitted := []; var t := 0.0
+# a fight
+var fx: Stuff; var big := 1.0; var wild := false; var acts: Array[float] = []; var hits: Array = []; var shake := 0.0; var restless := 5.0; var blow := 0.0; var tint := Color("fff0b0")
 
 
-func _init(w: Dictionary, at: int, z: Vector2, robbed := false, unknown := false, left := 0.0, under := 0.0, members: Array = []) -> void:
+func _init(w: Dictionary, at: int, z: Vector2, robbed := false, unknown := false, left := 0.0, under := 0.0, members: Array = [], alive := false) -> void:
 	custom_minimum_size = z; clip_contents = true; mouse_filter = MOUSE_FILTER_IGNORE; kind = w.silhouette; land = maxi(0, ["plains", "desert", "mountains"].find(w.land)); n = at; dark = unknown; beaten = robbed and not unknown; words = left; foot = under; gang = members
 	view = SubViewport.new(); view.disable_3d = true; view.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(view); root = Node2D.new(); view.add_child(root)
 	sky = ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/vista.gdshader"); m.set_shader_parameter("motion", 0.0); m.set_shader_parameter("land", float(land)); sky.material = m; root.add_child(sky); dusk = ColorRect.new(); dusk.color = Color(0.09, 0.13, 0.26, 0.66); dusk.visible = dark; root.add_child(dusk)
 	far = MeshInstance2D.new(); root.add_child(far); floor_ = Floor.new(); floor_.pic = self; root.add_child(floor_)
 	tower = Tower.new(); tower.gear = false; tower.led = true; tower.close = true
-	if gang.is_empty(): root.add_child(tower)
+	if gang.is_empty() and not alive: root.add_child(tower)
 	else:        # what moves has a picture of its own
 		live = SubViewport.new(); live.disable_3d = true; live.transparent_bg = true; live.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(live); stage = Node2D.new(); live.add_child(stage); stage.add_child(tower)
-		glass = TextureRect.new(); glass.texture = live.get_texture(); glass.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; glass.set_anchors_preset(PRESET_FULL_RECT); glass.mouse_filter = MOUSE_FILTER_IGNORE; var x := CanvasItemMaterial.new(); x.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA; glass.material = x; add_child(glass); _people()
+		glass = TextureRect.new(); glass.texture = live.get_texture(); glass.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; glass.set_anchors_preset(PRESET_FULL_RECT); glass.mouse_filter = MOUSE_FILTER_IGNORE; var x := CanvasItemMaterial.new(); x.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA; glass.material = x; add_child(glass); _people(); fx = Stuff.new(); stage.add_child(fx)
 	front = MeshInstance2D.new(); root.add_child(front)
 	veil = Control.new(); veil.set_anchors_preset(PRESET_FULL_RECT); veil.mouse_filter = MOUSE_FILTER_IGNORE; veil.draw.connect(_veil); add_child(veil); resized.connect(_fit)
 
@@ -40,7 +42,7 @@ func _people() -> void:
 	var q := range(mini(MOST, gang.size())); q.sort_custom(func(a: int, b: int) -> bool: return int(gang[a].get("role", 0)) * 20 - a < int(gang[b].get("role", 0)) * 20 - b)
 	for i: int in q:
 		var g: Dictionary = gang[i]; var p := Person.new().setup("", g.cloak, g.flame, i, g.get("look", {})); p.lamp.visible = false; if p.has_method("armed"): p.hold(["bow", "staff", "shield"][clampi(int(g.get("role", 0)), 0, 2)])
-		p.visible = false; p.pose("stand", 0.0); stage.add_child(p); folk.append(p); rank.append(i); home.append(0.0)
+		p.visible = false; p.pose("stand", 0.0); stage.add_child(p); folk.append(p); rank.append(i); home.append(0.0); acts.append(-1.0)
 
 
 func put(ready_: float) -> void:
@@ -62,13 +64,64 @@ func _paint() -> void:
 
 func _process(d: float) -> void:
 	if live == null or not moves or not is_visible_in_tree() or fitted.is_empty(): return
-	t += d; if t < 0.04: return
-	tower.beast.step(t)
+	t += d; var busy := not hits.is_empty() or not fx.bits.is_empty() or tower.beast.act != "" or shake > 0.0; if t < 0.04 and not busy: return
+	tower.beast.step(t); fx.step(t); if wild: _restless(t)
 	for i in folk.size():
 		var p := folk[i]; if not p.visible: continue
-		var away := home[i] - p.position.x; if absf(away) > 1.0: p.position.x += minf(absf(away), 90.0 * t) * signf(away)
-		p.pose("run" if absf(away) > 1.0 else "stand", t)
+		var away := home[i] - p.position.x; if absf(away) > 1.0: p.position.x += minf(absf(away), (90.0 if not wild else 260.0) * t) * signf(away)
+		if acts[i] > -1.0: acts[i] -= t
+		var on := acts[i] > 0.0 and acts[i] <= SWING; p.every = SWING if on else 1.1
+		p.pose("run" if absf(away) > 1.0 else ["shoot", "cast", "strike"][clampi(int(gang[rank[i]].get("role", 0)), 0, 2)] if on else "block" if wild and tower.beast.act == "strike" and int(gang[rank[i]].get("role", 0)) == 2 else "stand", t)
+	for h: Array in hits.duplicate(): h[0] -= t; if h[0] <= 0.0: hits.erase(h); _lands(h)
+	shake = maxf(0.0, shake - t * 3.0); glass.position = Vector2(sin(shake * 61.0), cos(shake * 47.0)) * shake * 7.0
 	t = 0.0; live.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+# ---- a fight
+
+const SWING := 0.36        # how long one attack of somebody takes
+
+## Where blows land, in the measures of this picture.
+func heart() -> Vector2: return tower.position + tower.mouth() * tower.scale if tower.beast else size / 2
+func weaken(x: float) -> void: if tower.beast: tower.beast.weak = x
+func at_hand(p: Person) -> Vector2: return p.position + Vector2(10, -20) * p.scale.y
+
+
+## You attack, and your team with you: the first blow is yours. then is called when it lands.
+func strike(strong: bool, then := Callable()) -> void:
+	if live == null or fitted.is_empty() or not moves: if then.is_valid(): then.call(); return
+	var late := 0.0; var order := range(folk.size()); order.sort_custom(func(a: int, b: int) -> bool: return rank[a] < rank[b])
+	for i: int in order:
+		if not folk[i].visible or not gang[rank[i]].get("ours", true): continue
+		acts[i] = SWING + late; hits.append([SWING * 0.55 + late, i, strong and rank[i] == 0, then if rank[i] == 0 else Callable()]); late += 0.07
+func _lands(h: Array) -> void:
+	var p := folk[h[1]]; var to := heart() + Vector2(randf_range(-18, 14), randf_range(-26, 20)) * big; var first := rank[h[1]] == 0; var strong: bool = h[2]
+	match int(gang[rank[h[1]]].get("role", 0)):
+		0: var a := at_hand(p); for i in 5: fx.add("spark", a.lerp(to, 0.3 + i * 0.15), (to - a).normalized() * 420.0 * big, 0.16, Color("fff3d0"), 1.8 if first else 1.0)
+		1: var a := at_hand(p) - Vector2(0, 14) * p.scale.y; for i in 7: fx.add("jet", a.lerp(to, i / 6.0), Vector2(randf_range(-14, 14), randf_range(-14, 14)) * big, 0.14 + 0.04 * i, Color("7fd4ff"), (6.0 if first else 3.6) * big, 1.5 * big)
+		_: fx.slash(to, (34.0 if first else 20.0) * big, Color("ffffff"))
+	if first or tower.beast.act == "": tower.beast.power = 1.0 if strong else 0.6 if first else 0.25; if tower.beast.act not in ["strike", "fall"] or strong: tower.beast.do("hurt")
+	for i in (22 if strong else 9 if first else 3): fx.add("spark", to, Vector2.from_angle(randf_range(-PI * 1.2, PI * 0.2)) * randf_range(90, 460 if strong else 280) * big, randf_range(0.2, 0.5), tint, randf_range(1.4, 2.6), 1, 420.0 * big)
+	if first: fx.add("burst", to, Vector2.ZERO, 0.15, tint, 6.0 * big, (34.0 if strong else 17.0) * big).rot = randf() * TAU
+	if strong: shake = 1.0; fx.add("ring", to, Vector2.ZERO, 0.5, Color("ffe9c4"), 8.0 * big, 120.0 * big)
+	if (h[3] as Callable).is_valid(): (h[3] as Callable).call()
+
+
+## It does not stand still: now and then it roars or strikes back, more often the weaker it is.
+func _restless(d: float) -> void:
+	if blow > 0.0: blow -= d; if blow <= 0.0: _struck_back()
+	restless -= d; if restless > 0.0 or tower.beast.act != "" or not hits.is_empty(): return
+	restless = randf_range(4.0, 8.0) * (1.0 - 0.4 * tower.beast.weak); if randf() < 0.45: tower.beast.do("roar"); return
+	tower.beast.do("strike"); blow = Monster.BLOW
+func _struck_back() -> void:
+	for i in folk.size(): if folk[i].visible: folk[i].kick = 1.0; folk[i].position.x = home[i] - (5.0 + 8.0 * Pal.hash1(i * 2.3)) * big; for q in 2: fx.dust(folk[i].position, Vector2(randf_range(-60, -10), randf_range(-20, -4)) * big, 7.0, 0.6)
+
+
+## The fight begins: they run in, and it roars.
+func arrive() -> void:
+	if live == null or not moves: return
+	for i in folk.size(): folk[i].position.x = home[i] - size.x * 0.32 - 12.0 * i
+	tower.beast.do("roar"); shake = 0.8; restless = 5.0
 
 
 func _fit() -> void:
@@ -84,9 +137,9 @@ func _fit() -> void:
 	var y := roundf(tall * (0.875 if z.y > 170.0 else 0.88))        # y is the ground
 	var u := 265.0 / y; sky.size = Vector2(z.x, y + 4.0); dusk.size = sky.size; var m := sky.material as ShaderMaterial; m.set_shader_parameter("size", sky.size * u); m.set_shader_parameter("origin", Vector2(300 + 90 * (n % 5), 170)); m.set_shader_parameter("moon", Vector2(-900, 100))
 	for q in [far, floor_, front]: q.position = Vector2(z.x / 2, y); q.scale = Vector2.ONE * h
-	far.mesh = _land(key[0], key[1], key[2], key[3]); front.mesh = _near(land, half); front.position.y = tall + 1.0; floor_.half = half; floor_.queue_redraw()
+	far.mesh = _land(key[0], key[1], key[2], key[3]); front.mesh = _near(land, half); front.position.y = tall + 1.0; floor_.half = half; floor_.queue_redraw(); big = 1.1 * h; if fx: fx.m = big
 	# the guild stands on the left, the boss has the rest
-	var meant := n % 12 >= 6; var s := Monster.span(kind, meant) if not beaten else Vector2(-58, 58); var size_ := 1.75 * h; var step := 21.0 * size_; var from := maxf(5.0, words - 6.0) + ((folk.size() + 0.4) * step if not folk.is_empty() else 0.0); var room := z.x - from - 10.0
+	var meant := n % 12 >= 6; var s := Monster.span(kind, meant) if not beaten else Vector2(-58, 58); var size_ := 1.75 * h if folk.is_empty() else minf(1.75 * h, (z.x - maxf(5.0, words - 6.0)) * 0.42 / (folk.size() + 0.4) / 21.0); var step := 21.0 * size_; var from := maxf(5.0, words - 6.0) + ((folk.size() + 0.4) * step if not folk.is_empty() else 0.0); var room := z.x - from - 10.0
 	var k := minf(room / (s.y - s.x), (y - 7.0 * h) / (Monster.tall(kind, meant) if not beaten else 92.0)); tower.scale = Vector2(k, k); tower.position = Vector2(from + (room - (s.y - s.x) * k) * 0.5 - s.x * k, y + 3.0 * h)
 	if not folk.is_empty(): from = lerpf(from, tower.position.x + s.x * k, 0.55)
 	for i in folk.size(): home[i] = from - (folk.size() - i - 0.2) * step; folk[i].scale = Vector2.ONE * size_; folk[i].position = Vector2(home[i], y + [8.0, 3.0][i % 2] * h)

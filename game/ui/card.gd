@@ -17,15 +17,3 @@ class Plaque extends Button:
 			if v > 0.0: draw_arc(m, 15.5, -PI / 2, -PI / 2 + TAU * v, 40, Pal.EMBER, 2.8, true)
 			draw_colored_polygon(Kit.star(m + Vector2(0, 0.6), 8.6), Pal.EMBER)
 		draw_string(Kit.serif(), Vector2(64, 32), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 80, 21, Pal.GOOD if done else Pal.CREAM); draw_string(Kit.sans(), Vector2(64, 54), help, HORIZONTAL_ALIGNMENT_LEFT, size.x - 80, 15, Pal.CREAM.darkened(0.08))
-
-
-## Somebody has something to say: their face, their name and one line.
-class Speech extends PanelContainer:
-	var until := 0.0
-	func _init() -> void: visible = false; mouse_filter = MOUSE_FILTER_STOP; add_theme_stylebox_override("panel", Kit.panel()); custom_minimum_size.x = 200
-	func say(m: Dictionary, line_: String) -> void:
-		for c in get_children(): remove_child(c); c.queue_free()
-		var all := Kit.col(7); add_child(Kit.pad(all, 12, 11, 12, 12)); var h := Kit.row(9); all.add_child(h); h.add_child(Kit.Face.new(m, 42)); var v := Kit.col(-1); v.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(v); v.add_child(Kit.text(m.name, 14, Pal.CREAM, "bold")); v.add_child(Kit.text(str(m.get("trade", "")), 14, Pal.MUTED)); var l := Kit.wrap(line_, 15, Pal.CREAM, "serif"); l.custom_minimum_size.x = 176; all.add_child(l)
-		visible = true; reset_size(); modulate.a = 0.0; create_tween().tween_property(self, "modulate:a", 1.0, 0.3); until = Time.get_ticks_msec() / 1000.0 + 14.0
-	func _process(_d: float) -> void: if visible and Time.get_ticks_msec() / 1000.0 > until: visible = false
-	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed: visible = false; accept_event()

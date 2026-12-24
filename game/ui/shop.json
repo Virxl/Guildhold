@@ -1,7 +1,7 @@
 {
 	"about": "The words on the page Upgrades. perks: what a perk gives, in as few words as possible; the first number is now, the full sentence is in perks.json and shows as a tooltip.",
 	"title": "Upgrades",
-	"heads": {"clicks": "Clicks", "gear": "Raid gear", "business": "Businesses", "perks": "Perks"},
+	"heads": {"clicks": "Clicks", "gear": "Raid training", "business": "Businesses", "perks": "Perks"},
 	"buy": "Buy",
 	"modes": [
 		{"id": "next", "name": "Next bonus", "tip": "Buys up to the next bonus, or as many levels as you can pay for"},
@@ -18,10 +18,10 @@
 	"open": "Open",
 	"more": "+%d",
 	"done": "Finished",
-	"ready": "Ready",
+	"ready": "Ready", "gear_bonus": "×%s at %d",
 	"max": "Highest level",
-	"strength": "%d of %d",
-	"gear_later": "Opens with a guild of %d",
+	"strength": "%d points",
+	"gear_later": "Opens with clans",
 	"spend": "%d to spend",
 	"spend_none": "%d left. Each prestige earns %d.",
 	"exp": "%d points",
@@ -42,8 +42,8 @@
 		"bonus": "At level %d it makes %s times as much.",
 		"wait": "You can pay for it in about %s",
 		"short": "You need %s more",
-		"gear_need": "The next raid needs %d",
-		"gear_done": "That is enough for the next raid.",
+		"gear_bonus": "Every %d points make it do ×%s the damage.",
+		"gear_done": "",
 		"perk": "Costs %d prestige points. You have %d."
 	},
 	"perks": {

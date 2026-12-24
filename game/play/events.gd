@@ -5,7 +5,7 @@ class_name Events extends Feature
 ## All numbers are in events.json; seconds there are seconds of the yard's income.
 
 const LONG := 60.0                   # time in one piece longer than this was spent with the game shut
-const ASKS: Array[String] = ["trader", "hand", "loan"]
+const ASKS: Array[String] = ["trader", "loan"]
 var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/events.json"))
 var num: Dictionary = data.numbers
 var open := 0.0                      # how long the game has been open, ever
@@ -20,7 +20,7 @@ var day := -1
 var count := 0                       # how many came today
 # told by the screen
 var hold := false                    # nothing may come now: Sunday. The strip has no visitors at all
-var quiet := false                   # somebody of the crew is waiting to speak, so what is here waits too
+var quiet := false                   # something else is on screen, so what is here waits too
 var serial := 0                      # goes up when something new comes
 var paid := 0.0                      # supplies just paid back, for the screen to show
 
@@ -38,8 +38,7 @@ func from_dict(d: Dictionary) -> void:
 	if d.get("bag") is Array: for k: Variant in d.bag: if k is String and data.kinds.has(k) and k not in bag: bag.append(k)
 	var n: Variant = d.get("now")
 	if n is Dictionary and n.get("kind") is String and data.kinds.has(n.kind):
-		now = {kind = n.kind, left = clampf(Game._n(n, "left", num.patience), 1.0, num.patience), who = int(Game._n(n, "who", 0)), back = n.get("back") is bool and n.back and n.kind == "cart"}
-		if now.kind == "hand" and (now.who < 1 or now.who > game.crew): now = {}
+		now = {kind = n.kind, left = clampf(Game._n(n, "left", num.patience), 1.0, num.patience), back = n.get("back") is bool and n.back and n.kind == "cart"}
 	var b: Variant = d.get("boost")
 	if b is Dictionary and b.get("kind") in ["grinder", "soup", "trader"]:
 		boost = {kind = b.kind, k = clampi(int(Game._n(b, "k", -1)), 0, Rules.STATIONS - 1) if b.kind == "grinder" else -1, gain = clampf(Game._n(b, "gain", 0.0), 0.0, 1.0), left = clampf(Game._n(b, "left", 0.0), 0.0, 600.0)}
@@ -86,7 +85,7 @@ func _give(amount: float) -> void:
 func _come(kind: String) -> void:
 	if game.today() != day: day = game.today(); count = 0
 	count += 1; next = maxf(next, (num.gap + randf_range(-1.0, 1.0) * num.gap_spread) * (num.later_gap if count > num.per_day else 1.0))        # counted from its arrival, so being quick gains nothing
-	now = {kind = kind, left = num.patience, who = randi_range(1, game.crew) if kind == "hand" else 0, back = false}; serial += 1
+	now = {kind = kind, left = num.patience, back = false}; serial += 1
 
 
 func _leave() -> void: now = {}; next = maxf(next, num.rest)
@@ -106,8 +105,7 @@ func _fits(kind: String) -> bool:
 	match kind:
 		"trader": return boost.is_empty()
 		"grinder": return boost.is_empty() and _share() == 1.0        # not for a few seconds only
-		"soup": return boost.is_empty() and _share() == 1.0 and game.crew > 0
-		"hand": return game.crew > 0 and kept < num.hand_kept_most
+		"soup": return boost.is_empty() and _share() == 1.0
 		"loan": return owed.is_empty() and game.rules.bank >= cost()
 	return true
 
@@ -152,9 +150,6 @@ func take(choice := 0) -> Dictionary:
 		"trader":
 			if choice == 0: got.supplies = _worth(num.trader_now)
 			else: boost = {kind = kind, k = -1, gain = num.trader_gain, left = num.trader_seconds * _share()}
-		"hand":
-			if choice == 0: got.supplies = _worth(num.hand_now)
-			else: kept = minf(kept + num.hand_later * _share(), num.hand_kept_most)
 		"loan":
 			if choice == 1: got.supplies = _worth(num.loan_sell)
 			else:
@@ -175,7 +170,7 @@ static func _time(s: float) -> String: return "%d min" % roundi(s / 60.0) if s >
 func title() -> String:
 	var q: Dictionary = data.kinds[now.kind]
 	if now.back: return q.back
-	return q.name % str(game.content.company[now.who - 1].name).split(" ")[0] if now.kind == "hand" else q.name
+	return q.name
 
 
 ## The line at the pointer.
@@ -184,7 +179,7 @@ func hint() -> String:
 	match now.kind:
 		"grinder": act = act % [game.content.stations[top()].name, _time(_grind())]
 		"soup": act = act % _time(num.soup_seconds * _share())
-		"trader", "hand", "loan": pass
+		"trader", "loan": pass
 		_: act = act % _n1(load_())
 	return "%s  ·  %s  %s" % [title(), act, data.key]
 
@@ -194,7 +189,6 @@ func options() -> Array:
 	var o: Array = data.kinds[now.kind].options; var w: Array
 	match now.kind:
 		"trader": var s: float = num.trader_seconds * _share(); w = [[_n1(_worth(num.trader_now))], [_time(s), _n1(s * num.trader_gain * game.rules.rate())]]
-		"hand": w = [[_n1(_worth(num.hand_now))], [_n1(_worth(num.hand_later))]]
 		_: w = [[Game.price(cost()), _n1(_worth(num.loan_back)), _time(num.loan_seconds)], [_n1(_worth(num.loan_sell))]]
 	return [[o[0][0], o[0][1] % w[0], now.kind != "loan" or game.rules.bank >= cost()], [o[1][0], o[1][1] % w[1], true]]
 

@@ -1,104 +1,141 @@
 class_name Raid extends Feature
-## The raids: what the whole game works towards. A raid needs three strengths. When all three are high enough you can start it, and it always works.
-##   Guns to get in, Tools to open the safe, Horses to get away.
-## Strengths come from training you buy with cash (kept for good, also when the hideout moves), from the gang, and a little from your class.
-## Every target can be robbed three times, each time better guarded and each time for another star. Every star raises all income for good.
-## All words are in raid.json. The scene is World.play_raid, the panel is further down.
+## Raids, from your side. The guild picks a boss, gathers three supplies together, and then everybody attacks the same boss until it falls: see guild/guild_state.gd.
+## This file is what you bring: your strength (Attack, Magic, Defense), your supplies and attacks, and your part of the gold.
+## Strength comes from training you buy with gold, from your team, from what you wear, and a little from your class. Numbers and words are in raid.json and guild/guild.json.
 
-signal done(entry: Dictionary)
+signal done(entry: Dictionary)       # the boss has fallen
 
-const BARS := 3                                  # 0 guns, 1 tools, 2 horses: the same order as the three classes
-const STARS := 3
-const STAR_AHEAD: Array[float] = [0.0, 2.4, 4.7]  # a boss asks as much for each star as a boss this many places further on does for the first
-const NEED: Array[int] = [10, 16, 21, 56, 63, 74, 87, 100, 113, 126, 138, 150]        # what each of the twelve asks for, before the leanings below
-const NEED_STEP := 12                            # and every one after the twelfth
-const LEAN := {goblin = [1.15, 1.0, 0.85], spider = [1.0, 1.15, 0.85], serpent = [1.0, 0.85, 1.15], troll = [0.85, 1.15, 1.0], skeleton = [1.15, 0.85, 1.0], dragon = [0.85, 1.0, 1.15]}
-const LEAN_MOST := 20.0                          # the leanings count on this much of it, so they stay a few points
+const BARS := 3                                  # 0 attack, 1 magic, 2 defense: the same order as the three classes
 const PACK := 3                                  # training is bought this many points at a time
-const COST0 := 2000.0                          # the first three
+const COST0 := 2000.0                            # the first three
 const COST_EARLY := 2.2                          # what the next three cost against the last, for the first few times
 const EARLY := 4
 const COST_GROWTH := 4.6                         # and from then on
 const CLASS_BONUS := 0.10
-const RAID_PAY := 0.20                           # what a safecracker adds to the cash
-const PAY_FIRST := 4.0                           # minutes of income the first raid pays
-const PAY_STEP := 3.0
-const PAY_MOST := 45.0
-const BAGS := 10                                 # money bags to click on while a raid goes on
+const RAID_PAY := 0.20                           # what a Mage adds to the gold
+const BAGS := 10                                 # money bags to click on while the boss falls
 const BAG := 0.05                                # what each adds
-const FROM_CREW := 3                             # a raid takes at least this many
-const LEVELS_EACH := 4                           # everybody in the gang adds 1, and 1 more for this many levels
 const MOST := 100000
-const REST := 150.0                              # seconds between two raids, so that they never come one right after the other
 
 var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/raid.json"))
+var num: Dictionary = words.numbers
 var lv: Array[int] = [0, 0, 0]                   # training, bought or won
 var paid: Array[int] = [0, 0, 0]                 # how often it was bought. Only this raises the price
-var stars: Array[int] = []                       # for each target, how many of its stars you have
-var rest_time := REST                            # tests set this to 0
-var aim := -1                                    # the target you chose to go back to, or -1 for the next new one
+var heat: Array[float] = [0.0, 0.0, 0.0]         # how often the price of a supply has risen and not yet fallen again
+var old_stars: Array = []                        # from saves before 0.6: how many stars each boss had
 
 
 func id() -> String: return "raid"
-func reset() -> void: lv = [0, 0, 0]; paid = [0, 0, 0]; stars.clear(); aim = -1
-func to_dict() -> Dictionary: return {lv = lv, paid = paid, stars = stars, aim = aim}
+func reset() -> void: lv = [0, 0, 0]; paid = [0, 0, 0]; heat = [0.0, 0.0, 0.0]; old_stars = []
+func to_dict() -> Dictionary: return {lv = lv, paid = paid, heat = heat, stars = old_stars}
 func from_dict(d: Dictionary) -> void:
-	reset(); stars.resize(mini(game.week_n, MOST)); stars.fill(1)        # every target behind you has been robbed once
+	reset(); old_stars.resize(clampi(game.week_n, 0, 1000)); old_stars.fill(1)
 	if d.get("lv") is Array: for i in mini(BARS, d.lv.size()): lv[i] = clampi(int(_num(d.lv[i])), 0, MOST)
+	if d.get("heat") is Array: for i in mini(BARS, d.heat.size()): heat[i] = clampf(_num(d.heat[i]), 0.0, 200.0)
 	for i in BARS:        # before the price was counted by purchases it was 40 x 1.55 to the power of the training: nobody pays more now
 		if d.get("paid") is Array: paid[i] = clampi(int(_num(d.paid[i])), 0, MOST) if i < d.paid.size() else 0
 		else: while paid[i] < lv[i] and _price(paid[i] + 1) <= 40.0 * pow(1.55, minf(lv[i], 1000.0)) * 4.95: paid[i] += 1
-	if d.get("stars") is Array: for i in mini(stars.size(), d.stars.size()): stars[i] = clampi(int(_num(d.stars[i])), 1, STARS)
-	choose(int(Game._n(d, "aim", -1)))
+	if d.get("stars") is Array: for i in mini(old_stars.size(), d.stars.size()): old_stars[i] = clampi(int(_num(d.stars[i])), 1, 3)
 static func _num(v: Variant) -> float: return float(v) if (v is float or v is int) and is_finite(float(v)) else 0.0
 
 
-# ---- which raid
+# ---- the raid of the guild
 
-## Raids are talked about once there are enough of you.
-func open() -> bool: return game.crew >= FROM_CREW or game.road.size() > 0 or game.week_n > 0
-## The target you are getting ready for.
-func target() -> int: return aim if aim >= 0 else game.week_n
-func stars_of(n: int) -> int: return stars[n] if n < stars.size() else 0
-## The star the next raid on n is for, from 1 to 3. More than 3 when there is nothing left to win there.
-func star(n: int) -> int: return stars_of(n) + 1
-func all_stars() -> int: return stars.reduce(func(a: int, b: int) -> int: return a + b, 0)
-## Go back to a target you have robbed before, or on to the next new one with -1.
-func choose(n: int) -> void: aim = n if n >= 0 and n < game.week_n and star(n) <= STARS else -1
+func guild() -> Guild: return game.feature("guild")
+func state() -> GuildState: return guild().state()
+## Raids are talked about once the town has grown enough for a clan.
+func open() -> bool: return guild().open()
+## "none" before there is a guild, "pick", "prepare" or "fight".
+func phase() -> String:
+	var g := state(); return "none" if g == null else "pick" if g.raid.is_empty() else str(g.raid.stage)
+## Seconds until the clan can start the raid of the next week. 0 if it can start one now.
+func next_start() -> float: return maxf(0.0, state().next_raid(game.now())) if phase() == "pick" else 0.0
+## A raid can be picked and started.
+func due() -> bool: return phase() == "pick" and next_start() <= 0.0
+func beaten(n: int) -> bool: return game.road.any(func(e: Dictionary) -> bool: return int(e.n) % GuildState.bosses() == n)
+## The boss of the raid, or the one to do next: the first you have not beaten, and if there is none the strongest.
+func target() -> int:
+	var g := state(); if g and not g.raid.is_empty(): return g.raid.n
+	var best := 0
+	for n in GuildState.bosses():
+		if n > 0 and (g == null or not g.unlocked(n)): break
+		best = n; if not beaten(n): break
+	return best
+## How far along the stage is, from 0 to 1.
+func share() -> float:
+	match phase():
+		"prepare": var g := state(); return range(BARS).reduce(func(a: float, b: int) -> float: return a + g.part(b) / float(g.raid.need), 0.0) / BARS
+		"fight": return 1.0 - state().raid.hp / state().raid.most
+	return 0.0
+func start(n: int) -> bool: return guild().act("start", {n = n}).ok
+func stop() -> bool: return guild().act("stop").ok
 
 
-# ---- how strong you must be, and are
+# ---- supplies
 
-func need(n: int, bar: int, for_star := 0) -> int:
-	var x := need_at(n + STAR_AHEAD[clampi(for_star if for_star > 0 else star(n), 1, STARS) - 1])
-	return roundi(x + minf(x, LEAN_MOST) * (float(LEAN[game.content.weeks[n % 12].silhouette][bar]) - 1.0))
-## What a boss at this place asks for, before the leanings. Between two bosses it is a straight line.
-static func need_at(x: float) -> float:
-	var last := NEED.size() - 1
-	return NEED[last] + (x - last) * NEED_STEP if x >= last else lerpf(NEED[int(x)], NEED[int(x) + 1], x - int(x))
+func supply_price(b: int) -> float: return maxf(1.0, Rules._mul(float(num.supply_minutes) * pow(float(num.supply_rise), heat[b]) * 60.0, guild().income()))
+func supply_count(b: int) -> int: return int(GuildState.num.supply_own) if game.me.role == b else 1
+func supply_full(b: int) -> bool: return phase() != "prepare" or state().part(b) >= int(state().raid.need)
+func can_supply(b: int) -> bool: return not supply_full(b) and game.rules.bank >= supply_price(b) and supply_price(b) < Rules.MAX_VALUE
+func supply(b: int) -> bool:
+	if b < 0 or b >= BARS or not can_supply(b): return false
+	var p := supply_price(b); if not guild().act("supply", {b = b}).ok: return false
+	game.rules.bank -= p; heat[b] = minf(200.0, heat[b] + 1.0); return true
 
 
-## What the gang adds to one strength.
-func gang(bar: int) -> int:
-	var c: Crew = game.feature("crew"); var sum := 0
-	for i in game.crew: if int(game.content.company[i].role) == bar: sum += member(i, c)
-	var h: Variant = game.feature("hall"); return sum if h == null else int(sum * float(h.raid_factor()) + 1e-6)        # the Training yard makes the members stronger, not what you bought
-func member(i: int, c: Crew = null) -> int: return 1 + int((c if c else game.feature("crew") as Crew).overall(i) / LEVELS_EACH)
-## What your class and your perks add.
+# ---- attacks
+
+func hits() -> int: return int(state().hits(guild().link.me, game.now()) + 1e-6) if guild().has() else 0
+func hits_most() -> int: return state().hits_most(guild().link.me) if guild().has() else int(GuildState.num.hits)
+## Seconds until the next attack is back.
+func next_hit() -> float: return state().next_hit(guild().link.me, game.now()) if guild().has() else 0.0
+func ready() -> bool: return phase() == "fight" and hits() > 0
+func strengths() -> Array: return [have(0), have(1), have(2)]
+## What one attack does to boss n, critical hits aside.
+func damage(n := -1) -> float: return GuildState.damage_of(strengths(), target() if n < 0 else n) * (state().bonus(int(GuildState.num.yard)) if state() else 1.0)
+## One attack. {ok, damage, critical, won, entry}: entry is the line in game.road when it was the last one.
+func attack() -> Dictionary:
+	var had := game.road.size(); var out := guild().act("hit", {gear = strengths()})
+	if out.ok and out.won and game.road.size() > had: out.entry = game.road[-1]
+	return out
+
+
+# ---- what it pays
+
+## Minutes of the guild's reward in gold, with what your class and perks add.
+func gold(minutes: float) -> float: return Rules._mul(minutes * 60.0 * (1.0 + (RAID_PAY if game.made and game.me.role == Game.SAFE else 0.0)) * (1.0 + float(game.feature("perks").value("night")) / 100.0), guild().income())
+func pay(n: int) -> float: return gold(float(GuildState.boss(n).minutes))
+
+
+## The boss has fallen and you had a part in it.
+func won_(m: Dictionary) -> void:
+	var n := int(m.n); var first := not beaten(n); var all := 0.0; for k: String in m.damage: all += m.damage[k]
+	var cash := gold(float(m.minutes)); game.rules._credit(cash); if first: game.rules.tools += 1
+	var me: String = guild().link.me; var e := {n = n, star = 1, cash = cash, bags = 0, at = float(m.at), first = first, part = float(m.damage.get(me, 0.0)) / maxf(1e-9, all), drops = [], roll = int(m.get("roll", 0))}
+	game.road.append(e); game.week_n = maxi(game.week_n, n + 1); game.unseen = game.road.size() - 1
+	for f in game.features: f.raided(e)
+	game.boosts(); done.emit(e)
+
+
+## A money bag, picked up while the boss falls. Says what was in it.
+func grab(e: Dictionary) -> float:
+	if int(e.bags) >= BAGS: return 0.0
+	e.bags += 1; var x: float = float(e.cash) * BAG; game.rules._credit(x); return x
+
+
+# ---- how strong you are
+
+## Points that a save from before 0.7 brought along.
+func past(bar: int) -> int: return (game.feature("crew") as Crew).points[bar]
+## What you wear adds, and anything else that adds points.
+func worn(bar: int) -> int: return game.features.reduce(func(a: int, f: Feature) -> int: return a + f.raid_points(bar), 0)
+## What your class and your perks add, as a share.
 func extra(bar: int) -> float: return (CLASS_BONUS if game.made and game.me.role == bar else 0.0) + float(game.feature("perks").value("full")) / 100.0
-func yours(bar: int) -> int: return floori((lv[bar] + gang(bar)) * extra(bar) + 1e-6)
-func have(bar: int) -> int: return lv[bar] + gang(bar) + yours(bar)
-## How much training is missing, counting what your class adds to it.
-func short(bar: int, n := -1) -> int: return maxi(0, ceili(need(target() if n < 0 else n, bar) / (1.0 + extra(bar)) - 1e-6) - lv[bar] - gang(bar))
-func met(bar: int, n := -1) -> bool: return have(bar) >= need(target() if n < 0 else n, bar)
-## Seconds until the guild has rested from the last raid.
-func rest() -> float: return 0.0 if game.road.is_empty() else clampf(rest_time - (game.now() - float(game.road[-1].at)), 0.0, rest_time)
-func ready(n := -1) -> bool: return open() and rest() <= 0.0 and range(BARS).all(func(b: int) -> bool: return met(b, n))
-## How far along all three are together, from 0 to 1.
-func share(n := -1) -> float:
-	var t := target() if n < 0 else n; var sum := 0.0
-	for b in BARS: sum += minf(1.0, have(b) / float(need(t, b)))
-	return sum / BARS
+func _all(bar: int, more := 0) -> int: return lv[bar] + more + past(bar) + worn(bar)
+func yours(bar: int) -> int: return floori(_all(bar) * extra(bar) + 1e-6)
+func have(bar: int, more := 0) -> int: return _all(bar, more) + floori(_all(bar, more) * extra(bar) + 1e-6)
+## Points until this strength does more for every point it has: see gear_every in guild.json.
+func to_bonus(bar: int) -> int: var e := int(GuildState.num.gear_every); return e - have(bar) % e
 
 
 # ---- training
@@ -113,9 +150,9 @@ func cost(bar: int, many := PACK) -> float:
 	return sum
 
 
-## How many the button buys: as many as you can pay for, but no more than this raid needs. Three at least, so that every press is felt.
+## How many the button buys: as many as you can pay for, up to the next bonus. Three at least, so that every press is felt.
 func buy_count(bar: int) -> int:
-	var most := maxi(1, ceili(short(bar) / float(PACK))); var n := 1; var sum := _price(paid[bar])        # the sum grows step by step, as in cost()
+	var most := maxi(1, ceili(to_bonus(bar) / (1.0 + extra(bar)) / PACK)); var n := 1; var sum := _price(paid[bar])        # the sum grows step by step, as in cost()
 	while n < most:
 		sum = Rules._add(sum, _price(paid[bar] + n)); if game.rules.bank < sum: break
 		n += 1
@@ -130,55 +167,12 @@ func train(bar: int, many := PACK) -> bool:
 	return true
 
 
-# ---- the raid itself
-
-## Minutes of income a raid on n pays, before the bags.
-func minutes(n: int) -> float: return minf(PAY_MOST, PAY_FIRST + PAY_STEP * n) * (1.0 + (RAID_PAY if game.made and game.me.role == Game.SAFE else 0.0)) * (1.0 + float(game.feature("perks").value("night")) / 100.0)
-func pay(n: int) -> float: return minutes(n) * 60.0 * game.rules.rate()
+func passed(seconds: float, _here: bool) -> void: for b in BARS: heat[b] = maxf(0.0, heat[b] - seconds / float(num.supply_falls))
 
 
-## Rob the target. The cash and the star are yours at once, whatever happens to the scene that follows. Empty if you are not ready.
-func start() -> Dictionary:
-	var n := target(); var s := star(n)
-	if not ready() or s > STARS: return {}
-	var cash := pay(n); game.rules._credit(cash); var from := s
-	if (game.feature("perks") as Perks).has("sweep"): while s < STARS and range(BARS).all(func(b: int) -> bool: return have(b) >= need(n, b, s + 1)): s += 1
-	game.rules.tools += s - from + 1
-	if n == game.week_n: stars.append(s); game.week_n += 1
-	else: stars[n] = s
-	aim = -1; var e := {n = n, star = s, cash = cash, bags = 0, won = s - from + 1, at = game.now()}
-	game.road.append(e); game.unseen = game.road.size() - 1
-	for f in game.features: f.raided(e)
-	game.boosts(); done.emit(e); return e
+# ---- the screen: ui/raid_panel.gd
 
-
-## A money bag, picked up while the raid goes on. Says what was in it.
-func grab(e: Dictionary) -> float:
-	if int(e.bags) >= BAGS: return 0.0
-	e.bags += 1; var x: float = float(e.cash) * BAG; game.rules._credit(x); return x
-
-
-# ---- the screen
-
-const NEXT := -1
-const ALL := -2
-var view := NEXT            # what the panel shows: the next raid, all targets, or one you have robbed before
-var round_ := -1            # which twelve of them
-
-
-func mark(where: String) -> bool: return where == "raid" and ready()
-
-
+func mark(where: String) -> bool: return where == "raid" and (ready() or due() or (phase() == "prepare" and range(BARS).any(can_supply)))
 func panel(where: String, box: Control, panels: Panels) -> void:
-	if where != "raid" or not panels.visible: view = NEXT; round_ = -1        # it always opens on the next raid
 	if where != "raid": return
-	box.add_child(RaidPanel.new(self, panels))
-	for f: Callable in panels.live: f.call()
-
-
-## Turn the open panel to something else: NEXT, ALL, or a target.
-func look(at: int, panels: Panels) -> void: view = at; panels.open("raid")
-
-
-## Old targets whose next star is nearer than the next new target, and close.
-func easy() -> Array: var next := share(game.week_n); return range(game.week_n).filter(func(n: int) -> bool: return star(n) <= STARS and n != aim and share(n) >= maxf(0.8, next))
+	box.add_child(RaidPanel.new(self, panels)); for f: Callable in panels.live: f.call()

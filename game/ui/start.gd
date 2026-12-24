@@ -65,7 +65,7 @@ func _title() -> void:
 	var n := here.size() + int(here.size() < cast.size()); var left := (1280.0 - n * CARD.x - (n - 1) * 24.0) / 2; var first_: Button
 	if here.size() < cast.size(): first_ = _new_card(left); left += CARD.x + 24
 	for k in here.size(): var b := _card(here[k], left); left += CARD.x + 24; if k == 0: first_ = b
-	var q := Kit.button(words.title.quit, "quiet", 15); q.pressed.connect(func() -> void: chosen.emit("quit", {})); _at(q, 590, 632, 100, 38); first_.grab_focus.call_deferred()
+	var q := Kit.button(words.title.quit, "soft", 15); q.pressed.connect(func() -> void: chosen.emit("quit", {})); _at(q, 590, 632, 100, 38); first_.grab_focus.call_deferred()
 
 
 ## A panel that can be clicked anywhere; the button on it does the same.
@@ -132,8 +132,8 @@ func _card(i: int, x: float) -> Button:
 	v.add_child(Kit.text(g.me.name if g.made else words.title.unnamed, 25, Pal.CREAM, "serif")); var was := Kit.row(7); was.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(was)
 	if g.made: was.add_child(Kit.Mark.new(words.maker.classes[g.me.role].emblem, GOLD, 19))
 	was.add_child(Kit.text(words.maker.classes[g.me.role].name if g.made else words.title.unnamed_help, 16, Pal.CREAM))
-	var raid: Raid = g.feature("raid"); var stars := raid.all_stars(); v.add_child(Kit.gap(0, 1)); v.add_child(Kit.text(Hud.words.title.next % g.week_info(raid.target()).tower, 15, Pal.MUTED))
-	if stars > 0: var h_ := Kit.row(6); h_.mouse_filter = MOUSE_FILTER_IGNORE; h_.add_child(Kit.Mark.new("star", GOLD, 17)); h_.add_child(Kit.text(Hud.words.title.star if stars == 1 else Hud.words.title.stars % stars, 15, Pal.MUTED)); v.add_child(h_)
+	var raid: Raid = g.feature("raid"); var wins := g.road.size(); v.add_child(Kit.gap(0, 1)); v.add_child(Kit.text(Hud.words.title.next % g.week_info(raid.target()).tower, 15, Pal.MUTED))
+	if wins > 0: var h_ := Kit.row(6); h_.mouse_filter = MOUSE_FILTER_IGNORE; h_.add_child(Kit.Mark.new("star", GOLD, 17)); h_.add_child(Kit.text(Hud.words.title.raid if wins == 1 else Hud.words.title.raids % wins, 15, Pal.MUTED)); v.add_child(h_)
 	var fill := Kit.gap(); fill.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(fill); var h := Kit.row(8); h.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(h)
 	var b := Kit.button(words.title.play if g.made else words.title.finish, "go", 16); b.custom_minimum_size.y = 42; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(act); h.add_child(b); var d := Kit.button(words.title.delete, "quiet", 14); d.pressed.connect(func() -> void: _sure(i)); h.add_child(d); return b
 

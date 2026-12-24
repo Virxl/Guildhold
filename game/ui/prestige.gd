@@ -13,12 +13,12 @@ var shown := ""
 static func rank_(g: Game, n: int) -> Dictionary: return {} if n < 1 else (g.feature("perks") as Perks).data.ranks[mini(n, 8) - 1]
 static func rank_name(g: Game, n: int) -> String: return Hud.words.prestige.none if n < 1 else rank_(g, n).name
 static func times(x: float) -> String: return Hud.words.prestige.times % Kit.num(x)
-static func more(n: int) -> String: return Hud.words.prestige.more_one if n == 1 else Hud.words.prestige.more % n
+static func more(g: Game) -> String: return Hud.words.prestige.more % Kit.cost(maxf(0.0, g.prestige_need() - g.rules.life))
 
 
 func setup(g: Game, to: Panels) -> void:
 	game = g; panels = to; to.custom_minimum_size.x = 760; to._head(words.title); var head := to.body.get_child(-1); to.body.move_child(head, 0); add_theme_constant_override("separation", 16)
-	if game.prestige_need() < 0 and not game.can_prestige(): _top(); return
+	if game.prestige_need() < 0.0 and not game.can_prestige(): _top(); return
 	var give := game.prestige_gain(); var next: Dictionary = rank_(g, give.rank)
 	# from the badge you have to the one you get
 	var stage := Stage.new(give.rank, game.can_prestige()); add_child(stage); var h := Kit.row(0); h.set_anchors_preset(Control.PRESET_FULL_RECT); stage.add_child(h)
@@ -50,11 +50,11 @@ func _top() -> void:
 
 ## The foot: the button, or what is still missing. Built again only when that changes.
 func refresh() -> void:
-	var have := game.stars_won(); var key := "%s %d %s" % [game.can_prestige(), have, asks]; if key == shown: return
+	var key := "%s %s %s" % [game.can_prestige(), more(game), asks]; if key == shown: return
 	shown = key; for c in foot.get_children(): foot.remove_child(c); c.queue_free()
 	if not game.can_prestige():
-		var need := game.prestige_need(); var h := Kit.row(18); foot.add_child(h); var v := Kit.col(7); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v); var l := Kit.row(8); v.add_child(l); l.add_child(Kit.text(more(need - have), 19, Pal.CREAM, "bold")); 
-		var from: int = 0 if game.rules.rank == 0 else Rules.STARS_FOR[game.rules.rank - 1]; var s := Kit.row(12); s.add_child(Stars.new(have - from, need - from)); s.add_child(Kit.text(words.have % [have, need], 15, Pal.MUTED)); v.add_child(s); v.add_child(Kit.wrap(words.where, 15, Pal.MUTED)); var b := Kit.button(words.raid, "soft", 16); b.custom_minimum_size = Vector2(150, 44); b.size_flags_vertical = SIZE_SHRINK_CENTER; b.pressed.connect(func() -> void: panels.wants.emit("page", "raid")); h.add_child(b)
+		var v := Kit.col(8); foot.add_child(v); var l := Kit.row(8); v.add_child(l); l.add_child(Kit.text(more(game), 19, Pal.CREAM, "bold")); l.add_child(Kit.push()); l.add_child(Kit.text(words.have % [Kit.cost(game.rules.life), Kit.cost(game.prestige_need())], 15, Pal.MUTED))
+		var bar := Control.new(); bar.custom_minimum_size.y = 16; bar.draw.connect(func() -> void: PageBits.bar(bar, Rect2(Vector2.ZERO, bar.size), game.prestige_share(), Pal.GOLD)); v.add_child(bar); v.add_child(Kit.wrap(words.where, 15, Pal.MUTED))
 	elif not asks:
 		var b := Kit.button(words.go, "go", 20); b.custom_minimum_size.y = 54; b.pressed.connect(func() -> void: asks = true; panels.wants.emit("sound", "tick"); refresh()); foot.add_child(b); var l := PageBits.centred(Kit.text("", 14, Pal.MUTED)); foot.add_child(l); _way_back(l)
 		if game.rules.begun_again(): var p := Kit.button(Hud.words.move.perks, "quiet", 14); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.pressed.connect(func() -> void: panels.open("perks")); foot.add_child(p)
@@ -102,21 +102,12 @@ class Sign extends Control:
 		draw_arc(Vector2(7.5, 7.5), 5.4, -0.2, PI * 1.55, 20, Pal.MUTED, 1.9, true); draw_colored_polygon(PackedVector2Array([Vector2(6.4, -1.0), Vector2(12.0, 2.2), Vector2(6.6, 5.6)]), Pal.MUTED)
 
 
-## The boss stars for the next rank, one by one.
-class Stars extends Control:
-	var n := 0; var most := 4
-	func _init(have: int, all: int) -> void: n = clampi(have, 0, all); most = all; custom_minimum_size = Vector2(minf(52.0 * all, 420.0), 26); mouse_filter = MOUSE_FILTER_IGNORE
-	func _draw() -> void:
-		var step := size.x / most; draw_style_box(Kit.flat(Pal.DEEP, 13, Pal.LINE), Rect2(0, 0, step * most, 26)); if n > 0: draw_style_box(Kit.flat(Color("6b5423"), 13, Pal.GOLD), Rect2(0, 0, step * n, 26))
-		for i in most: draw_colored_polygon(Kit.star(Vector2(step * (i + 0.5), 13.8), 8.6, 0.46), Pal.EMBER if i < n else Color("3d4b78"))
-
-
 ## The badge beside your name. It opens the page.
 class Mine extends Button:
 	var badge := RankBadge.new(0, 42.0)
 	func _init() -> void: Hud._bare(self); focus_mode = FOCUS_NONE; custom_minimum_size = Vector2(44, 44); size = custom_minimum_size; badge.position = Vector2(1, 1); add_child(badge)
 	func put(g: Game) -> void:
-		var w: Dictionary = Hud.words.prestige; visible = g.rules.rank > 0 or (g.feature("raid") as Raid).open(); badge.put(g.rules.rank); var need := g.prestige_need(); var s: String = w.go if g.can_prestige() else w.last if need < 0 else PrestigePage.more(need - g.stars_won())
+		var w: Dictionary = Hud.words.prestige; visible = g.rules.rank > 0 or (g.feature("raid") as Raid).open(); badge.put(g.rules.rank); var need := g.prestige_need(); var s: String = w.go if g.can_prestige() else w.last if need < 0 else PrestigePage.more(g)
 		tooltip_text = "%s\n%s" % [PrestigePage.rank_name(g, g.rules.rank), s]
 	func _draw() -> void: if is_hovered(): draw_style_box(Kit.flat(Color(0.75, 0.84, 1.0, 0.12), 8), Rect2(Vector2.ZERO, size))
 

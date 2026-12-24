@@ -102,11 +102,11 @@ func saving() -> void:
 ## Saves from before there were these upgrades: nobody may lose cash, levels, income or what a click pays.
 func older() -> void:
 	for q: Array in [[[1], false], [[7, 2], false], [[30, 26, 18, 9, 4], false], [[75, 60, 51, 50, 26], false], [[60, 50, 40, 30, 22, 14, 6], true], [[130, 120, 110, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 5], true]]:
-		var g := fresh(); g.made = true; g.me.role = 1; g.crew = 11; g.save(); var rate := old_rate(q[0], q[1]); var what := "%d businesses%s" % [q[0].size(), ", moved" if q[1] else ""]
+		var g := fresh(); g.made = true; g.me.role = 1; g.met.append("grown"); g.save(); var rate := old_rate(q[0], q[1]); var what := "%d businesses%s" % [q[0].size(), ", moved" if q[1] else ""]
 		var o := edit(func(d: Dictionary) -> void:
 			d.play.erase("clicks"); d.play.erase("goals"); d.rules.erase("curve"); d.rules.erase("scale"); d.rules.bank = 3.38e8; d.rules.life = 1e10; d.rules.renewals = int(q[1]); d.rules.insight = 0
 			for k in q[0].size(): d.rules.lv[k] = q[0][k])
-		var c := of(o); ok(o.loaded and o.crew == 11 and Array(o.rules.lv).slice(0, q[0].size()) == Array(q[0]).map(func(v: Variant) -> int: return int(v)), what + ": levels and people stay"); ok(o.rules.bank >= 3.38e8, what + ": the cash stays")
+		var c := of(o); ok(o.loaded and Array(o.rules.lv).slice(0, q[0].size()) == Array(q[0]).map(func(v: Variant) -> int: return int(v)), what + ": levels and people stay"); ok(o.rules.bank >= 3.38e8, what + ": the cash stays")
 		ok(o.rules.rate() >= rate * (1.0 - 1e-6), "%s: income %f, it was %f" % [what, o.rules.rate(), rate]); ok(o.click_worth() >= maxf(1.0, rate * 0.1) * (1.0 - 1e-6), "%s: a click pays %f, it was %f" % [what, o.click_worth(), maxf(1.0, rate * 0.1)])
 		ok(c.level("crowbar") == 0 and c.level("luck") == 0, what + ": the new upgrades start at level 0"); var x := o.click_worth(); var r := o.rules.rate(); var p := c.price("crowbar"); var b := o.rules.price(0); o.save(); var o2 := load_()
 		ok(near(o2.click_worth(), x) and near(o2.rules.rate(), r) and near(of(o2).price("crowbar"), p) and near(o2.rules.price(0), b), what + ": done once, not at every start")
@@ -116,7 +116,7 @@ func older() -> void:
 
 
 func moving() -> void:
-	var g := fresh(); var c := of(g); c.levels.crowbar = 21; c.levels.luck = 6; g.rules.lv[0] = 40; g.rules.lv[1] = 30; g.rules.life = 1e13; (g.feature("raid") as Raid).stars.assign([3, 1]); g.week_n = 2; c.ahead = 50.0; ok(g.prestige(), "a prestige")
+	var g := fresh(); var c := of(g); c.levels.crowbar = 21; c.levels.luck = 6; g.rules.lv[0] = 40; g.rules.lv[1] = 30; g.rules.life = 1e13;  c.ahead = 50.0; ok(g.prestige(), "a prestige")
 	ok(g.rules.rank == 1 and c.level("crowbar") == 0 and c.level("luck") == 6 and c.factor() == 1.0 and c.price("crowbar") == 13.0, "the lockpick starts again, lucky clicks stay")
 
 
@@ -135,5 +135,5 @@ func steps() -> void:
 
 
 func goals() -> void:
-	var g := fresh(); g.made = true; g.crew = 11; var c := of(g); var f: Goals = g.feature("goals"); f.look(); ok(f.top.crowbar == 0.0 and f.top.luck == 0.0, "nothing yet"); c.levels.crowbar = 11; c.levels.luck = 3; f.look(); ok(f.top.crowbar == 11.0 and f.top.luck == 3.0, "levels count as goals")
+	var g := fresh(); g.made = true; g.met.append("grown"); var c := of(g); var f: Goals = g.feature("goals"); f.look(); ok(f.top.crowbar == 0.0 and f.top.luck == 0.0, "nothing yet"); c.levels.crowbar = 11; c.levels.luck = 3; f.look(); ok(f.top.crowbar == 11.0 and f.top.luck == 3.0, "levels count as goals")
 	for t: Dictionary in f.tracks: if t.id in ["crowbar", "luck"]: ok(f.passed_steps(t, f.top[t.id]) == 2, "%s: two steps reached, not %d" % [t.id, f.passed_steps(t, f.top[t.id])])

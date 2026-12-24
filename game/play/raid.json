@@ -1,55 +1,31 @@
 {
+	"numbers": {
+		"supply_minutes": 0.5,
+		"supply_rise": 1.12,
+		"supply_falls": 2400
+	},
 	"bars": [
-		{"name": "Weapons", "one": "Weapon", "use": "To attack"},
-		{"name": "Magic", "one": "Magic", "use": "To weaken it"},
-		{"name": "Armor", "one": "Armor", "use": "To take hits"}
+		{
+			"name": "Attack",
+			"one": "Attack",
+			"use": "More damage to bosses that are weak to Attack."
+		},
+		{
+			"name": "Magic",
+			"one": "Magic",
+			"use": "More damage to bosses that are weak to Magic."
+		},
+		{
+			"name": "Defense",
+			"one": "Defense",
+			"use": "More damage to bosses that are weak to Defense."
+		}
 	],
 	"ui": {
-		"start": "Fight",
-		"first": "Your first raid",
-		"next": "Next raid",
-		"all": "All bosses",
-		"back": "‹  All bosses",
-		"percent": "%d%% ready",
-		"all_ready": "Ready",
-		"how": "Buy Weapons, Magic and Armor until all three are full. Then you can fight.",
-		"going_back": "You are fighting %s again for the %s.",
-		"star_name": ["first star", "second star", "third star"],
-		"source": "%d bought, %d guild",
-		"source_you": ", %d class",
-		"all_done": "All stars won",
-		"for_star": ["For the first star", "For the second star", "For the third star"],
-		"all_stars": "All three stars won",
-		"cash": "+%s",
-		"income": "+%d%% income for good",
-		"buy": "+%d %s",
-		"full": "Ready",
-		"rest": "The guild is resting. Ready in %s.",
-		"ready": "Weapons, Magic and Armor are ready",
-		"missing": ["You still need %s", "You still need %s and %s", "You still need %s, %s and %s"],
-		"small": "You need %d people in your guild first",
-		"from_training": "Bought here: %d",
-		"from_gang": "From the guild: %d",
-		"from_you": "From your class and perks: %d",
-		"from_who": "Each %s in the guild adds 1, and 1 more for every %d levels.",
-		"instead": "Fight %s instead",
-		"round": "Round %d of %d",
-		"won": "%d of %d stars",
-		"unknown": "???",
-		"unknown_tip": "You get to this one after the bosses before it.",
-		"here": "Next raid",
-		"almost": "Almost ready",
-		"choose": "Get ready for this one",
-		"choose_star": "Get ready for the %s",
-		"watch": "Watch it again",
-		"story": "What happened"
-	},
-	"card": {
-		"title": "Raid complete",
-		"star": ["First star won", "Second star won", "Third star won"],
-		"bag": "1 bag of gold: +%s",
-		"bags": "%d bags of gold: +%s",
-		"next": "Next boss",
-		"go": "Continue"
+		"small": "Clans open after %d more upgrades",
+		"from_training": "From training: %d",
+		"from_past": "From earlier versions: %d",
+		"from_worn": "From what you wear: %d",
+		"from_you": "From your class and perks: %d"
 	}
 }

@@ -87,7 +87,7 @@ func buy(id_: String, n := 1) -> bool:
 static func _share_of(rate: float) -> float: return 1.0 + rate * Game.CLICK
 ## What a click pays before the upgrades, the class and the perks: $1, and more as the hideout grows.
 func base() -> float: return Rules._mul(pow(_share_of(game.rules.rate()), float(data.follows)), _hall())
-func _hall() -> float: var h: Hall = game.feature("hall"); return h.click_factor() if h else 1.0        # none yet while the features load
+func _hall() -> float: return game.features.reduce(func(a: float, f: Feature) -> float: return a * f.click_factor(), 1.0)        # none yet while the features load
 ## What the crowbar multiplies a click by, now or with more levels.
 func factor(more := 0) -> float: return Rules._mul(ahead, strength(level("crowbar") + more))
 static func strength(l: int) -> float:

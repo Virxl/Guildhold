@@ -485,9 +485,9 @@ func _test_jobs() -> void:
 
 func _test_renewal() -> void:
 	var r: GameRules = GameRules.new()
-	_check("Stars and ranks", [0, 3, 4, 7, 8, 11, 12, 16, 17, 35, 36, 9999].map(GameRules.rank_for) == [0, 0, 1, 1, 2, 2, 3, 3, 4, 7, 8, 8])
-	for i: int in range(1, GameRules.STARS_FOR.size()):
-		_check("Every rank asks for more stars", GameRules.STARS_FOR[i] > GameRules.STARS_FOR[i - 1])
+	_check("Gold in all and ranks", range(8).map(func(i: int) -> int: return GameRules.rank_for(GameRules.RANK_GOLD[i])) == range(1, 9) and range(8).map(func(i: int) -> int: return GameRules.rank_for(GameRules.RANK_GOLD[i] * 0.99)) == range(8) and GameRules.rank_for(0.0) == 0 and GameRules.rank_for(1e300) == 8)
+	for i: int in range(1, GameRules.RANK_GOLD.size()):
+		_check("Every rank asks for more gold", GameRules.RANK_GOLD[i] > GameRules.RANK_GOLD[i - 1])
 
 	r.life = 1.0e30
 	r.lv[1] = 1

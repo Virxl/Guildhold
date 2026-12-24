@@ -1,15 +1,18 @@
 class_name Panels extends PanelContainer
-## The one floating panel. It holds one thing at a time and is always beside the button that opened it.
+## A window with one page in it. In the full window there are three: the upgrades beside the town (slim), a page over the town, and a short interruption over everything. The strip has one for all of it.
 
 signal closed
 signal wants(what: String, arg: Variant)
 
-const PAGES: Array[String] = ["yard", "raid", "company", "goals", "settings"]
+const PAGES: Array[String] = ["yard", "company", "raid", "gear", "goals", "settings"]
 var page := Vector2(952, 500)        # the room inside a page
 var fixed := Vector2.ZERO            # in the window: how large the page is. Zero for a floating panel
 var pop: Panels                      # in the window: where everything that is not a page opens
 var back: Panels                     # and the way from there to the pages
 var shop: Shop                       # the grid of upgrades while it is shown
+var slim := false                    # the upgrades, beside the town
+var due := ""                        # in the window: the page that main.gd is opening. Any other one is asked for there
+static var left := {}                # page: how far down each of its lists was when you left it
 
 var game: Game
 var kind := ""
@@ -26,26 +29,39 @@ func setup(g: Game) -> void:
 
 func open(k: String, arg: Variant = null) -> void:
 	if pop and k not in PAGES: pop.open(k, arg); return
+	if fixed != Vector2.ZERO and k != due: wants.emit("page", k); return
 	if back and k in PAGES: shut(); wants.emit("page", k); if back.kind == k: back.open(k)
 	if back and k in PAGES: return
-	var again := visible and kind == k; kind = k; shop = null; live.clear(); var whole := fixed != Vector2.ZERO
+	_leave(); var again := visible and kind == k; kind = k; shop = null; live.clear(); var whole := fixed != Vector2.ZERO
 	for c in get_children(): remove_child(c); c.queue_free()
 	body = Kit.col(12)
-	if whole: add_theme_stylebox_override("panel", Backing.new()); add_child(Kit.pad(body, 24, 16, 24, 0)); custom_minimum_size = Vector2.ZERO; clip_contents = true; page = fixed - Vector2(48, 16)
+	if whole: add_theme_stylebox_override("panel", Backing.new()); add_child(Kit.pad(body, 18 if slim else 24, 12 if slim else 16, 18 if slim else 24, 0)); custom_minimum_size = Vector2.ZERO; clip_contents = true; page = fixed - (Vector2(36, 12) if slim else Vector2(48, 16))
 	else: add_child(Kit.pad(body, 24, 18, 24, 22)); add_child(Kit.Trim.new()); custom_minimum_size = Vector2(page.x + 48.0 if k in PAGES else 456.0, 0)
 	match k:
 		"yard": shop = Shop.new(); body.add_child(shop); shop.setup(game, self)
 		"company": _company()
 		"settings": _settings()
-		"class": (game.feature("crew") as Crew).classes(self)
+		"class": ClassPage.build(game, self)
 		"rebuild": var p := PrestigePage.new(); body.add_child(p); p.setup(game, self)
 		"away": _away(arg)
 		"lit": _lit(arg)
 	for f in game.features: f.panel(k, body, self)
+	if left.has(k): _return(body, left[k])
 	visible = true; _keep_on_screen(body); if whole: custom_minimum_size = fixed; size = fixed        # whatever is in it, a page is as large as its place
 	else: reset_size()
 	if again: return        # the same page, built anew because something in it has changed: no blinking
 	body.modulate.a = 0; body.create_tween().tween_property(body, "modulate:a", 1.0, 0.14)
+
+
+## Lists stay where you scrolled them to, page by page.
+func _leave() -> void:
+	if kind in PAGES and kind != "yard" and body and is_instance_valid(body): left[kind] = _lists(body).map(func(s: ScrollContainer) -> int: return s.scroll_vertical)
+static func _lists(of: Control) -> Array: return of.find_children("*", "ScrollContainer", true, false)
+func _return(of: Control, at: Array) -> void:
+	if at.max() == null or int(at.max()) <= 0: return
+	for i in 3: await get_tree().process_frame
+	if not is_instance_valid(of) or of != body: return
+	var all := _lists(of); for i in mini(all.size(), at.size()): (all[i] as ScrollContainer).scroll_vertical = at[i]
 
 
 ## On a very short screen the whole panel scrolls, so its last button can always be reached.
@@ -62,29 +78,18 @@ func _keep_on_screen(of: Control) -> void:
 func shut(touched := true) -> void:
 	if not visible or fixed != Vector2.ZERO: return
 	if touched: game.touch()
-	visible = false; kind = ""; live.clear(); closed.emit()
+	_leave(); visible = false; kind = ""; live.clear(); closed.emit()
+
+
+## In the window: the page goes, and what is on it.
+func close() -> void:
+	if not visible: return
+	_leave(); visible = false; kind = ""; live.clear(); shop = null; for c in get_children(): remove_child(c); c.queue_free()
 
 
 func refresh() -> void:
 	if not visible: return
 	for f in live: f.call()
-
-
-## A question for you: who is speaking, what they say, and either two answers to choose from or how it went.
-func _page(p: Dictionary, box: Control, title := "") -> void:
-	var m := game.members(); var flame := Pal.EMBER; var who: String = p.who
-	for i in 11: if game.content.company[i].name == p.who: flame = m[i + 1].flame; who = "%s, %s" % [p.who, str(game.content.company[i].trade).to_lower()]
-	var v := Kit.col(7); var h := Kit.row(8); h.add_child(Kit.Dot.new(flame)); h.add_child(Kit.text(title if title != "" else who, 14, Pal.MUTED)); v.add_child(h)
-	v.add_child(Kit.wrap(p.says, 15, Pal.CREAM if p.reply == "" else Pal.MUTED, "serif"))
-	if p.reply != "": v.add_child(Kit.wrap(p.reply, 15, Pal.CREAM, "serif"))
-	if p.options.size() == 2:
-		var r := Kit.row(8)
-		for i in 2:
-			var c: String = ["a", "b"][i]; var b := Kit.button(p.options[i], "soft", 14); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(func() -> void: wants.emit("pattern", [int(p.n) % 12, c])); r.add_child(b)
-			if p.pick == c: var s := Kit.flat(Pal.HOVER, 4, Pal.GOLD, 14, 6); s.set_border_width_all(2); b.add_theme_stylebox_override("normal", s); b.text = "✓  " + b.text        # chosen, and still yours to change
-			elif p.pick != "": Kit.paint(b, "quiet")
-		v.add_child(r)
-	box.add_child(v)
 
 
 func _head(title: String, sub := "") -> void:
@@ -113,34 +118,34 @@ static func buy_count(r: Rules, k: int) -> int:
 	return n
 
 
-# ---- the gang
+# ---- the clan
 
 func _company() -> void:
-	if (game.feature("hall") as Hall).page(self): return
-	_head("Your guild", Hud.words.gang_panel.sub); (game.feature("crew") as Crew).people(game.members(), self)
+	var p := GuildPage.new(); body.add_child(p); p.setup(game.feature("guild"), self)
 
 
 # ---- moments
 
-## The gang at the hideout, and what it has made while you were gone.
+## Your town, everything that happened while you were away, and one button that collects it and leads on.
+## a: {hours, supplies}. What waits is read from the game.
 func _away(a: Dictionary) -> void:
-	var w: Dictionary = Hud.words.away; custom_minimum_size.x = 560; body.add_theme_constant_override("separation", 0); var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Pal.DEEP, 2, Pal.LINE, 1, 1)); frame.add_child(PageBits.Homecoming.new(game, Vector2(510, 148))); body.add_child(frame); body.add_child(Kit.gap(0, 14))
-	body.add_child(PageBits.centred(Kit.text(game.content.ui.away_title, 34, Pal.CREAM, "serif"))); body.add_child(PageBits.centred(Kit.text(w.sub % Perks.about(a.hours * 3600.0), 15, Pal.MUTED))); body.add_child(Kit.gap(0, 14)); body.add_child(PageBits.centred(Kit.text(w.made, 15, Pal.CREAM)))
-	var h := Kit.row(14); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(Kit.Bundle.new(1.15)); var sum := Kit.text("+" + Kit.cash(a.supplies), 48, Pal.EMBER, "serif"); h.add_child(sum); body.add_child(h); body.add_child(Kit.gap(0, 14))
-	var b := Kit.button("Continue", "go", 17); b.custom_minimum_size.y = 46; b.pressed.connect(shut); body.add_child(b)
+	var w: Dictionary = Hud.words.away; var raid: Raid = game.feature("raid"); var guild: Guild = game.feature("guild"); var goals: Goals = game.feature("goals"); custom_minimum_size.x = 580; body.add_theme_constant_override("separation", 0); var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Pal.DEEP, 2, Pal.LINE, 1, 1)); frame.add_child(PageBits.Homecoming.new(game, Vector2(530, 140))); body.add_child(frame); body.add_child(Kit.gap(0, 12))
+	body.add_child(PageBits.centred(Kit.text(game.content.ui.away_title, 32, Pal.CREAM, "serif"))); body.add_child(PageBits.centred(Kit.text(w.sub % Perks.about(a.hours * 3600.0), 15, Pal.MUTED))); body.add_child(Kit.gap(0, 12)); var list := Kit.col(6); body.add_child(list); var some := false
+	var sum := _line(list, "cash", w.gold, "+" + Kit.cash(a.supplies), true); var n := int(game.rules.charges);
+	if n > 0 and game.quests_open(): some = true; _line(list, "jobs", w.quest if n == 1 else w.quests % n, "+" + Kit.cash(game.rules.rate() * Rules.JOB_PAYS * game.rules.shift_factor * n))
+	n = goals.ready().size(); if n > 0: some = true; _line(list, "upgrades", w.goal if n == 1 else w.goals % n, "+" + goals.reward_text(goals.all_pay()).trim_prefix("+").get_slice(", ", 0))
+	n = guild.waiting.size(); if n > 0: some = true; _line(list, "gang", w.guild_one if n == 1 else w.guild % n, "+" + Kit.cash(guild.waiting.reduce(func(x: float, m: Dictionary) -> float: return x + guild.goal_gold(m.minutes), 0.0)))
+	n = raid.hits(); if raid.ready(): _line(list, "e:sword", w.hit if n == 1 else w.hits % n, w.on % game.week_info(raid.target()).tower)
+	body.add_child(Kit.gap(0, 14)); var on := raid.ready() or raid.due(); var b := Kit.button((w.collect_raid if on else w.collect) if some else w.raid if on else w.prestige if game.can_prestige() else w.next, "go", 17); b.name = "Return"; b.custom_minimum_size.y = 46; b.pressed.connect(func() -> void: shut(); wants.emit("return", null)); body.add_child(b)
 	if not game.settings.motion: return
-	sum.custom_minimum_size.x = sum.get_minimum_size().x; sum.text = "+" + Kit.cash(0.0); sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var t := sum.create_tween(); t.tween_interval(0.3); t.tween_method(func(x: float) -> void: sum.text = "+" + Kit.cash(x), 0.0, float(a.supplies), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); t.tween_callback(func() -> void: wants.emit("sound", "coin"))
-
-
-## How the mystery ends, after the last job.
-func _closing(box: Control, clue := true) -> void:
-	box.add_child(Kit.text(game.story.ui.closing, 13, Pal.EMBER))
-	for line: String in ([game.content.weeks[11].clue] if clue else []) + game.story.closing: box.add_child(Kit.wrap(line, 15, Pal.CREAM, "serif"))
+	sum.custom_minimum_size.x = sum.get_minimum_size().x; sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sum.text = "+" + Kit.cash(0.0); var t := sum.create_tween(); t.tween_interval(0.3); t.tween_method(func(x: float) -> void: sum.text = "+" + Kit.cash(x), 0.0, float(a.supplies), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); t.tween_callback(func() -> void: wants.emit("sound", "coin"))
+func _line(list: Control, glyph: String, what: String, pays: String, large := false) -> Label:
+	var h := Kit.row(12); h.add_child(PageBits.Medal.new(glyph, 32.0)); var l := Kit.text(what, 16); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); h.add_child(Kit.push()); var p := Kit.text(pays, 22 if large else 16, Pal.EMBER if pays.begins_with("+") else Pal.MUTED, "bold"); p.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(p); list.add_child(PageBits.box(h, 14, 5)); return p
 
 
 ## How the raid went.
 func _lit(e: Dictionary) -> void:
-	body.add_child(RaidCard.new(e, self)); var b := Kit.button((game.feature("raid") as Raid).words.card.go, "go", 17); b.custom_minimum_size.y = 46; b.pressed.connect(shut); body.add_child(b)
+	body.add_child(RaidCard.new(e, self)); var b := Kit.button(GuildState.data.raid.next, "go", 17); b.custom_minimum_size.y = 46; b.pressed.connect(shut); body.add_child(b)
 
 
 # ---- settings
@@ -151,6 +156,7 @@ func _settings() -> void:
 	var see := _group(b, w.display); _pick(see, "View", ["Window", "Desktop strip"], int(s.strip), "strip", [false, true]); if not s.strip: _pick(see, "Full screen", ["Off", "On"], int(s.full), "full", [false, true])
 	_pick(see, "Animation", ["Off", "On"], int(s.motion), "motion", [false, true]); var me_ := _group(a, w.game); var h := Kit.row(10); me_.add_child(h)
 	if not s.strip: h.add_child(_do_it("Change character", "leave", null))
+	var cl := Kit.button(Hud.words.class_page.change, "soft", 14); cl.custom_minimum_size.y = 38; cl.pressed.connect(open.bind("class")); h.add_child(cl)
 	h.add_child(_do_it("Quit", "quit", null)); if more: _more(all)
 	var m := Kit.link(w.less if more else w.more); m.pressed.connect(func() -> void: more = not more; open("settings")); all.add_child(m)
 	if more and fixed == Vector2.ZERO: body.add_child(_scroll(all, minf(all.get_combined_minimum_size().y, page.y - 60.0)))
@@ -168,7 +174,7 @@ func _more(all: Control) -> void:
 	var rate_ := "fps" if s.strip else "win_fps"; _pick(v, "Frame rate", ["15", "30", "60"], [15, 30, 60].find(s[rate_]), rate_, [15, 30, 60]); _pick(v, "Sound in background", ["Off", "On"], int(not s.hush), "hush", [true, false])
 	if DisplayServer.get_screen_count() > 1: var b := _do_it("Move to the other screen", "screen", null); b.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(b)
 	var grid := GridContainer.new(); grid.columns = 2; t.add_child(grid)
-	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Ready for raid", "ready", null]]: var b := _do_it(q[0], q[1], q[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(b)
+	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Raid: next step", "ready", null]]: var b := _do_it(q[0], q[1], q[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(b)
 
 
 ## One setting: its name, and what it can be.
@@ -179,5 +185,5 @@ func _pick(box: Control, name_: String, opts: Array, now_: int, key: String, val
 ## Behind a page: deep navy from edge to edge, a thin gold line on top and a little light below it.
 class Backing extends StyleBox:
 	func _draw(ci: RID, r: Rect2) -> void:
-		RenderingServer.canvas_item_add_rect(ci, r, Pal.PAGE); RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(r.size.x, 1)), Color(Pal.GOLD, 0.75)); var a := Color(0.34, 0.45, 0.82, 0.16); var b := Color(a, 0.0); var x := r.position; var e := r.end.x
+		Kit.flat(Color(0, 0, 0, 0.35), 9).draw(ci, r.grow(6)); Kit.flat(Pal.PAGE, 5, Color(Pal.GOLD, 0.8)).draw(ci, r); var a := Color(0.34, 0.45, 0.82, 0.16); var b := Color(a, 0.0); var x := r.position; var e := r.end.x
 		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([x + Vector2(0, 1), Vector2(e, x.y + 1), Vector2(e, x.y + 90), x + Vector2(0, 90)]), PackedColorArray([a, a, b, b]))

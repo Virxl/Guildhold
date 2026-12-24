@@ -15,7 +15,7 @@ var seen := -1
 
 func setup(m: Control) -> void:
 	main = m; game = m.game; ev = game.feature("events"); vista = m.vista; vista.fx.add_child(visitor); vista.fx.move_child(visitor, 0); sign_.visible = false; sign_.z_index = 4; vista.fx.add_child(sign_)
-	line = m._shadowed(Kit.text("", 14, Pal.MUTED)); line.position = Vector2(main.SIDE + 20.0, 100); m.hud.add_child(line); offer = Offer.new(); offer.position = Vector2(main.SIDE + 16.0, 14); m.add_child(offer); offer.chose.connect(func(i: int) -> void: _take(i)); seen = ev.serial if ev.now.is_empty() else -1
+	line = m._shadowed(Kit.text("", 14, Pal.MUTED)); m.top.add_child(line); offer = Offer.new(); m.hud.add_child(offer); offer.chose.connect(func(i: int) -> void: _take(i)); seen = ev.serial if ev.now.is_empty() else -1
 
 
 ## The sign is up and asks to be seen.
@@ -23,7 +23,7 @@ func showing() -> bool: return sign_.visible or offer.visible
 
 
 func tick() -> void:
-	var busy: bool = not main.watching.is_empty() or vista.playing; ev.hold = busy; ev.quiet = vista.bubble.visible or main.speech.visible
+	var busy: bool = not main.watching.is_empty() or vista.playing; ev.hold = busy; ev.quiet = false
 	if ev.serial != seen: seen = ev.serial; offer.shut(); _enter()
 	elif ev.now.is_empty(): offer.shut(); visitor.go(false)
 	if busy and visitor.state == "in": visitor.position.x = Visitor.STOP.x
@@ -44,7 +44,6 @@ func _enter() -> void:
 
 func under(m: Vector2) -> Dictionary:
 	if ev.now.is_empty() or not visitor.holds(m): return {}
-	if main.talker > 0 and main.talker < vista.people.size() and absf(vista.people[main.talker].position.x - m.x) < 12: return {}        # somebody of the crew comes first
 	return {what = "visit", say = ev.hint(), at = visitor.position - Vector2(0, 100 if sign_.visible else 70)}
 
 
@@ -54,10 +53,8 @@ func press(by_key := false) -> void:
 	if offer.visible: offer.shut(); return
 	game.touch(); if ev.now.is_empty(): return
 	if not ev.asks(): _take(0); return
-	main.speech.visible = false; main._go("yard")
-	main.sound.say("tick"); var m: Dictionary
-	if ev.now.kind == "hand": m = game.members()[ev.now.who]; m.i = ev.now.who
-	else: var p := visitor.who; m = {name = ev.title(), trade = "", cloak = p.cloak, flame = Pal.EMBER, i = 40 + ev.serial % 40}
+	main._close_page()
+	main.sound.say("tick"); var p := visitor.who; var m := {name = ev.title(), trade = "", cloak = p.cloak, flame = Pal.EMBER, i = 40 + ev.serial % 40}
 	offer.ask(m, ev)
 	if by_key: offer.both[0].grab_focus.call_deferred()        # then the arrows and Space or Enter do the rest
 
@@ -69,7 +66,7 @@ func _take(choice: int) -> void:
 	if got.supplies > 0.0: main._float("+" + Events._n1(got.supplies) + " gold", at + Vector2(-14, -62))
 
 
-## Somebody at the road with an offer: who, what they say, and two buttons. Looks and sits like the speech of the crew.
+## Somebody at the road with an offer: who, what they say, and two buttons.
 class Offer extends PanelContainer:
 	signal chose(i: int)
 	var both: Array[Choice] = []

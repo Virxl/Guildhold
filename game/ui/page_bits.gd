@@ -127,15 +127,21 @@ static func glyph(on: CanvasItem, kind: String, m: Vector2, k: float, c: Color) 
 		"gang":        # somebody, and two behind
 			for x: float in [-9.4, 9.4]: on.draw_circle(Vector2(x, -3.0), 3.8, c2, true, -1, true); on.draw_colored_polygon(p.call([x - 6.2, 9.4, x - 4.6, 4.2, x - 1.8, 2.4, x + 1.8, 2.4, x + 4.6, 4.2, x + 6.2, 9.4]), c2)
 			on.draw_circle(Vector2(0, -5.6), 5.8, c, true, -1, true); on.draw_colored_polygon(p.call([-10.4, 13, -8.4, 5.6, -4, 2.4, 4, 2.4, 8.4, 5.6, 10.4, 13]), c)
+		"wins", "guns":        # two swords crossed
+			for x: float in [-1.0, 1.0]: on.draw_line(Vector2(-9.0 * x, 9.0), Vector2(9.5 * x, -11.5), c if x > 0.0 else c2, 3.4, true); on.draw_line(Vector2(-9.6 * x, 3.4), Vector2(-3.4 * x, 9.6), c, 2.8, true); on.draw_circle(Vector2(-10.6 * x, 10.6), 2.2, c, true, -1, true)
+		"bosses":        # a skull with horns
+			for x: float in [-1.0, 1.0]: on.draw_colored_polygon(p.call([4.0 * x, -8.0, 9.6 * x, -3.0, 13.6 * x, -13.0]), c2)
+			on.draw_circle(Vector2(0, -2.5), 9.4, c, true, -1, true); on.draw_rect(Rect2(-5.4, 3.0, 10.8, 8.6), c); for x: float in [-3.8, 3.8]: on.draw_circle(Vector2(x, -1.6), 2.5, d, true, -1, true)
+			for x: float in [-1.8, 1.8]: on.draw_line(Vector2(x, 7.6), Vector2(x, 11.6), d, 1.4, true)
 		"moves":        # the shield of a rank
 			on.draw_colored_polygon(p.call([0, -14, 5, -11.4, 11.5, -10.4, 11.5, 0, 8.6, 7.4, 0, 14, -8.6, 7.4, -11.5, 0, -11.5, -10.4, -5, -11.4]), c); for y: float in [-3.5, 3.0]: on.draw_polyline(p.call([-6, y + 4, 0, y - 0.6, 6, y + 4]), d, 2.8, true)
 	on.draw_set_transform(Vector2.ZERO)
 
 
-## The valley on a clear afternoon, and the guild glad to see you.
+## The valley on a clear afternoon, with you and your clan in it.
 class Homecoming extends Control:
 	func _init(g: Game, z: Vector2) -> void:
-		custom_minimum_size = z; clip_contents = true; mouse_filter = MOUSE_FILTER_IGNORE; var all := g.members(); var who: Array = range(1, mini(g.crew, 6) + 1); var mid: int = who.size() / 2; who.insert(mid, 0); var step := minf(62.0, (z.x - 120.0) / who.size())
+		custom_minimum_size = z; clip_contents = true; mouse_filter = MOUSE_FILTER_IGNORE; var all := g.members().slice(0, 7); var who: Array = range(1, all.size()); var mid: int = who.size() / 2; who.insert(mid, 0); var step := minf(62.0, (z.x - 120.0) / who.size())
 		for i in who.size():
 			var m: Dictionary = all[who[i]]; var h := z.y - 8.0; var k := 2.35 + (0.22 if who[i] == 0 else 0.0); var p := Person.Portrait.new(Vector2(84, h), k, Vector2(42, h - 8.0)); add_child(p); p.show_person(Person.new().setup(m.name, m.cloak, m.flame, who[i], m.get("look", {}))); p.who.lamp.visible = false; p.size = Vector2(84, h); p.position = Vector2(z.x / 2 + (i - (who.size() - 1) / 2.0) * step - 42.0, 4.0 + (3.0 if who[i] == 0 else 0.0)); if i > mid: p.flip_h = true
 	func _draw() -> void:

@@ -17,7 +17,7 @@ var motion := true
 var fade: Tween
 
 
-func _ready() -> void: visible = false; scale = Vector2.ONE * 1.12; z_index = 3        # in front of the crew
+func _ready() -> void: visible = false; scale = Vector2.ONE * 1.12; z_index = 3        # in front of the people
 
 
 ## from is where the road enters the picture. fresh is false for something that was already standing here.
@@ -33,7 +33,7 @@ func come(k: String, i: int, from: float, fresh: bool, moving: bool, load_ := 1)
 	if k in ["cart", "wheel", "loan"]: beast = Beast.new(); beast.lame = k == "loan"; beast.position = Vector2(-9, 0) if k == "loan" else Vector2(41, 0); beast.k = 1.2 if k == "loan" else 1.0; add_child(beast); if k != "loan": add_child(Pal.shadow(Vector2(41, 1), 46, 9))
 	if k == "grinder": wheel = Station.Wheel.new().make(9.5, 0, Color("bfb4ae")); wheel.position = Vector2(2, -23); add_child(wheel)
 	if k == "soup": add_child(Pal.plume(Vector2(-8, -22), 30, 40))
-	if k not in ["planks", "hand"]:
+	if k not in ["planks"]:
 		who = Person.new().setup("", Pal.CLOAKS[(i * 5 + 2) % 12], Pal.EMBER, i, _look(k, i)); who.scale = Vector2.ONE * 1.5 / scale.x; who.position = Vector2({cart = 5, wheel = -33, grinder = -21, soup = 20, trader = 26, loan = 31}[k], -13 if k == "cart" else 1); if k == "grinder": who.speed = 0.0
 		add_child(who); if k in ["cart", "wheel"]: move_child(who, 1)        # the driver sits in the wagon, or pushes it from behind
 	if fresh and moving and k in ["cart", "wheel", "grinder", "trader", "loan"]: 
@@ -63,10 +63,10 @@ func go(taken: bool) -> void:
 	_tilt()
 	if not motion: visible = false; state = ""; return
 	_walk(); if who: who.scale.x = absf(who.scale.x)
-	if kind in ["planks", "hand"] and taken: prop.visible = false
-	if kind not in ["planks", "hand", "soup"]: scale.x = -absf(scale.x)
+	if kind in ["planks"] and taken: prop.visible = false
+	if kind not in ["planks", "soup"]: scale.x = -absf(scale.x)
 	if fade: fade.kill()
-	var a := create_tween(); fade = a; a.tween_interval(0.4 if kind in ["planks", "hand", "soup"] else 2.6); a.tween_property(self, "modulate:a", 0.0, 0.9); a.tween_callback(func() -> void: if state == "out": visible = false; state = "")
+	var a := create_tween(); fade = a; a.tween_interval(0.4 if kind in ["planks", "soup"] else 2.6); a.tween_property(self, "modulate:a", 0.0, 0.9); a.tween_callback(func() -> void: if state == "out": visible = false; state = "")
 
 
 func _process(d: float) -> void:
@@ -75,7 +75,7 @@ func _process(d: float) -> void:
 	if state == "in":
 		v = minf(62.0, 12.0 + (STOP.x - position.x) * 0.9); position.x = minf(STOP.x, position.x + v * d)
 		if position.x >= STOP.x - 0.5: position.x = STOP.x; state = "here"; prop.stuck = kind == "wheel"; _stand()
-	elif state == "out" and kind not in ["planks", "hand", "soup"]: v = 52.0; position.x -= v * d
+	elif state == "out" and kind not in ["planks", "soup"]: v = 52.0; position.x -= v * d
 	if wheel:
 		if kind == "grinder": wheel.rotation += d * 5.0 if motion else 0.0
 		else: wheel.rotation += v * d / 13.0
@@ -117,10 +117,6 @@ class Prop extends Art:
 				line(-34, -39.4, 22, -39.4, Color(0.05, 0.05, 0.1, 0.35), 1.2); line(-32.4, -50, 23, -50, Color("e6b84f"), 1.4)
 			"loan":
 				line(16, -27, 30, -17, Color("c9b48a"), 1.2)
-			"hand":
-				for x: float in [-20, -4, 12]: dot(x, -3.4, 3.4, D); dot(x - 0.4, -3.6, 2.5, L); dot(x - 0.4, -3.6, 0.9, W)
-				box(-29, -8.6, 52, 2.0, L); _chest(-22, -8.6, 36)
-				draw_polyline(PackedVector2Array([Vector2(14, -17), Vector2(25, -13), Vector2(30, -2), Vector2(37, 0)]), Color("c9b48a"), 1.6, true); line(-37, 1, -27, -9, L, 2.4)
 
 
 	func _bed() -> void:
@@ -128,12 +124,6 @@ class Prop extends Art:
 		line(13, -15, 33, -18, L, 2.4)
 
 
-	## A large treasure chest, locked, with a rope round it.
-	func _chest(x: float, y: float, w: float) -> void:
-		var band_ := Color("d8a94a"); var h := w * 0.44; box(x, y - h, w, h, Color("7d4d2c")); box(x, y - h, w, 1.4, Color("4a2c1c")); box(x, y - 3.0, w, 3.0, Color("62391f")); line(x + 1, y - h * 0.52, x + w - 1, y - h * 0.52, Color("5c361f"), 0.9)
-		poly([x - 1, y - h, x, y - h - 6.5, x + 5, y - h - 10.6, x + w - 5, y - h - 10.6, x + w, y - h - 6.5, x + w + 1, y - h], Color("945f38")); poly([x + 2.4, y - h - 8.4, x + 5, y - h - 10.6, x + w - 5, y - h - 10.6, x + w - 2.4, y - h - 8.4], Color("b57c4c"))
-		for q: float in [0.10, 0.82]: box(x + w * q, y - h, w * 0.08, h, band_); poly([x + w * q, y - h, x + w * q, y - h - 9.6, x + w * (q + 0.08), y - h - 9.6, x + w * (q + 0.08), y - h], band_.lightened(0.16))
-		box(x - 1, y - h - 1.0, w + 2, 2.0, band_); box(x + w * 0.41, y - h - 2.4, w * 0.18, 8.0, band_.lightened(0.10)); dot(x + w * 0.5, y - h + 1.0, 1.3, Color("3a2216")); box(x + w * 0.5 - 0.5, y - h + 1.0, 1.0, 2.8, Color("3a2216"))
 	## Sacks, a crate and a barrel in the wagon. n is 1 for a load, 2 for a big one.
 	func _goods(n: int) -> void:
 		_sack(-30, -21, 1.0); crate(-23, -20, 15, 14); barrel(-3, -20, 0.95)

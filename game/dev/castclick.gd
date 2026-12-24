@@ -7,7 +7,7 @@ func said(t: String) -> bool: return main.front.find_children("*", "Label", true
 func characters() -> void:
 	for k: String in ["Bryn", "Cass"]:
 		await click(mid(find("Create"))); await wait(0.9); main.front.name_edit.text = k; main.front.name_edit.text_changed.emit(k); await click(mid(main.front.go)); await wait(1.3); await key(KEY_ESCAPE); await wait(1.6)
-		ok(main.front == null and main.game.me.name == k and main.game.crew == 0 and main.game.rules.lv[1] == 0, k + " starts from nothing"); main.game.rules.bank = 111.0; await again(); ok(main.front != null and said(k) and said("Wren"), "both are on the list")
+		ok(main.front == null and main.game.me.name == k and main.game.rules.lv[1] == 0, k + " starts from nothing"); main.game.rules.bank = 111.0; await again(); ok(main.front != null and said(k) and said("Wren"), "both are on the list")
 	ok(find("Create") == null and buttons("Play").size() == 3 and said("3 of 3"), "three is the most"); for b: Control in main.front.find_children("*", "Button", true, false): ok(on_screen(b.get_global_rect()), "%s is on screen" % (b as Button).text)
 	var there: Array = Game.characters(main.base, main.game.content).map(func(x: Game) -> String: return x.me.name); ok(there == ["Wren", "Bryn", "Cass"], "each has a file: %s" % [there])
 	for k: String in ["Bryn", "Cass"]:

@@ -1,0 +1,123 @@
+class_name GuildMembers extends HBoxContainer
+## The tab Members of the Clan page: everybody who belongs to the clan with what they have given, who would like to join, and beside them the profile of the one you have clicked, with what the leader and the officers can do.
+## As long as you are alone it says that others can join later. It never shows anybody who is not there.
+
+const TALL := 54.0
+const COLS: Array[String] = ["week", "all", "damage"]
+var page: GuildPage; var guild: Guild; var u: Dictionary; var room := Vector2.ZERO; var me := ""; var rows := {}; var was := ""; var opened := ""; var version := -1; var minute := -1; var left: VBoxContainer; var profile: Profile; var inviting := false; var list: ScrollContainer
+
+
+func setup(p: GuildPage, z: Vector2) -> void:
+	page = p; guild = p.guild; u = p.u; room = z; custom_minimum_size.y = z.y; me = guild.link.me; opened = me; add_theme_constant_override("separation", 12); var w := floorf(clampf(z.x * 0.33, 290.0, 420.0))
+	left = Kit.col(8); left.custom_minimum_size = Vector2(z.x - w - 12.0, z.y); add_child(left); profile = Profile.new(self, Vector2(w, z.y)); add_child(profile)
+
+
+## What the rows are built from: anything else only changes words in them.
+func _shape() -> String:
+	var g := guild.state(); var a := []; for x: String in _sorted(): var m: Dictionary = g.members[x]; a.append([x, m.name, m.rank, m.role, m.look, m.title])
+	return str([a, g.asked.keys(), opened, inviting, g.members[me].rank])
+## Who has done most this week stands first.
+func _sorted() -> Array:
+	var g := guild.state(); var all: Array = g.members.keys(); all.sort_custom(func(a: String, b: String) -> bool:
+		var p: Dictionary = g.members[a]; var q: Dictionary = g.members[b]
+		return p.week_points > q.week_points if p.week_points != q.week_points else p.points > q.points if p.points != q.points else a < b)
+	return all
+
+
+func refresh(first := false) -> void:
+	var g := guild.state(); var at := int(page.game.now() / 20.0); if g.version == version and at == minute and not first: return
+	version = g.version; minute = at; if not g.members.has(opened): opened = me
+	var s := _shape(); if s != was or first: was = s; _build()
+	for x: String in rows: if g.members.has(x): (rows[x] as Row).refresh(g.members[x])
+	profile.refresh(first)
+
+
+func _build() -> void:
+	var g := guild.state(); var top := list.scroll_vertical if list and is_instance_valid(list) else 0
+	for c in left.get_children(): left.remove_child(c); c.queue_free()
+	rows.clear(); var h := Kit.row(8); h.custom_minimum_size.y = 34; left.add_child(h); h.add_child(GuildBits.middle(Kit.text(u.count % [g.members.size(), g.room()], 16, Pal.CREAM, "bold"))); h.add_child(Kit.push())
+	if inviting:
+		var f := GuildBits.field(int(GuildState.num.name_length), u.invite_hint, 15, 34.0); f.custom_minimum_size.x = 200; f.size_flags_horizontal = SIZE_SHRINK_END; h.add_child(f); var no := Kit.button(u.cancel, "soft", 14); no.pressed.connect(_invite.bind(false)); h.add_child(no); var b := Kit.button(u.invite_go, "go", 14); h.add_child(b)
+		var send := func(_s := "") -> void: if page.ask("invite", {name = f.text}): page.tell(u.invite_done % GuildState.clean(f.text)); _invite(false)
+		b.pressed.connect(send); f.text_submitted.connect(send); f.grab_focus.call_deferred()
+	elif g.officer(me): var b := Kit.button(u.invite, "soft", 14); b.custom_minimum_size.y = 34; b.pressed.connect(_invite.bind(true)); h.add_child(b)
+	h = Kit.row(0); left.add_child(Kit.pad(h, 12, 0, 22, 0)); h.add_child(GuildBits.wide(Kit.text(u.cols.member, 14, Pal.FAINT))); for k in COLS: var l := _cell(u.cols[k], Pal.FAINT); l.mouse_filter = MOUSE_FILTER_PASS; l.tooltip_text = u.cols_tip[k]; h.add_child(l)
+	var v := Kit.col(6); list = GuildBits.scroll(page.panels, v); left.add_child(list)
+	if g.officer(me) and not g.asked.is_empty():
+		v.add_child(Kit.text(u.asks if g.asked.size() == 1 else u.asks_many % g.asked.size(), 15, GuildBits.YOU, "bold")); for x: String in g.asked: v.add_child(Asks.new(self, x, g.asked[x]))
+		v.add_child(Kit.gap(0, 2))
+	for x: String in _sorted(): var r := Row.new(self, x, g.members[x]); rows[x] = r; v.add_child(r)
+	if g.members.size() == 1: list.size_flags_vertical = SIZE_FILL; list.custom_minimum_size.y = TALL + (0.0 if g.asked.is_empty() else (TALL + 12.0) * mini(3, g.asked.size()) + 32.0); _alone()
+	v.add_child(Kit.gap(0, 4)); if top > 0: list.set_deferred("scroll_vertical", top)
+func _cell(s: String, c := Pal.CREAM) -> Label: var l := RaidBits.short(Kit.text(s, 14, c)); l.custom_minimum_size.x = 84; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.size_flags_vertical = SIZE_SHRINK_CENTER; return l
+
+
+## What there will be to do together.
+func _alone() -> void:
+	var side := Kit.col(0); var box := GuildBits.pane(side, 20, 14); box.size_flags_vertical = SIZE_EXPAND_FILL; left.add_child(box); side.add_child(Kit.text(u.alone, 20, Pal.CREAM, "serif")); side.add_child(Kit.wrap(u.alone_sub, 15, Pal.CREAM)); side.add_child(PageBits.down()); var th := Vector2(68, 50) if room.y < 460.0 else Vector2(104, 77)
+	for e: Array in u.alone_list: var r := Kit.row(14); var t := Thumb.new(e[0], th); t.radius = 5.0; t.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(t); var c := GuildBits.pair(Kit.text(e[1], 16, Pal.CREAM, "bold"), Kit.wrap(e[2], 14, Pal.MUTED)); r.add_child(GuildBits.wide(c)); side.add_child(r); side.add_child(PageBits.down())
+
+
+func _invite(on: bool) -> void: inviting = on; version = -1; refresh()
+func open_(x: String) -> void: opened = x; version = -1; refresh(); if rows.has(x): list.ensure_control_visible.call_deferred(rows[x])
+func _ask(op: String, x: String) -> void: page.ask(op, {who = x} if x != "" else {}); version = -1; page.refresh()
+static func number(n: int) -> String: return "%d,%03d" % [n / 1000, n % 1000] if n >= 1000 and n < 1000000 else Kit.num(n)
+
+
+static func class_line(to: Control, m: Dictionary) -> void: var c: Dictionary = GuildMembers.classes()[clampi(int(m.role), 0, 2)]; to.add_child(Kit.Mark.new(c.emblem, PageBits.GOLD, 17)); to.add_child(GuildBits.middle(Kit.text(c.name, 14, Pal.MUTED)))
+static var _classes: Array = []
+static func classes() -> Array:
+	if _classes.is_empty(): _classes = JSON.parse_string(FileAccess.get_file_as_string("res://first.json")).maker.classes
+	return _classes
+
+
+## Somebody who would like to join.
+class Asks extends PanelContainer:
+	func _init(tab: GuildMembers, x: String, m: Dictionary) -> void:
+		add_theme_stylebox_override("panel", Kit.flat(Color("2b3a68"), 8, Pal.GOLD_D, 10, 5)); custom_minimum_size.y = GuildMembers.TALL; var h := Kit.row(12); add_child(h); h.add_child(GuildBits.face(m, 42.0)); var c := Kit.row(6); GuildMembers.class_line(c, m); var n := RaidBits.short(Kit.text(m.name, 16, Pal.CREAM, "bold")); var v := Kit.col(0); v.add_child(n); v.add_child(c); h.add_child(GuildBits.middle(GuildBits.wide(v)))
+		var full := tab.guild.state().members.size() >= tab.guild.state().room()
+		for q: Array in [["decline", "soft"], ["accept", "go" if not full else "wait"]]: var b := Kit.button(tab.u[q[0]], q[1], 15); b.custom_minimum_size = Vector2(90, 36); GuildBits.middle(b); b.disabled = full and q[0] == "accept"; b.tooltip_text = GuildState.data.why.no_room if b.disabled else ""; b.pressed.connect(tab._ask.bind(q[0], x)); h.add_child(b)
+
+
+## One member. A click opens the profile.
+class Row extends Button:
+	var tab: GuildMembers; var id := ""; var cells: Array[Label] = []; var last: Label
+	func _init(of: GuildMembers, x: String, m: Dictionary) -> void:
+		tab = of; id = x; var you := x == of.me; custom_minimum_size.y = GuildMembers.TALL; mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.card(self, of.opened == x); if you and of.opened != x: var s := Kit.Plate.new(); s.shade = 0; s.radius = 8; s.bg = Color("2b3a68"); s.frame = Pal.GOLD_D; add_theme_stylebox_override("normal", s)
+		var h := Kit.row(0); PageBits.fill(self, h, 12, 4); h.add_child(GuildBits.face(m, 44.0)); h.add_child(Kit.gap(10)); var t := Kit.col(-1); h.add_child(GuildBits.middle(GuildBits.wide(t))); var a := Kit.row(8); t.add_child(a); var n := RaidBits.short(Kit.text(m.name if not you else "%s (%s)" % [m.name, of.u.you], 16, Pal.CREAM, "bold")); n.size_flags_horizontal = SIZE_EXPAND_FILL
+		var g := GuildBits.tag(m.rank); if g: n.size_flags_horizontal = SIZE_FILL; n.custom_minimum_size.x = minf(Kit.sans(true).get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 2.0, maxf(80.0, of.left.custom_minimum_size.x - 440.0))
+		a.add_child(n); if g: a.add_child(g)
+		var c := Kit.row(6); t.add_child(c); GuildMembers.class_line(c, m); last = RaidBits.short(Kit.text("", 14, Pal.FAINT)); c.add_child(GuildBits.middle(GuildBits.wide(last)))
+		for i in 3: var l := of._cell("", GuildBits.YOU if i == 0 else Pal.CREAM); cells.append(l); h.add_child(l)
+		PageBits.through(h); pressed.connect(of.open_.bind(x))
+	func refresh(m: Dictionary) -> void:
+		GuildBits.say(cells[0], GuildMembers.number(int(m.week_points))); GuildBits.say(cells[1], GuildMembers.number(int(m.points))); var d := float(tab.guild.state().last_raid.get("gave", {}).get(id, {}).get("damage", 0.0)); GuildBits.say(cells[2], Kit.num(d) if d > 0.0 else "–")
+		GuildBits.say(last, "·  " + GuildBits.seen(m, id == tab.me, tab.page.game.now())); last.add_theme_color_override("font_color", Pal.GOOD if last.text.ends_with(tab.u.seen_now) else Pal.FAINT)
+
+
+## Who somebody is, what they wear and have given, and what you may do about them.
+class Profile extends PanelContainer:
+	var tab: GuildMembers; var z := Vector2.ZERO; var was := ""; var lines := {}
+	func _init(of: GuildMembers, size_: Vector2) -> void: tab = of; z = size_; custom_minimum_size = z; clip_contents = true; add_theme_stylebox_override("panel", PageBits.lit(0, 0))
+	func refresh(first := false) -> void:
+		var g := tab.guild.state(); var x := tab.opened; var m: Dictionary = g.members[x]; var key := str([x, m.name, m.rank, m.role, m.look, m.title, m.owned, m.power, m.worn, g.members[tab.me].rank, g.members.size() > 1, g.colour, g.crest, g.pattern]); if key != was or first: was = key; _build(g, x, m)
+		var u := tab.u; GuildBits.say(lines.week, GuildMembers.number(int(m.week_points))); GuildBits.say(lines.all, GuildMembers.number(int(m.points))); var d: Dictionary = g.last_raid.get("gave", {}).get(x, {}); GuildBits.say(lines.raid, u.p_raid_none if d.is_empty() else Kit.num(d.damage)); (lines.raid as Label).tooltip_text = "" if d.is_empty() else u.p_raid_line % [Kit.num(d.damage), d.attacks, d.supplies]
+		var on := Time.get_date_dict_from_unix_time(int(m.joined)); GuildBits.say(lines.joined, "%s %d, %d" % [u.months[on.month - 1], on.day, on.year])
+	func _build(g: GuildState, x: String, m: Dictionary) -> void:
+		for c in get_children(): remove_child(c); c.queue_free()
+		var u := tab.u; var you := x == tab.me; var may := not you and GuildState.RANKS.find(g.members[tab.me].rank) > GuildState.RANKS.find(m.rank); var v := Kit.col(0); add_child(v); var high := 112.0 if z.y < 430.0 else clampf(z.y * 0.40, 130.0, 300.0); var wall := GuildForm.Wall.new(Vector2(z.x, high)); v.add_child(wall)
+		for q: float in [0.15, 0.85]: var b := GuildCrest.new(Vector2(high * 0.34, high * 0.52), g.colour, g.crest, false, g.pattern); wall.add_child(b); b.size = b.custom_minimum_size; b.position = Vector2(z.x * q - b.size.x / 2.0, 12)
+		var tall := high - 48.0; var pic := Person.Portrait.new(Vector2(z.x, tall), tall / 44.0, Vector2(z.x * 0.5, tall - 2.0)); wall.add_child(pic); pic.size = Vector2(z.x, tall); pic.position.y = 4.0; var p := GuildBits.person(m); pic.show_person(Person.new().setup(p.name, p.cloak, p.flame, 0, p.look).armed()); pic.who.lamp.visible = false
+		var n := PageBits.centred(RaidBits.short(Kit.text(m.name, 22, Pal.CREAM, "serif"))); wall.add_child(n); n.position = Vector2(10, high - 42.0); n.size = Vector2(z.x - 20.0, 32)
+		var w := Kit.col(0); var pad := Kit.pad(w, 16, 7, 16, 12); pad.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(pad); var h := Kit.row(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.custom_minimum_size.y = 24; w.add_child(h); var t := GuildBits.tag(m.rank); if t: h.add_child(t)
+		GuildMembers.class_line(h, m); var s := GuildBits.title(m); if s != "": h.add_child(GuildBits.middle(Kit.text("·  " + s, 14, GuildBits.YOU)))
+		w.add_child(Kit.gap(0, 6)); h = Kit.row(8); w.add_child(h)
+		for b in 3: var c := Kit.row(7); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(RaidBits.Sign.new(RaidBits.ICONS[b], 24.0, Pal.GOLD_L)); c.add_child(GuildBits.pair(Kit.text(Kit.num(int(m.power[b])), 17, Pal.CREAM, "bold"), Kit.text(u.worn_bars[b], 14, Pal.MUTED))); var q := GuildBits.pane(c, 4, 4); q.tooltip_text = u.worn_tip % [u.worn_bars[b], int(m.power[b]), int(m.worn[b])]; h.add_child(GuildBits.wide(q))
+		w.add_child(Kit.gap(0, 6)); lines.clear(); for k: String in ["week", "all", "raid", "joined"]: h = Kit.row(8); w.add_child(h); h.add_child(Kit.text(u["p_" + k], 14, Pal.MUTED)); h.add_child(Kit.push()); var l := Kit.text("", 14, Pal.CREAM, "bold"); l.mouse_filter = MOUSE_FILTER_PASS; h.add_child(l); lines[k] = l
+		w.add_child(PageBits.down()); if not may and not (you and g.members.size() > 1): return
+		var flow := HFlowContainer.new(); flow.add_theme_constant_override("h_separation", 8); flow.add_theme_constant_override("v_separation", 6); w.add_child(flow); var small := func(b: Button) -> void: b.custom_minimum_size.y = 32; flow.add_child(b)
+		if you: var b := GuildBits.Sure.new(u.leave, u.leave_sure); b.tooltip_text = u.leave_tip; b.yes.connect(tab._ask.bind("leave", "")); small.call(b); return
+		if g.leads(tab.me):
+			var up: String = "demote" if m.rank == GuildState.OFFICER else "promote"; var b := Kit.button(u[up], "soft", 14); b.tooltip_text = u.officers; b.pressed.connect(tab._ask.bind(up, x)); small.call(b)
+			var c := GuildBits.Sure.new(u.hand_over, u.hand_over_sure); c.yes.connect(tab._ask.bind("hand_over", x)); small.call(c)
+		var no := GuildBits.Sure.new(u.remove, u.remove_sure); no.yes.connect(tab._ask.bind("remove", x)); small.call(no)

@@ -1,0 +1,43 @@
+class_name GuildLink extends RefCounted
+## The way to a clan. The game only ever talks to this: it reads `guild`, the last known copy, and asks for changes with send().
+## local_guild.gd keeps the one true copy on this PC. An online link would do the same request on its copy at once, send it on, and take over
+## whatever copy the server answers with: receive(). Nothing else in the game would change. See CLANS.md.
+## Everything about other people's clans answers "offline" here. search(), requests() and invitations() say what is known now; an online link
+## emits `changed` when more has arrived, and the page asks again.
+
+signal changed
+
+var me := ""                         # your player id, the same in every clan
+var guild: GuildState
+
+
+func online() -> bool: return false
+func has() -> bool: return guild != null and guild.members.has(me)
+## Your request. The answer is the one from GuildState.act(). An online link sends once(a), so that it can repeat a request that got no answer.
+func send(_op: String, _a: Dictionary, _now: float) -> Dictionary: return GuildState._no("offline")
+func create(_profile: Dictionary, _name: String, _colour: int, _crest: int, _now: float) -> Dictionary: return GuildState._no("offline")
+
+# ---- other people's clans
+
+## Clans whose name contains the text, or some with room if it is empty: what card() gives.
+func search(_text: String) -> Array: return []
+func join(_id: String, _profile: Dictionary, _now: float) -> Dictionary: return GuildState._no("offline")
+func ask(_id: String, _profile: Dictionary, _now: float) -> Dictionary: return GuildState._no("offline")
+## Take back what you have asked for.
+func cancel(_id: String, _now: float) -> Dictionary: return GuildState._no("offline")
+## The clans you have asked and that have not answered yet, as cards.
+func requests() -> Array: return []
+## The clans that would like to have you: cards with `by`, who invited you. join() takes one, refuse() does not.
+func invitations() -> Array: return []
+func refuse(_id: String, _now: float) -> Dictionary: return GuildState._no("offline")
+## Invite somebody to your clan by their name.
+func invite(_name: String, _now: float) -> Dictionary: return GuildState._no("offline")
+
+
+## A newer copy has arrived.
+func receive(d: Dictionary) -> bool:
+	var g := GuildState.from_dict(d); if g == null or (guild and g.id == guild.id and g.version < guild.version): return false
+	guild = g; changed.emit(); return true
+## The request with a number of its own: the server counts it once, however often it arrives.
+static func once(a: Dictionary) -> Dictionary: var out := a.duplicate(); out.rid = "%08x%08x" % [randi(), randi()]; return out
+static func card(g: GuildState) -> Dictionary: return {id = g.id, name = g.name, colour = g.colour, crest = g.crest, pattern = g.pattern, about = g.about, level = g.level(), members = g.members.size(), room = g.room(), entry = g.entry}

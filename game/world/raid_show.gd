@@ -1,5 +1,5 @@
 class_name RaidShow extends Node2D
-## A raid from start to end in about half a minute: the guild walks in, fights the boss, and shares the gold.
+## The end of a raid, in less than half a minute: the guild walks in once more, brings the weakened boss down, and shares the gold.
 ## It runs on a clock of its own, so that it can be hurried, slowed down for the big blows, and stepped by a test. All of it is freed at the end; the people of the town only wait out of sight.
 
 const RANGER := 0
@@ -7,14 +7,15 @@ const MAGE := 1
 const KNIGHT := 2
 const BIG := 13.6                       # the blow in the middle: the music has its high point here
 const LAST := 19.6                      # and the last one
-const CAP := [[0.0, 1.0], [4.6, 1.0], [6.4, 0.88], [9.0, 0.76], [12.6, 0.60], [13.7, 0.40], [16.0, 0.32], [18.6, 0.14], [LAST, 0.0]]        # how much health the boss has left at least
+const START := 0.30                     # its health when this begins: the rest is gone already
+const CAP := [[0.0, 1.0], [4.6, 1.0], [6.4, 0.88], [9.0, 0.76], [12.6, 0.60], [13.7, 0.40], [16.0, 0.32], [18.6, 0.14], [LAST, 0.0]]        # how much of that the boss has left at least
 
 class Actor:
 	var p: Person; var z := 1.0; var role := 0; var pose := "stand"; var path: Array[Vector2] = []; var speed := 120.0; var then := Callable(); var n := 0; var home := Vector2.ZERO; var busy := false; var hop := 0.0; var web := 0.0
 
 var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/raid_show.json"))
 var w: World
-var info := {}; var shape := ""; var week := 0; var stage := 4; var star := 1
+var info := {}; var shape := ""; var week := 0
 var m := 1.0                             # sizes, 1 in the full window
 var deep := 1.0                          # how deep the road is
 var door := Vector2.ZERO                 # the middle of the boss: where blows land and the gold comes from
@@ -29,7 +30,7 @@ var tweens: Array[Tween] = []
 var gang: Array[Actor] = []
 var me: Actor
 var beast: Monster
-var hp := 1.0
+var hp := START
 var bags: Array[Stuff.MoneyBag] = []
 var bags_left := 0
 var cam := Vector3(0, 0, 1)
@@ -48,9 +49,9 @@ var flash := Flash.new()
 var far_riders: Array = []               # nobody any more
 
 
-func begin(world: World, target: Dictionary, n: int, for_star: int, bags_: int) -> void:
-	w = world; info = target; m = w.ps / 1.6; deep = 1.0 if w is Vista else 0.36; shape = info.silhouette; week = n; star = for_star; stage = mini(10, 4 + star * 2); bags_left = bags_; back.m = m; front.m = m; shots.m = m; shots.show_ = self; going = true
-	w.tower.show_state(shape, 0.0, stage, false, week); w.tower.led = true; beast = w.tower.beast; beast.moves = w.motion; beast.weak = 0.0; var at := Vector2(w.tower_x, w.base); door = at + w.tower.mouth() * w.ts; edge = at.x + w.tower.span().x * w.ts; close_up = clampf(w.middle().y * 1.04 / (w.tower.top() * w.ts + 90.0), 1.20, 1.75)
+func begin(world: World, target: Dictionary, n: int, _was_star: int, bags_: int) -> void:
+	w = world; info = target; m = w.ps / 1.6; deep = 1.0 if w is Vista else 0.36; shape = info.silhouette; week = n; bags_left = bags_; back.m = m; front.m = m; shots.m = m; shots.show_ = self; going = true
+	w.tower.show_state(shape, 0.0, 10, false, week); w.tower.led = true; beast = w.tower.beast; beast.moves = w.motion; beast.weak = 1.0 - START; var at := Vector2(w.tower_x, w.base); door = at + w.tower.mouth() * w.ts; edge = at.x + w.tower.span().x * w.ts; close_up = clampf(w.middle().y * 1.04 / (w.tower.top() * w.ts + 90.0), 1.20, 1.75)
 	rays = Rays.new(); rays.position = door; rays.scale = Vector2.ONE * m; add_child(rays); glow = Pal.glow(door, 430.0 * m, Color("ffd27a"), 0.0); add_child(glow); add_child(back); cast.y_sort_enabled = true; add_child(cast); add_child(shots); add_child(front); add_child(bag_layer); add_child(flash); bar = Bar.new(); bar.name_ = info.tower; bar.modulate.a = 0.0; add_child(bar); add_child(over)
 	cam = Vector3(w.middle().x, w.middle().y, 1.0); aim = cam; _gang(); w.cue.emit("raid"); _place_bar()
 	if w.motion: _play()
@@ -175,7 +176,7 @@ func hit(at: Vector2, strong := 0.0, c := Color("fff0b0")) -> void:
 	for i in 6 + int(strong * 14.0): front.add("spark", at, Vector2.from_angle(randf_range(-PI * 1.2, PI * 0.2)) * randf_range(90, 300 + 260 * strong) * m, randf_range(0.2, 0.5), c, randf_range(1.4, 2.6), 1, 420.0 * m)
 	front.add("burst", at, Vector2.ZERO, 0.16, c, 6.0 * m, (15.0 + 22.0 * strong) * m).rot = randf() * TAU
 func _cap() -> float:
-	for i in range(1, CAP.size()): if clock < CAP[i][0]: return lerpf(CAP[i - 1][1], CAP[i][1], inverse_lerp(CAP[i - 1][0], CAP[i][0], clock))
+	for i in range(1, CAP.size()): if clock < CAP[i][0]: return START * lerpf(CAP[i - 1][1], CAP[i][1], inverse_lerp(CAP[i - 1][0], CAP[i][0], clock))
 	return 0.0
 
 
@@ -290,7 +291,7 @@ func _last() -> void:
 	for i in 46: after(0.85 + 0.034 * i, func() -> void: var u := i / 46.0; var p := foot + Vector2(randf_range(wide.x, wide.y) * 0.7, -tall * (1.0 - u) * randf_range(0.5, 0.9)); back.add("smoke", p, Vector2(randf_range(20, 80), randf_range(-70, -10)) * m, randf_range(0.8, 1.5), Color("c9bfb4", 0.5), 6.0 * m, randf_range(16, 30) * m, 0.0, 1.2); front.add("spark", p, Vector2(randf_range(-20, 90), randf_range(-120, -20)) * m, 0.8, Color("ffd27a"), 1.8, 1, -30.0 * m))
 	after(1.0, func() -> void: w.cue.emit("cheer"); for a: Actor in gang: if not a.busy: a.pose = "cheer")
 	after(1.25, func() -> void: cue("win", "bell"); _coins(70, 1.25); rays.a = 0.0; tween().tween_property(rays, "a", 1.0, 0.8))
-	after(1.9, func() -> void: w.tower.show_state(shape, 1.0, stage, true, week); front.dust(foot, Vector2(0, -20) * m, 26.0, 1.2); _coins(26, 0.8); tween().tween_property(bar, "modulate:a", 0.0, 0.5))
+	after(1.9, func() -> void: w.tower.show_state(shape, 1.0, 10, true, week); front.dust(foot, Vector2(0, -20) * m, 26.0, 1.2); _coins(26, 0.8); tween().tween_property(bar, "modulate:a", 0.0, 0.5))
 	var second := bags_left - ceili(bags_left / 2.0); for i in second: after(1.3 + 0.24 * i, func() -> void: _bag(door, Vector2(edge + [150.0, -70.0, 235.0, 60.0, -160.0][i % 5] * m, w.ground + [30.0, 25.0, 33.0, 27.0, 31.0][i % 5] * deep), 0.85, 99.0))
 	after(2.2, _home)
 
@@ -318,9 +319,9 @@ func _done() -> void:
 func _still() -> void:
 	w.folk.hide(); bar.modulate.a = 1.0
 	for a in gang: a.p.position = a.home; a.pose = ["shoot", "cast", "block"][a.role]
-	_show_still(); at_(0.2, part.bind(0, info.tower)); at_(1.4, func() -> void: hp = 0.4; part(1))
+	_show_still(); at_(0.2, part.bind(0, info.tower)); at_(1.4, func() -> void: hp = START * 0.4; part(1))
 	at_(2.6, func() -> void:
-		part(2, info.tower); hp = 0.0; bar.hide(); w.tower.show_state(shape, 1.0, stage, true, week); w.cue.emit("blast"); cue("win", "bell"); glow.modulate.a = 0.30; rays.a = 1.0; w.set_front(w.W + 260.0); w.set_lit(1.0); w.town.set_lit(24)
+		part(2, info.tower); hp = 0.0; bar.hide(); w.tower.show_state(shape, 1.0, 10, true, week); w.cue.emit("blast"); cue("win", "bell"); glow.modulate.a = 0.30; rays.a = 1.0; w.set_front(w.W + 260.0); w.set_lit(1.0); w.town.set_lit(24)
 		for a in gang: a.pose = "cheer"
 		for i in bags_left: _bag(door, Vector2(w.tower_x + (-250.0 + 62.0 * i) * m, w.ground + (24.0 + 7.0 * (i % 2)) * deep), 0.0, 99.0)
 		_show_still())
@@ -393,7 +394,7 @@ class Net extends Node2D:
 ## The name of the boss and how much health it has left.
 class Bar extends Node2D:
 	const WIDE := 520.0
-	var name_ := ""; var v := 1.0; var late := 1.0; var shown := -1.0; var jolt := 0.0
+	var name_ := ""; var v := START; var late := START; var shown := -1.0; var jolt := 0.0
 	func step(d: float, hp: float) -> void:
 		if hp < v - 0.001: jolt = minf(1.0, jolt + 0.5)
 		v = hp; late = maxf(v, late - d * 0.16) if late - v < 0.3 else late - d * 0.5; jolt = move_toward(jolt, 0.0, d * 5.0)

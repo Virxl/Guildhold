@@ -7,8 +7,8 @@ func at(b: Stuff.MoneyBag) -> Vector2: return main._to_ui(b.position - Vector2(0
 func run(to: float) -> float:
 	var s := 0.0; while show_.going and show_.clock < to: s += 0.02; show_.advance(0.02)
 	return s
-func raid(n: int, again := false, star := 1) -> void:
-	entry = {n = n, star = star, cash = 1e6, bags = 0, at = g.now()}; g.road.append(entry); main._show_raid(entry, again); show_ = main.world.show_; show_.rush = 0.0; await wait(0.8)
+func raid(n: int, again := false) -> void:
+	entry = {n = n, star = 1, cash = 1e6, bags = 0, at = g.now()}; g.road.append(entry); main._show_raid(entry, again); show_ = main.world.show_; show_.rush = 0.0; await wait(0.8)
 func ended() -> void:
 	show_.rush = 0.0; show_.finish(); await wait(0.6)
 	if main.over().visible: main.over().shut()
@@ -20,8 +20,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--save="): path = a.trim_prefix("--save=")
 	for e in ["", ".bak"]: if FileAccess.file_exists(path + e): DirAccess.remove_absolute(path + e)
 	(load("res://main.gd") as GDScript).set("inside", true); await get_tree().process_frame; main = load("res://main.tscn").instantiate(); get_parent().add_child(main); get_tree().current_scene = main; await wait(0.8)
-	g = main.game; g.made = true; g.me.name = "Rowan"; g.crew = 4; for k in 5: g.rules.lv[k] = 20
-	g.rules.rate(); g.settings.motion = part != "still"; main._apply(); main._people(); main._week(); await wait(0.3); await call(part); print("RESULT %d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
+	g = main.game; g.made = true; g.me.name = "Rowan"; g.met.append("grown"); for k in 5: g.rules.lv[k] = 20
+	g.rules.rate(); (g.feature("guild") as Guild).create("Iron Wolves", 1, 1); g.settings.motion = part != "still"; main._apply(); main._people(); main._week(); await wait(0.3); await call(part); print("RESULT %d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
 
 ## Every bag that comes, clicked once, up to ten.
 func bags() -> void:
@@ -58,4 +58,6 @@ func hurry() -> void:
 ## Every target, with few and many people.
 func length() -> void:
 	for i in 6:
-		g.crew = [3, 11, 5, 3, 11, 7][i]; main._people(); await wait(0.1); await raid(i, false, 1 + i % 3); var s := run(99.0); ok(s > 24.5 and s < 30.5, "target %d lasts %.1f s" % [i, s]); print("  target %d, %d people: %.1f s" % [i, g.crew + 1, s]); await ended()
+		var clan: GuildState = (g.feature("guild") as Guild).state(); for x: String in clan.members.keys(): if x.begins_with("p"): clan.members.erase(x)
+		var many: int = [0, 11, 5, 3, 19, 7][i]; for x in many: clan._add("p%d" % x, {name = "P%d" % x, role = x % 3, look = {skin = x % 6, hair = x % 6, tint = x % 5, hat = x % 4, beard = 0, cloak = x % 11, flame = 1}}, g.now())
+		main._people(); await wait(0.1); await raid(i); var s := run(99.0); ok(s > 24.5 and s < 30.5, "target %d lasts %.1f s" % [i, s]); print("  target %d, %d people: %.1f s" % [i, main.world.gang.size(), s]); await ended()

@@ -1,5 +1,6 @@
 class_name GoalsPanel extends VBoxContainer
-## The goals as cards: what is done first, then what is nearest. While you look the cards stay where they are: only one that is done or collected changes places with another, so that the finished ones are always first.
+## The page Goals. It has two tabs: the goals, and the collection log (ui/log_page.gd).
+## The goals are cards: what is done first, then what is nearest. While you look the cards stay where they are: only one that is done or collected changes places with another, so that the finished ones are always first.
 
 const LEAST := 108.0                 # how tall a card is, at the least and at the most
 const MOST := 128.0
@@ -12,11 +13,26 @@ var all := All.new()
 var sub: Label
 var shown := ""
 var bar: ScrollContainer
+var half := 0
+static var on_log := false           # the tab you looked at last
+var tabs: Array[Tab] = []
+var log_: LogPage
+var found: Collection
 
 
 func setup(g: Goals, p: Panels) -> void:
 	goals = g; panels = p; add_theme_constant_override("separation", 12); p._head(g.ui.title, " "); var head := p.body.get_child(-1); p.body.move_child(head, 0); sub = head.get_child(0).get_child(1); sub.add_theme_font_size_override("font_size", 15)
-	head.add_child(all); head.move_child(all, 1); all.pressed.connect(func() -> void: take("", all)); grid.cols = clampi(int((p.page.x + 10.0) / WIDE), 2, 5); bar = p._scroll(grid, 100.0); add_child(bar); bar.get_v_scroll_bar().custom_minimum_size.x = 5; refresh()
+	head.add_child(all); head.move_child(all, 1); all.pressed.connect(func() -> void: take("", all)); grid.cols = clampi(int((p.page.x + 10.0) / WIDE), 2, 5); bar = p._scroll(grid, 100.0); add_child(bar); bar.get_v_scroll_bar().custom_minimum_size.x = 5
+	var two := Kit.row(30); var names := head.get_child(0); names.get_child(0).queue_free(); names.add_child(two); names.move_child(two, 0); found = g.game.feature("collection"); if on_log and not found.mark("goals") and g.mark("goals"): on_log = false
+	for i in 2: var t := Tab.new([g.ui.title, Collection.ui.tab][i], on_log == (i == 1)); t.pressed.connect(func() -> void: show_log(i == 1)); two.add_child(t); tabs.append(t)
+	log_ = LogPage.new(); log_.visible = false; add_child(log_); show_log(on_log)
+
+
+func show_log(on: bool) -> void:
+	on_log = on; bar.visible = not on; sub.visible = not on; log_.visible = on
+	for i in 2: tabs[i].turn(on == (i == 1))
+	if on and log_.log_ == null: log_.setup(found, panels, Vector2(panels.page.x - 10.0, panels.page.y - 60.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0)))
+	refresh()
 
 
 func take(id_: String, from: Control) -> void:
@@ -27,10 +43,12 @@ func take(id_: String, from: Control) -> void:
 
 
 func refresh() -> void:
-	var now_ := goals.list(); var done := now_.filter(func(g: Dictionary) -> bool: return g.done).size(); var key := "%d %d %d" % [goals.serial, done, now_.size()]
+	tabs[0].put(on_log and goals.mark("goals")); tabs[1].put(not on_log and found.mark("goals"))
+	if on_log: all.visible = false; log_.refresh(); return
+	var now_ := goals.list(); var done := now_.filter(func(g: Dictionary) -> bool: return g.done).size(); var fresh := false; var key := "%d %d %d" % [goals.serial, done, now_.size()]
 	var s: String = goals.ui.raised % goals.income() if goals.income() > 0 else str(goals.ui.head); if sub.text != s: sub.text = s
 	if key != shown:
-		var first := shown == ""; shown = key; var cards: Array[Control] = []; var next: Array[Row] = rows.filter(func(r: Row) -> bool: return now_.any(func(g: Dictionary) -> bool: return g.id == r.t.id))
+		var first := shown == ""; fresh = true; shown = key; var cards: Array[Control] = []; var next: Array[Row] = rows.filter(func(r: Row) -> bool: return now_.any(func(g: Dictionary) -> bool: return g.id == r.t.id))
 		for g: Dictionary in now_:
 			if next.any(func(r: Row) -> bool: return r.t.id == g.id): continue
 			var r := Row.new(); r.setup(goals, g.t); r.collect.connect(func() -> void: take(r.t.id, r.button)); next.append(r)
@@ -41,8 +59,15 @@ func refresh() -> void:
 			var r := next[k]; next[k] = next[at]; next[at] = r
 		cards.assign(next)
 		rows = next; var many := ceilf(rows.size() / float(grid.cols)); var tall := panels.page.y - 62.0 - 12.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0); grid.tall = clampf(floorf((tall - grid.gap * (many - 1.0)) / maxf(1.0, many)), LEAST, MOST); bar.custom_minimum_size.y = tall; bar.get_child(0).add_theme_constant_override("margin_right", 10 if many * (grid.tall + grid.gap) - grid.gap > tall + 1.0 else 0); grid.put(cards, not first and goals.game.settings.motion)
-	all.visible = done > 1; if done > 1: all.put(goals.ui.collect_all, goals.reward_text(goals.all_pay()), panels.page.x - 330.0)
-	for r in rows: r.show_goal()
+	all.visible = done > 1; if done > 1 and (fresh or half == 0): all.put(goals.ui.collect_all, goals.reward_text(goals.all_pay(now_.filter(func(g: Dictionary) -> bool: return g.done))), panels.page.x - 330.0)
+	half = 1 - half; for i in rows.size(): if fresh or i % 2 == half: rows[i].show_goal()        # half of them at a time
+
+
+## One of the two words on top. This one can be turned on and off.
+class Tab extends RaidBits.Tab:
+	func turn(x: bool) -> void:
+		on = x; for n in ["font_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: add_theme_color_override(n, Pal.CREAM if on else Pal.FAINT)
+		queue_redraw()
 
 
 ## Take everything at once, and what that is.

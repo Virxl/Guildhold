@@ -20,6 +20,21 @@ class Many extends HBoxContainer:
 			for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, Pal.CREAM if on or c != "font_color" else Pal.FAINT.lightened(0.1))
 
 
+## The sections, side by side. A click goes to one, and the one you are looking at is lit.
+class Jump extends HBoxContainer:
+	signal chosen(kind: String)
+	var list := {}
+	func _init() -> void: add_theme_constant_override("separation", 6)
+	func show_these(kinds: Array) -> void:
+		if kinds == list.keys(): return
+		for c in get_children(): remove_child(c); c.queue_free()
+		list.clear(); for k: String in kinds: var b := Button.new(); b.name = k; b.text = Shop.words.heads[k]; b.focus_mode = FOCUS_NONE; b.add_theme_font_override("font", Kit.sans(true)); b.add_theme_font_size_override("font_size", 14); b.mouse_default_cursor_shape = CURSOR_POINTING_HAND; b.custom_minimum_size.y = 27; b.pressed.connect(func() -> void: chosen.emit(k)); add_child(b); list[k] = b
+	func at(band: Dictionary) -> void:
+		for k: String in list:
+			var on: bool = k == (list.keys()[0] if band.is_empty() else band.heads[0].kind); var b: Button = list[k]; for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, Kit.flat(Pal.HOVER if on or s != "normal" else Pal.DEEP, 13, Pal.GOLD if on else Pal.LINE, 12, 2))
+			for c in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(c, Pal.CREAM if on or c != "font_color" else Pal.MUTED)
+
+
 ## Scrolls softly to where it is going.
 class Roll extends ScrollContainer:
 	var to := 0.0; var at := 0.0; var motion := true
@@ -40,7 +55,7 @@ class Roll extends ScrollContainer:
 		scroll_vertical = roundi(at)
 
 
-## Wide, on top of everything else: the next rank. Low and quiet while you still need stars, large and lit when you can prestige.
+## Wide, on top of everything else: the next rank. Low and quiet while you still need gold, large and lit when you can prestige.
 class Move extends Button:
 	const TALL := 72.0; const LOW := 50.0
 	var line := ""; var title := ""; var part := 0.0; var ready_ := false; var motion := true; var badge := RankBadge.new(1, 58.0); var t := 0.0
@@ -50,20 +65,25 @@ class Move extends Button:
 		add_child(badge); set_process(false)
 	func fit(yes: bool, w: float) -> void: ready_ = yes; size = Vector2(w, TALL if yes else LOW); var z := 60.0 if yes else 42.0; badge.custom_minimum_size = Vector2(z, z); badge.size = Vector2(z, z); badge.position = Vector2(14 if yes else 12, (size.y - z) / 2); set_process(yes and motion); queue_redraw()
 	func put(g: Game) -> void:
-		var w: Dictionary = Hud.words.prestige; var give := g.prestige_gain(); var next: String = PrestigePage.rank_name(g, give.rank); var need := g.prestige_need(); var a: String = (w.card if ready_ else w.card_next) % next; var b: String = w.card_line % [PrestigePage.times(give.times), PrestigePage.rank_(g, give.rank).title] if ready_ else PrestigePage.more(need - g.stars_won())
-		var from: int = 0 if g.rules.rank == 0 else Rules.STARS_FOR[g.rules.rank - 1]; var x := clampf((g.stars_won() - from) / float(maxi(1, need - from)), 0.0, 1.0); badge.put(give.rank); if a == title and b == line and x == part: return
+		var w: Dictionary = Hud.words.prestige; var give := g.prestige_gain(); var next: String = PrestigePage.rank_name(g, give.rank); var a: String = (w.card if ready_ else w.card_next) % next; var b: String = w.card_line % [PrestigePage.times(give.times), PrestigePage.rank_(g, give.rank).title] if ready_ else PrestigePage.more(g)
+		var x := snappedf(g.prestige_share(), 0.002); badge.put(give.rank); if a == title and b == line and x == part: return
 		title = a; line = b; part = x; queue_redraw()
 	func _process(d: float) -> void: t += d; if is_visible_in_tree(): queue_redraw()
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size); var over := is_hovered(); var y := size.y / 2
 		if ready_:
 			var u := 0.5 + 0.5 * sin(t * 2.4); for i in 3: draw_style_box(Kit.flat(Color(1.0, 0.78, 0.36, 0.05 + 0.05 * u), 9 + i * 3), r.grow(1.0 + i * 2.5))
-			var s := Kit.Plate.new(); s.shade = 0; s.radius = 8; s.bg = Color("33457f") if over else Color("2a3a6e"); s.frame = Pal.EMBER; s.up = Color(1.0, 0.86, 0.55, 0.16); draw_style_box(s, r); draw_string(Kit.serif(), Vector2(88, 31), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Pal.CREAM); draw_string(Kit.sans(), Vector2(88, 54), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - 88 - 190, 15, Pal.GOLD_L)
-			var go: String = Hud.words.prestige.go; var tw := ShopCard.wide(go, true, 16) + 50.0; var b := Rect2(size.x - tw - 16, y - 20, tw, 40); draw_style_box(Kit.plate("go", "hover" if over else "normal"), b); draw_string(Kit.sans(true), Vector2(b.position.x, y + 6), go, HORIZONTAL_ALIGNMENT_CENTER, tw, 16, Pal.ON)
+			var go: String = Hud.words.prestige.go; var tw := ShopCard.wide(go, true, 16) + (50.0 if size.x > 640.0 else 32.0); var most := size.x - 88 - tw - 28.0; var a := line; while a.contains(" and ") and ShopCard.wide(a, false, 15) > most: a = a.left(a.rfind(" and "))
+			var s := Kit.Plate.new(); s.shade = 0; s.radius = 8; s.bg = Color("33457f") if over else Color("2a3a6e"); s.frame = Pal.EMBER; s.up = Color(1.0, 0.86, 0.55, 0.16); draw_style_box(s, r); draw_string(Kit.serif(), Vector2(88, 31), title, HORIZONTAL_ALIGNMENT_LEFT, most, 22, Pal.CREAM); draw_string(Kit.sans(), Vector2(88, 54), a, HORIZONTAL_ALIGNMENT_LEFT, most, 15, Pal.GOLD_L)
+			var b := Rect2(size.x - tw - 16, y - 20, tw, 40); draw_style_box(Kit.plate("go", "hover" if over else "normal"), b); draw_string(Kit.sans(true), Vector2(b.position.x, y + 6), go, HORIZONTAL_ALIGNMENT_CENTER, tw, 16, Pal.ON)
 		else:
-			var s := Kit.Plate.new(); s.shade = 0; s.radius = 8; s.bg = Color("202c50") if over else Color("18213c"); s.frame = Pal.GOLD if over else Pal.GOLD_D; s.up = Color(0.62, 0.76, 1.0, 0.07); draw_style_box(s, r); draw_string(Kit.serif(), Vector2(66, y + 7), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Pal.CREAM); var x := 66.0 + Kit.serif().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 26.0
+			var s := Kit.Plate.new(); s.shade = 0; s.radius = 8; s.bg = Color("202c50") if over else Color("18213c"); s.frame = Pal.GOLD if over else Pal.GOLD_D; s.up = Color(0.62, 0.76, 1.0, 0.07); draw_style_box(s, r)
+			if size.x < 640.0:        # two lines where there is less room
+				draw_string(Kit.serif(), Vector2(66, 24), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Pal.CREAM); draw_string(Kit.sans(), Vector2(66, 23), line, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 66 - 14, 14, Pal.MUTED); PageBits.bar(self, Rect2(66, 32, size.x - 66 - 14, 9), part, Pal.GOLD); _ring(r); return
+			draw_string(Kit.serif(), Vector2(66, y + 7), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Pal.CREAM); var x := 66.0 + Kit.serif().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 26.0
 			var tw := ShopCard.wide(line, false, 15); draw_string(Kit.sans(), Vector2(size.x - 40 - tw, y + 5), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Pal.MUTED); PageBits.bar(self, Rect2(x, y - 4, size.x - 40 - tw - 20 - x, 9), part, Pal.GOLD); draw_polyline(PackedVector2Array([Vector2(size.x - 23, y - 5), Vector2(size.x - 18, y), Vector2(size.x - 23, y + 5)]), Pal.CREAM if over else Pal.MUTED, 2.0, true)
-		if has_focus(true): var s := Kit.flat(Color(0, 0, 0, 0), 9, Pal.CREAM); s.draw_center = false; s.set_border_width_all(2); s.set_expand_margin_all(3.0); draw_style_box(s, r)
+		_ring(r)
+	func _ring(r: Rect2) -> void: if has_focus(true): var s := Kit.flat(Color(0, 0, 0, 0), 9, Pal.CREAM); s.draw_center = false; s.set_border_width_all(2); s.set_expand_margin_all(3.0); draw_style_box(s, r)
 
 
 ## Everything that flies up from a card. It draws all of it itself, and rests when there is nothing.

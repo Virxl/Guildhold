@@ -227,7 +227,11 @@ class Icon extends Button:
 					draw_colored_polygon(PackedVector2Array([q.call(-4.6, 2.9), q.call(6.6, -8.3), q.call(9.4, -9.4), q.call(8.3, -6.6), q.call(-2.9, 4.6)]), c); draw_line(q.call(-7.4, 1.6), q.call(-1.6, 7.4), c, 1.9, true); draw_line(q.call(-4.6, 4.6), q.call(-7.6, 7.6), c, 1.9, true); draw_circle(q.call(-8.2, 8.2), 1.5, c, true, -1, true)
 			"yard":        # an arrow up, twice: what gets better
 				for y: float in [-7.0, 0.6]: draw_polyline(PackedVector2Array([o + Vector2(-7.4, y + 7.2), o + Vector2(0, y), o + Vector2(7.4, y + 7.2)]), c, 2.6, true)
-			"company":        # three of them
+			"company":        # a banner
+				draw_colored_polygon(PackedVector2Array([o + Vector2(-6.6, -9.4), o + Vector2(6.6, -9.4), o + Vector2(6.6, 9.2), o + Vector2(0, 4.6), o + Vector2(-6.6, 9.2)]), c); draw_line(o + Vector2(-9, -9.4), o + Vector2(9, -9.4), c, 2.2, true); draw_colored_polygon(Kit.star(o + Vector2(0, -2.2), 4.4, 0.45), Pal.PANEL)
+			"gear":        # a helmet
+				draw_colored_polygon(PackedVector2Array([o + Vector2(-7.4, 1), o + Vector2(-7, -4), o + Vector2(-4, -8.2), o + Vector2(0, -9.6), o + Vector2(4, -8.2), o + Vector2(7, -4), o + Vector2(7.4, 1), o + Vector2(7.4, 8.6), o + Vector2(2, 8.6), o + Vector2(2, 1.6), o + Vector2(-2, 1.6), o + Vector2(-2, 8.6), o + Vector2(-7.4, 8.6)]), c); draw_line(o + Vector2(-6.4, -0.8), o + Vector2(6.4, -0.8), Pal.PANEL, 1.8, true)
+			"team":        # three of them
 				for x: float in [-7.6, 7.6, 0.0]:
 					var m := o + Vector2(x, 1.0 if x != 0 else 0.0); var z := 0.82 if x != 0 else 1.0; var v := PackedVector2Array(); for i in 13: v.append(m + Vector2(0, 8.6) + Vector2.from_angle(PI + i * PI / 12) * Vector2(5.6, 7.2) * z)
 					if x == 0: draw_circle(m + Vector2(0, -3.4), 5.0, Pal.PANEL, true, -1, true); draw_circle(m + Vector2(0, 7.4), 7.6, Pal.PANEL, true, -1, true); draw_rect(Rect2(m + Vector2(-8, 8.8), Vector2(16, 7)), Pal.PANEL)

@@ -18,15 +18,17 @@ func _init(g: Game) -> void: game = g; r = g.rules; clicks = g.feature("clicks")
 # ---- what is in the grid
 
 ## How many businesses are shown: only a few in the first minutes.
-func businesses(cols: int) -> int:
+func businesses(cols: int, slim := false) -> int:
+	if slim and (r.begun_again() or r.best >= 2): return mini(Rules.STATIONS, ceili((r.best + 3) / float(cols)) * cols)        # beside the town only the next few that are still closed
 	if r.begun_again() or r.best >= 3 or raid.open(): return Rules.STATIONS
 	return maxi(cols - 2, r.best + 2) if r.best < 2 else maxi(cols, r.best + 2)
 
 
-func list(cols: int) -> Array:
-	var out := [["clicks", clicks.list()]]; var b: Array[String] = []; for k in mini(Rules.STATIONS, businesses(cols)): b.append("s%d" % k)
-	if raid.open() or r.best >= 2: out.append(["gear", RaidBits.ICONS])
-	out.append(["business", b])
+## Beside the town the businesses come first.
+func list(cols: int, slim := false) -> Array:
+	var out := [["clicks", clicks.list()]]; var b: Array[String] = []; for k in mini(Rules.STATIONS, businesses(cols, slim)): b.append("s%d" % k)
+	if raid.open() or r.best >= 2: out.insert(0 if slim else 1, ["gear", RaidBits.ICONS])
+	out.insert(0 if slim else out.size(), ["business", b])
 	if r.begun_again(): out.append(["perks", perks.data.perks.map(func(p: Dictionary) -> String: return p.id)])
 	return out
 
@@ -151,11 +153,10 @@ func _click(c: ShopCard) -> void:
 
 
 func _gear(c: ShopCard) -> void:
-	var b := RaidBits.ICONS.find(c.id); var have := raid.have(b); var need := raid.need(raid.target(), b); var share := minf(1.0, have / float(need)); var level: String = words.level % raid.lv[b]
-	if have >= need and raid.open(): c.put(ShopCard.DONE, level, words.strength % [have, need], "", 0.0, "", "", 1.0); c.price("", words.ready, false, 0.0); return
-	if not raid.open(): c.put(ShopCard.LATER, "", "", "", 0.0, "", words.gear_later % Raid.FROM_CREW, 0.0); c.price("", "", false, 0.0); return
+	var b := RaidBits.ICONS.find(c.id); var have := raid.have(b); var step := int(GuildState.num.gear_every); var level: String = words.level % raid.lv[b]
+	if not raid.open(): c.put(ShopCard.LATER, "", "", "", 0.0, "", words.gear_later, 0.0); c.price("", "", false, 0.0); return
 	var n := count(c.kind, c.id, c.n); var p := raid.cost(b, n); c.n = n
-	c.put(ShopCard.OPEN, level, words.strength % [have, need], "", 0.0, "+%d" % (floori((raid.lv[b] + n + raid.gang(b)) * (1.0 + raid.extra(b)) + 1e-6) - have), "", share); c.price(words.more % n, Kit.cost(p), raid.can_train(b, n), r.bank / p)
+	c.put(ShopCard.OPEN, level, words.strength % have, "", 0.0, "+%d" % (raid.have(b, n) - have), words.gear_bonus % [num(float(GuildState.num.gear_times)), have + raid.to_bonus(b)], (have % step) / float(step)); c.price(words.more % n, Kit.cost(p), raid.can_train(b, n), r.bank / p)
 
 
 func _perk(c: ShopCard) -> void:
@@ -184,7 +185,7 @@ func buy(c: ShopCard, wants: Signal) -> Dictionary:
 			return {x = game.click_worth() - was, say = pop.click, big = big, fresh = false} if c.id == "crowbar" else {x = 0.0, say = c.gain, big = big, fresh = false}
 		"gear":
 			var b := RaidBits.ICONS.find(c.id); var had := raid.have(b); var l := raid.lv[b]; wants.emit("train", [b, n]); if raid.lv[b] == l: return {}
-			return {x = 0.0, say = pop.gear % [raid.have(b) - had, c.title], big = pop.ready % c.title if raid.met(b) else "", fresh = false, calm = true}
+			return {x = 0.0, say = pop.gear % [raid.have(b) - had, c.title], big = pop.times % num(float(GuildState.num.gear_times)) if raid.have(b) / int(GuildState.num.gear_every) > had / int(GuildState.num.gear_every) else "", fresh = false, calm = true}
 	if not perks.learn(c.id): return {}
 	wants.emit("sound", "coin"); return {x = 0.0, say = pop.perk % int(perks.levels[c.id]), big = "", fresh = int(perks.levels[c.id]) == 1, calm = true}
 
@@ -210,15 +211,27 @@ func tip(c: ShopCard) -> Control:
 			head.add_child(Kit.text(w.level % clicks.level(c.id), 14, Pal.MUTED)); v.add_child(Kit.gap(0, 3)); line.call(clicks.now_(c.id), Pal.CREAM); if c.state == ShopCard.DONE: return _edge(v)
 			cost = clicks.price(c.id, c.n); line.call("%s: %s" % [w.buy_plain % [n, Kit.cost(cost) + " gold"], clicks.then_(c.id, c.n)], Pal.GOOD); if clicks.has_method("bonus_"): line.call(clicks.call("bonus_", c.id), Pal.GOLD_L)
 		"gear":
-			var b := RaidBits.ICONS.find(c.id); var u: Dictionary = raid.words.ui; line.call(raid.words.bars[b].use); if not raid.open(): line.call(words.gear_later % Raid.FROM_CREW, Pal.CREAM); return _edge(v)
-			v.add_child(Kit.gap(0, 3)); line.call(w.gear_need % raid.need(raid.target(), b), Pal.CREAM)
-			line.call(u.from_training % raid.lv[b]); line.call(u.from_gang % raid.gang(b)); if raid.yours(b) > 0: line.call(u.from_you % raid.yours(b))
-			if raid.met(b): line.call(w.gear_done, Pal.GOOD)
-			else: cost = raid.cost(b, c.n)
+			var b := RaidBits.ICONS.find(c.id); var u: Dictionary = raid.words.ui; line.call(raid.words.bars[b].use); if not raid.open(): line.call(words.gear_later, Pal.CREAM); return _edge(v)
+			v.add_child(Kit.gap(0, 3)); line.call(w.gear_bonus % [int(GuildState.num.gear_every), num(float(GuildState.num.gear_times))], Pal.CREAM)
+			line.call(u.from_training % raid.lv[b]); if raid.past(b) > 0: line.call(u.from_past % raid.past(b))
+			if raid.worn(b) > 0: line.call(u.from_worn % raid.worn(b))
+			if raid.yours(b) > 0: line.call(u.from_you % raid.yours(b))
+			cost = raid.cost(b, c.n)
 		"perks":
 			var p := perks.perk(c.id); line.call(perks.says(p), Pal.CREAM); if not perks.full(p): line.call(w.perk % [perks.price(p), perks.left()])
-	if cost > r.bank: line.call(w.short % (Kit.cost(cost - r.bank) + " gold")); if cost - r.bank < r.rate() * 3600.0: line.call(w.wait % Game.span((cost - r.bank) / r.rate()))
+	if cost > r.bank: line.call(when(r, cost), Pal.GOLD_L)
 	return _edge(v)
+
+
+## When you can pay for something, or how much is missing if that takes long.
+static func when(r: Rules, cost: float) -> String:
+	var w: Dictionary = Shop.words.tip; var short := cost - r.bank; return w.wait % Game.span(ceilf(short / r.rate())) if r.rate() > 0.0 and short < r.rate() * 86400.0 else w.short % (Kit.cost(short) + " gold")
+
+
+## What to buy next: what the step you are on asks for, or else the business that earns its price back soonest. "" if there is nothing.
+func next(wanted: String) -> String:
+	if wanted == "crowbar" or wanted in RaidBits.ICONS or (wanted.length() > 1 and wanted.substr(1).is_valid_int()): return wanted
+	var k := int(r.best_buy().k); return "s%d" % k if k >= 0 else ""
 
 
 func _edge(v: Control) -> Control: return Kit.pad(v, 4, 4, 4, 6)

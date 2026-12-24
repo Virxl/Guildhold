@@ -1,3 +1,5 @@
+Note: this is the history of 0.5. There is no team any more, and guilds are called clans. CLANS.md replaces the parts of this file about raids, stars, members, the guild hall and prestige.
+
 # Version 0.5: Guildhold
 The user asked for: "think up a new theme that appeals to majority of peoples interests, make early game progression faster, and then scale it down later, however add a prestige system that rewards prestiges, we don't want prestiges to be something you can spam however." And: "use shop titans as an inspiration for what i want with the clan system, everyone has to chip in for upgrades etc that benefit everyone in the clan."
 Earlier wishes that still hold: relatively serious, very visually pleasing, little clutter, a really nice UI, a grid of upgrades like Melvor, plain realistic wording (no poetic or cute lines, no jokes), conventional menus, simple little characters with stickman faces, not overwhelming, somebody who hardly plays games sees at once what to do, raids are what you work towards, upgrades feel like upgrades, repetitive but rewarding. Never encourage leaving the game. Single player for now: the other members are played by the computer. Nothing online, nothing to pay for. No sleeping giants.
@@ -10,7 +12,7 @@ Look: a green valley late on a clear afternoon: blue sky, mountains, a castle fa
 | Was | Is |
 |---|---|
 | cash, $ | gold: "1.2k gold" in a sentence, a coin picture and "1.2k" on buttons. Kit.cash(x) gives "1.2k gold", Kit.cost(x) "1.2k" |
-| the gang, gang member | the guild, member |
+| the gang, gang member (the eleven) | the team, team member. "Guild" means real players only |
 | hideout | guild town, or town |
 | strongbox / crowbar / lucky clicks | treasure chest / Lockpick / Lucky clicks |
 | Guns, Tools, Horses (0, 1, 2) | Weapons, Magic, Armor |

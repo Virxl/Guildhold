@@ -1,10 +1,10 @@
 # Guildhold
 
-An idle game about a fantasy adventurers' guild. The old guild lost to the Black Dragon and broke up. Open its hall again, build up your guild town, find eleven members, and beat twelve bosses.
+A fantasy idle game built around clans. Rebuild a town, join or create a clan, and work together toward a big raid boss every week.
 
-![The upgrades page: cards for clicks, raid gear and businesses, below the guild town](docs/hideout.png)
+![The town and the upgrades](docs/hideout.png)
 
-**This is an early test version.** It is single player: the other members are played by the computer. Online guilds are planned for later.
+**This is an early test version.** It is offline for now: you are the only member of your clan, and there are no computer players in it. The clan system is built so that online play can be added later.
 
 ## Download and play
 
@@ -14,21 +14,38 @@ An idle game about a fantasy adventurers' guild. The old guild lost to the Black
 
 It needs 64-bit Windows 10 or 11.
 
-## What to do
+## What is in version 0.7
 
-- Click the treasure chest for your first gold, or hold the button down. Then buy a better lockpick: every click pays more. A sign at the top always says what to do next.
-- Everything you can buy is on one page, **Upgrades**: better clicks, raid gear, businesses, and later the perks you buy with prestige points. Every 10th level of a business and every 5th of the lockpick gives an extra ×1.5.
-- Open businesses to earn more, and meet the people who join your guild.
-- Open **Raid** and spend gold on Weapons, Magic and Armor. When all three bars are full, press Fight.
-- Each raid you win pays gold, raises your income for good and opens the way to the next boss. Go back to old bosses for a second and third star.
-- After your first raid, donate to the guild hall together with your members. Every level of its six buildings helps the whole guild.
-- When you have enough stars, prestige: your town starts over, and you earn several times as much for good.
-- Finish goals along the way and collect what they pay.
-- Pick a class: Ranger, Mage or Knight. Each is a little better at one thing, and you can change it at any time.
+- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so finding other clans needs online play, which isn't there yet.
+- **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. A raid that isn't finished in its week goes on.
+- **Clan tasks.** Three smaller tasks at a time that everybody works on together. Each one gives the clan a bonus, such as more raid damage or more income, and fills the weekly chest.
+- **Clan hall.** Everybody donates, and each building helps every member for good.
+- **Equipment and crafting.** Weapon, helmet, armor, boots, ring and amulet. The three highest tiers come only from raids.
+- **Collection log.** Shows what is still missing and where it comes from. Finished pages give rewards, and the hard ones give a lasting bonus.
+- **Prestige.** Asks for gold earned in all. Your gold, businesses and lockpick start over, and you earn several times as much for good.
 
-![The guild fights a boss](docs/raid.png)
+## How to play
 
-F11 switches full screen. Settings, "View" turns the game into a slim strip along the bottom of the desktop.
+1. Click the treasure chest for gold, or hold the button down. A sign at the top says what to do next.
+2. Buy a better lockpick and open businesses on **Upgrades**.
+3. Join a clan or create one, then start this week's raid: bring supplies and attack. You save up to 10 attacks, and one comes back every 10 minutes.
+4. Finish clan tasks for bonuses, and spend what you earn on raid training, equipment and the clan hall.
+5. Finish goals and collection log pages. Pick a class, Ranger, Mage or Knight, and change it at any time.
+
+![A clan fights the boss of the week](docs/raid.png)
+
+## Controls
+
+Click an icon to open a menu. Close it with X, Esc, the same icon or a click outside.
+
+| Key | What it does |
+|---|---|
+| Space | Does the next step |
+| 1 to 6 | Upgrades, Clan, Raid, Equipment, Goals, Settings |
+| E | Deal with a visitor on the road |
+| F11 | Full screen on or off |
+
+Settings, "View" turns the game into a slim strip along the bottom of the desktop.
 
 ## Report a problem
 

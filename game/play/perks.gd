@@ -4,6 +4,7 @@ class_name Perks extends Feature
 
 var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/perks.json"))
 var levels := {}                # perk id: how many levels you have
+var legend := -1                # how many raids you had won when you became a Legend: every one since is a point
 var worked := 0.0               # seconds spent at the yard since the last prestige
 var _wide := 0                  # stations at wide_level or higher
 var _deep := 0                  # stations at deep_level or higher, one bit each
@@ -13,17 +14,18 @@ func id() -> String: return "perks"
 
 
 func reset() -> void:
-	levels.clear(); worked = 0.0
+	levels.clear(); worked = 0.0; legend = 0
 	for p: Dictionary in data.perks: levels[p.id] = 0
 	apply(game.rules); _count()
 
 
-func to_dict() -> Dictionary: return {levels = levels, worked = worked, plan2 = game.rules.plan2, charges = game.rules.charges}
+func to_dict() -> Dictionary: return {levels = levels, worked = worked, legend = legend, plan2 = game.rules.plan2, charges = game.rules.charges}
 
 
 func from_dict(d: Dictionary) -> void:
 	reset(); var had: Dictionary = d.levels if d.get("levels") is Dictionary else {}; var r := game.rules
 	for p: Dictionary in data.perks: levels[p.id] = clampi(int(Game._n(had, p.id, 0)), 0, p.price.size())
+	legend = clampi(int(Game._n(d, "legend", mini(36, game.road.size()))), 0, game.road.size())        # before 0.6 every star after the 36th was a point, and every star was one raid
 	if left() < 0: for k: String in levels: levels[k] = 0        # prices have changed, or the save is damaged: all of it is yours to spend again
 	worked = maxf(0.0, Game._n(d, "worked", 0.0))
 	var two := int(Game._n(d, "plan2", 0)); r.plan2 = two if r.rank == 0 and r.renewals > 0 and two in [1, 2, 3] and two != r.plan else 0
@@ -38,7 +40,7 @@ func from_dict(d: Dictionary) -> void:
 func perk(id_: String) -> Dictionary:
 	for p: Dictionary in data.perks: if p.id == id_: return p
 	return {}
-func earned() -> int: return int(data.experience) * game.rules.renewals + int(data.points) * game.rules.rank + (maxi(0, game.stars_won() - Rules.STARS_FOR[-1]) if has("stars") else 0)
+func earned() -> int: return int(data.experience) * game.rules.renewals + int(data.points) * game.rules.rank + (maxi(0, game.road.size() - legend) if has("stars") else 0)
 func spent(line := "") -> int:
 	var n := 0
 	for p: Dictionary in data.perks: if line == "" or p.line == line: for i in int(levels[p.id]): n += int(p.price[i])
@@ -97,7 +99,9 @@ func _marks(r: Rules) -> Vector2i:
 
 
 func bought(k: int, n: int) -> void: if _count() or (game.rules.lv[k] == n and value("second") > 0.0): game.boosts()
-func rebuilt() -> void: worked = 0.0; apply(game.rules); _count()
+func rebuilt() -> void:
+	if game.rules.rank >= data.ranks.size() and legend == 0: legend = game.road.size()
+	worked = 0.0; apply(game.rules); _count()
 
 
 func fresh_left() -> float: return maxf(0.0, value("fresh") * 60.0 - worked)
@@ -125,7 +129,7 @@ func has(unlock: String, rank := -1) -> bool:
 ## What is done for you while you play.
 func _by_itself() -> void:
 	var r := game.rules
-	if r.charges >= 1.0 and game.crew > 0 and has("quests"): game.take_shifts()
+	if r.charges >= 1.0 and game.quests_open() and has("quests"): game.take_shifts()
 	if has("buyer"): for k in Rules.STATIONS: if r.lv[k] > 0 and r.price(k) <= r.bank * float(data.buyer_share): game.buy(k, 1)
 
 
@@ -162,6 +166,7 @@ func say_way_back(l: Label) -> void:
 func back_words(t: float) -> String: return data.words.back_far if t < 0.0 else data.words.back_now if t < 60.0 else data.words.back_one % about(t)
 static func about(s: float) -> String:
 	if s < 5400.0: var m := int(maxf(1.0, snappedf(s / 60.0, 5.0 if s > 600.0 else 1.0))); return "%d minute%s" % [m, "" if m == 1 else "s"]
+	if s >= 172800.0: return "%d days" % int(roundf(s / 86400.0))
 	return "%d hours" % int(roundf(s / 3600.0))
 
 

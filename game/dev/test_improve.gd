@@ -49,7 +49,7 @@ func _init() -> void:
 	for i in 3000: var q := g.rules.best_buy(); g.buy(q.k, q.n)
 	ok(g.rules.best == 19, "the suggested buy reaches the last business")
 	# moving: they go with the businesses
-	g = fresh(); f = of(g); yard(g, [100, 55, 25]); f.auto(); (g.feature("raid") as Raid).stars.assign([3, 1]); g.week_n = 2; ok(g.prestige() and f.rate_factor(1) == 1.0 and f.price_factor(1) == 1.0 and f.shift_factor() == 1.0 and g.rules._boost.count(1.0) == 20, "a new hideout starts without them")
+	g = fresh(); f = of(g); yard(g, [100, 55, 25]); f.auto(); g.rules.life = maxf(g.rules.life, Rules.RANK_GOLD[0]); ok(g.prestige() and f.rate_factor(1) == 1.0 and f.price_factor(1) == 1.0 and f.shift_factor() == 1.0 and g.rules._boost.count(1.0) == 20, "a new hideout starts without them")
 	# save and load
 	yard(g, [100, 55, 25]); f.auto(); g.save(); var h := load_(); ok(JSON.stringify(of(h).picks) == JSON.stringify(f.picks) and near(h.rules.rate(), g.rules.rate()) and near(h.rules.price(1), g.rules.price(1)), "saved and loaded with the same income")
 	h = edit(func(d: Dictionary) -> void: d.erase("play")); ok(of(h).picks[0][2] >= 0 and h.rules.lv[0] == 100 and h.rules.rate() > 0, "an older save gets them at once")

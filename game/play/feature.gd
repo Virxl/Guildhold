@@ -18,6 +18,11 @@ func rate_factor(_k: int) -> float: return 1.0
 func price_factor(_k: int) -> float: return 1.0
 ## Multiplies what one shift earns.
 func shift_factor() -> float: return 1.0
+## Multiplies what a click on the chest earns / how many materials quests bring.
+func click_factor() -> float: return 1.0
+func material_factor() -> float: return 1.0
+## Points this adds to one strength for raids: 0 attack, 1 magic, 2 defense. Read each time, so nothing has to be called when it changes.
+func raid_points(_bar: int) -> int: return 0
 
 # ---- what happens. All are called after the fact.
 ## Time has passed, up to a week at once. here is false for time spent away.
@@ -27,7 +32,7 @@ func shifts(_count: int) -> void: pass
 func rebuilt() -> void: pass
 ## Training for the raids was bought: many levels of bar 0 guns, 1 tools or 2 horses.
 func trained(_bar: int, _many: int) -> void: pass
-## A raid has just been started, which means it worked; e is its entry in game.road.
+## A boss has fallen and you had a part in it. e is its entry in game.road: {n, cash, first, part, drops}. Put what you found into e.drops as {id, n}; the page after the raid shows it.
 func raided(_e: Dictionary) -> void: pass
 
 # ---- the screen

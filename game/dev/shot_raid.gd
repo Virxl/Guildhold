@@ -1,25 +1,21 @@
 extends Node
-## Pictures of a game at three moments (early, middle, late) with every panel open, and of a whole raid: pic.sh shot_raid --save=user://shotraid.json [early|middle|late] [raid]
+## Pictures of the scene when a boss falls, and of the card after it: shot_raid.tscn -- --offscreen --save=user://shotraid.json [n=3] [crew=8] [--strip]. PNGs go to res://shots.
 var main: Node
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
-func snap(n: String) -> void: await wait(0.7); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/r_%s.png" % n)
+func snap(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/r_%s.png" % n); print("SHOT ", n)
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); var when: String = "middle"; for x: String in ["early", "middle", "late"]: if x in a: when = x
-	for f in ["user://shotraid.json", "user://shotraid.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+	var n := 3; var crew := 8; var path := "user://shotraid.json"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("n="): n = int(a.trim_prefix("n="))
+		if a.begins_with("crew="): crew = int(a.trim_prefix("crew="))
+		if a.begins_with("--save="): path = a.trim_prefix("--save=")
+	for e in ["", ".bak"]: if FileAccess.file_exists(path + e): DirAccess.remove_absolute(path + e)
 	DirAccess.make_dir_recursive_absolute("res://shots"); (load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); await wait(1.0)
-	var g: Game = main.game; var r := g.rules; var raid: Raid = g.feature("raid"); g.made = true; g.me.name = "Rowan"; g.me.role = 1; g.clicks = 40; g.shifts_worked = 3
-	match when:
-		"early": g.crew = 4; for k in 4: r.lv[k] = [22, 14, 9, 3][k]
-		"middle": g.crew = 11; for k in 7: r.lv[k] = [40, 38, 36, 30, 28, 20, 4][k]
-		"late": g.crew = 11; r.renewals = 6; r.insight = 90000; for k in 14: r.lv[k] = [120, 118, 110, 104, 98, 90, 82, 75, 66, 58, 50, 40, 25, 6][k]
-	r.rate(); var past: int = {early = 0, middle = 2, late = 8}[when]
-	for i in past: raid.stars.append([3, 3, 2, 2, 1, 2, 1, 1][i]); g.road.append({n = i, star = 1, cash = 1000.0, bags = 0, at = g.now() - 90000.0}); r.tools += 1
-	g.week_n = past; g.yard_high = r.best; for b in 3: raid.lv[b] = maxi(0, int(raid.need(past, b) * [0.9, 0.6, 0.75][b]) - raid.gang(b))
-	(g.feature("crew") as Crew).opened = true; (g.feature("crew") as Crew).settle(1.0); g.goal_step(); g.boosts(); r.bank = r.rate() * 400.0; r.charges = 2.4; main.world.set_yard(main._owned(), true); main._people(); main._week(); main.vista.set_road(g.road.size()); await wait(0.6)
-	if "raid" in a:
-		main._do("ready", null); main._do("raid", null); for i in 16: await wait(1.3); await snap("%s_raid_%02d" % [when, i])
-	else:
-		await snap(when + "_none")
-		for k: String in main.icons: if main.icons[k].visible: main._toggle(k); await snap("%s_%s" % [when, k])
-		main._toggle("company"); main.panels.open("class"); await snap(when + "_class"); main.panels.shut(); main._do("ready", null); await snap(when + "_ready")
-	print("DONE"); get_tree().quit()
+	var g: Game = main.game; g.made = true; g.me.name = "Rowan"; g.me.role = 1; g.clicks = 40; g.met.append("grown"); for q: Dictionary in g.first.goals: g.met.append(q.id)
+	for k in 7: g.rules.lv[k] = [40, 38, 36, 30, 28, 20, 4][k]
+	g.rules.best = 6; g.rules.rate(); main.world.set_yard(main._owned(), true); main._people(); var e := {n = n, star = 1, cash = 1.23e9, bags = 0, at = g.now(), first = true, part = 1.0, drops = [], roll = 5}; g.road.append(e); main._show_raid(e, false); var show_: RaidShow = main.world.show_; show_.rush = 0.0; await wait(0.8)
+	for t: float in [1.2, 2.8, 5.2, 7.0, 10.0, 13.75, 15.5, 19.2, 19.75, 21.2, 23.5]:
+		while show_.going and show_.clock < t: show_.advance(0.02)
+		await wait(0.1); await snap("%04.1f" % t)
+	for i in 3: if not show_.bags.is_empty(): e.bags += 1
+	show_.finish(); await wait(4.0); await snap("card"); print("DONE"); get_tree().quit()
