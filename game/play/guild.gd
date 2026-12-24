@@ -27,12 +27,16 @@ var _unread := [-1, 0]
 
 func id() -> String: return "guild"
 func reset() -> void:
-	link = LocalGuild.new(); link.me = _new_id(); waiting.clear(); muted.clear(); chat_seen = 0; log_seen = 0; top = 0.0; _clicks = -1; _lv = []; _level = 1; _sent = ""; _chat_of = ""; _made = -1; _met = -1; _more = 0.0; _look_at = 0.0; _can = []; _unread = [-1, 0]
+	link = LocalGuild.new() if OnlineGuild.address == "" else OnlineGuild.new(); link.me = _new_id(); if link is OnlineGuild: link.refused.connect(func(_op: String, cost: float) -> void: game.rules.bank += cost); link.told.connect(func(what: String, why: String) -> void: news.emit("told", {what = what, why = why}))
+	waiting.clear(); muted.clear(); chat_seen = 0; log_seen = 0; top = 0.0; _clicks = -1; _lv = []; _level = 1; _sent = ""; _chat_of = ""; _made = -1; _met = -1; _more = 0.0; _look_at = 0.0; _can = []; _unread = [-1, 0]
 static func _new_id() -> String: return "%08x%08x" % [randi(), int(Time.get_unix_time_from_system()) & 0xffffffff]
-func to_dict() -> Dictionary: return {me = link.me, guild = link.guild.to_dict() if link.guild else null, waiting = waiting, top = top, clicks = _clicks, seen = log_seen, muted = muted, chat = [_chat_of, chat_seen]}
+## The time of the clan: the server's, if it is online.
+func now() -> float: return link.now(game.now())
+func to_dict() -> Dictionary: return {me = link.me, link = link.extra(), guild = link.guild.to_dict() if link.guild else null, waiting = waiting, top = top, clicks = _clicks, seen = log_seen, muted = muted, chat = [_chat_of, chat_seen]}
 func from_dict(d: Dictionary) -> void:
 	reset(); if d.get("me") is String and d.me != "": link.me = d.me
 	link.guild = GuildState.from_dict(d.get("guild")); if link.guild and not link.has(): link.guild = null
+	link.from_extra(d.get("link"))
 	top = clampf(Game._n(d, "top", 0.0), 0.0, game.rules.life); _clicks = int(Game._n(d, "clicks", -1)); log_seen = int(Game._n(d, "seen", 0))
 	if d.get("waiting") is Array: for m: Variant in d.waiting: if m is Dictionary and (GuildState.data.goals.has(str(m.get("kind", ""))) or m.get("kind") == "chest") and waiting.size() < 100: waiting.append({kind = str(m.kind), minutes = clampf(Game._n(m, "minutes", 0.0), 0.0, 600.0), at = Game._n(m, "at", 0.0), coins = int(Game._n(m, "coins", 0)), mats = clampi(int(Game._n(m, "mats", 0)), 0, 1000)})
 	if d.get("muted") is Dictionary: for x: Variant in d.muted: if muted.size() < 200: muted[str(x)] = GuildState.clean(str(d.muted[x]))
@@ -48,20 +52,22 @@ func me() -> Dictionary: return link.guild.members[link.me] if link.has() else {
 func profile() -> Dictionary:
 	var m := game.me; var raid: Raid = game.feature("raid"); return {name = m.name if m.name != "" else "You", role = m.role, look = {skin = m.skin, hair = m.hair, tint = m.tint, hat = m.hat, beard = m.beard, cloak = m.cloak, flame = m.flame}, room = int(GuildState.num.hits_more) if (game.feature("perks") as Perks).has("sweep") else 0, power = raid.strengths(), worn = [raid.worn(0), raid.worn(1), raid.worn(2)], can = _can}
 func create(name_: String, colour: int, crest: int) -> bool:
-	if not open() or not link.create(profile(), name_, colour, crest, game.now()).ok: return false
+	if not open(): return false
+	answer = link.create(profile(), name_, colour, crest, game.now()); if not answer.ok: return false
 	_clicks = game.clicks; _look(); return true
 
 
 ## Everything you ask goes through here: what GuildState.OPS has, with the same names. While you are in no clan "join", "ask", "cancel" and "refuse" take the id of one, and "invite" takes a name.
 func act(op: String, a := {}) -> Dictionary:
-	var x := str(a.get("id", "")); var now := game.now(); var out: Dictionary
+	var x := str(a.get("id", "")); var at := now(); var out: Dictionary
 	match op:
-		"join": out = link.join(x, profile(), now)
-		"ask": out = link.ask(x, profile(), now)
-		"cancel": out = link.cancel(x, now)
-		"refuse": out = link.refuse(x, now)
-		"invite": out = link.invite(GuildState.clean(str(a.get("name", ""))), now) if GuildState.clean(str(a.get("name", ""))) != "" else GuildState._no("no_name")
-		_: out = link.send(op, a, now)
+		"join": out = link.join(x, profile(), at)
+		"ask": out = link.ask(x, profile(), at)
+		"cancel": out = link.cancel(x, at)
+		"refuse": out = link.refuse(x, at)
+		"invite": out = link.invite(GuildState.clean(str(a.get("name", ""))), at) if GuildState.clean(str(a.get("name", ""))) != "" else GuildState._no("no_name")
+		"move": out = link.move(profile())
+		_: out = link.send(op, a, at)
 	answer = out; if op == "join" and out.ok: _clicks = game.clicks
 	if out.ok: _look(); settle()
 	return out
@@ -81,7 +87,7 @@ func _look(tell := true) -> void:
 ## Take what waits for you in the clan, and turn it into gold and materials.
 func settle() -> void:
 	var g := state(); if g == null or g.mail.get(link.me, []).is_empty(): return
-	for m: Dictionary in link.send("take", {}, game.now()).get("mail", []):
+	for m: Dictionary in link.send("take", {}, now()).get("mail", []):
 		match m.what:
 			"goal": waiting.append({kind = m.kind, minutes = m.minutes, at = m.at, coins = int(m.coins), mats = 0}); news.emit("goal", m.kind)
 			"quarter": var raid: Raid = game.feature("raid"); var x := raid.gold(float(m.minutes)); game.rules._credit(x); news.emit("quarter", {n = int(m.n), gold = x, left = g.raid.hp / g.raid.most if not g.raid.is_empty() else 0.0})
@@ -103,7 +109,7 @@ func collect() -> float:
 	waiting.clear(); game.rules._credit(sum); return sum
 func coins() -> int: return int(me().coins) if has() else 0
 ## The share your income is higher now, thanks to a clan task. rate_factor() counts it already.
-func bonus_income() -> float: return state().bonus_income(game.now()) if has() else 0.0
+func bonus_income() -> float: return state().bonus_income(now()) if has() else 0.0
 func chests() -> int: return state().chests(link.me) if has() else 0
 func income() -> float: return maxf(maxf(top, game.rules.rate()), float((game.feature("goals") as Goals).top.rate))
 
@@ -134,17 +140,17 @@ func bought(_k: int, n: int) -> void: if has(): act("progress", {kind = "upgrade
 func passed(_seconds: float, _here: bool) -> void:
 	top = maxf(top, game.rules.rate()); if not has(): return
 	if _clicks < 0 or _clicks > game.clicks: _clicks = game.clicks
-	if game.clicks > _clicks: var n := game.clicks - _clicks; _clicks = game.clicks; link.send("progress", {kind = "click", n = n}, game.now())
+	if game.clicks > _clicks: var n := game.clicks - _clicks; _clicks = game.clicks; link.send("progress", {kind = "click", n = n}, now())
 	if absf(game.now() - _look_at) >= 1.0: _look_at = game.now(); _tell()
-	state().tick(game.now()); settle(); _look(); var more := bonus_income(); if more != _more: _more = more; game.boosts()
+	link.tick(now()); settle(); _look(); var more := bonus_income(); if more != _more: _more = more; game.boosts()
 ## What you have crafted and which goals you have finished counts for the tasks, and the others see who you are.
 func _tell() -> void:
 	var a: Armory = game.feature("armory"); var goals: Goals = game.feature("goals"); var made := a.own.keys().filter(func(x: String) -> bool: return a.crafted(x)).size(); var met := 0; for t: Dictionary in goals.tracks: met += int(goals.had.get(t.id, 0))
-	for q: Array in [["craft", _made, made], ["goal", _met, met]]: if q[1] >= 0 and q[2] > q[1]: link.send("progress", {kind = q[0], n = q[2] - q[1]}, game.now())
+	for q: Array in [["craft", _made, made], ["goal", _met, met]]: if q[1] >= 0 and q[2] > q[1]: link.send("progress", {kind = q[0], n = q[2] - q[1]}, now())
 	_made = made; _met = met; _can = []
 	if Armory.all.any(func(x: Dictionary) -> bool: return a.crafted(x.id) and not a.owned(x.id) and x.needs.keys().all(func(m: String) -> bool: return a.count(m) >= int(x.needs[m]) or (Armory.mats[m].has("opens") and a.opened(m) and a.count(m) * 3 >= int(x.needs[m])))): _can.append("craft")
 	if goals.open() and goals.tracks.any(func(t: Dictionary) -> bool: return goals.shown(t) and not goals.over(t)): _can.append("goal")
-	var p := profile(); var key := str(p); if key != _sent: _sent = key; link.send("profile", p, game.now())
+	var p := profile(); var key := str(p); if key != _sent: _sent = key; link.send("profile", p, now())
 
 
 func rate_factor(_k: int) -> float: return state().level_factor() * (1.0 + _more) if has() else 1.0

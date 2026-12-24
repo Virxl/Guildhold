@@ -1,0 +1,5 @@
+#!/bin/sh
+# Every night, from cron: a copy of all clans and players. The last 14 are kept.
+set -e; mkdir -p /var/backups/guildhold; cd /var/lib/guildhold
+tar czf "/var/backups/guildhold/clans-$(date +%Y%m%d).tar.gz" clans
+ls -1t /var/backups/guildhold/clans-*.tar.gz | tail -n +15 | xargs -r rm --

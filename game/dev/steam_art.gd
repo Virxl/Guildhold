@@ -20,6 +20,7 @@ func _ready() -> void:
 	await _fight("main_capsule", Vector2i(1232, 706), 5, Vector3(990, 664, 4.1), [92, 660, 7.4, 172, 4], [Vector2(400, 150), 748], 0.35)
 	await _fight("vertical_capsule", Vector2i(748, 896), 5, Vector3(430, 716, 4.0), [96, 866, 7.6, 184, 4], [Vector2(374, 122), 704], 0.4)
 	await _fight("library_capsule", Vector2i(600, 900), 5, Vector3(342, 712, 3.3), [78, 868, 6.6, 146, 4], [Vector2(300, 124), 570], 0.4)
+	await _fight("trailer_back", Vector2i(1920, 1080), 5, Vector3(1500, 1010, 5.2), [120, 1006, 8.0, 212, 4], [], 0.35)
 	await _town("library_hero", Vector2i(3840, 1240), Rect2(130, 262, 1160, 374.6), 5, false)
 	await _town("page_background", Vector2i(1438, 810), Rect2(0, 0, 1280, 721), 5, true)
 	if _want("app_icon"): var v := _view(Vector2i(184, 184)); v.add_child(_rect(Vector2(184, 184), Color("16224a"))); _pic(v, shield, Rect2(5, 5, 174, 174)); await _save(v, "app_icon", true)

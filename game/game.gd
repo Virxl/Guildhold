@@ -335,7 +335,7 @@ func save() -> bool:
 	if primary_ok and DirAccess.copy_absolute(path, path + ".bak") != OK: push_warning("Could not keep a backup"); return false
 	primary_ok = false
 	if DirAccess.rename_absolute(tmp, path) != OK: push_warning("Could not replace the save"); return false
-	primary_ok = true; return true
+	primary_ok = true; (feature("guild") as Guild).link.saved(); return true
 
 
 func load_save() -> bool:

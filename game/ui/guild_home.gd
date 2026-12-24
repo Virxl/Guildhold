@@ -34,7 +34,7 @@ static func lead(p: GuildPage, kind: String) -> void:
 class RaidBlock extends Control:
 	var page: GuildPage; var raid: Raid; var was := ""; var bars: Array = []; var line: Label; var gave: Label; var left: Label; var boost: Label; var go: Button; var blood: Blood; var high := 0.0; var wide := 0.0
 	func _init(p: GuildPage, z: Vector2) -> void: page = p; raid = p.game.feature("raid"); wide = z.x; high = floorf(z.y); custom_minimum_size = Vector2(z.x, high); clip_contents = true; mouse_filter = MOUSE_FILTER_PASS
-	func _phase(g: GuildState) -> String: return str(g.raid.stage) if not g.raid.is_empty() else "wait" if g.next_raid(page.game.now()) > 0.0 else "pick"
+	func _phase(g: GuildState) -> String: return str(g.raid.stage) if not g.raid.is_empty() else "wait" if g.next_raid(page.guild.now()) > 0.0 else "pick"
 	func _build(g: GuildState, how: String) -> void:
 		for c in get_children(): remove_child(c); c.queue_free()
 		bars.clear(); blood = null; var u := page.u; var n := int(g.last_raid.get("n", 0)) if how == "wait" else raid.target(); var tight := high < 190.0; var w := page.game.week_info(n); var foot := {prepare = 38.0, fight = 38.0}.get(how, 0.0) as float
@@ -50,7 +50,7 @@ class RaidBlock extends Control:
 		var rim := Control.new(); rim.set_anchors_preset(PRESET_FULL_RECT); rim.mouse_filter = MOUSE_FILTER_IGNORE; add_child(rim); rim.draw.connect(func() -> void: var s := Kit.flat(Color(0, 0, 0, 0), 8, Color("8c7641")); s.draw_center = false; rim.draw_style_box(s, Rect2(Vector2.ZERO, rim.size)))
 	func refresh(first := false) -> void:
 		var g := page.guild.state(); var how := _phase(g); var key := str([how, g.raid.get("n", raid.target()), g.officer(page.me()), RaidBits.people(raid).size()]); var fresh := key != was; if fresh: was = key; _build(g, how)
-		var u := page.u; var now := page.game.now(); var x := ""; var mine := g.gave(page.me()); var full: bool = high >= 170.0
+		var u := page.u; var now := page.guild.now(); var x := ""; var mine := g.gave(page.me()); var full: bool = high >= 170.0
 		match how:
 			"pick": x = u.raid_pick if g.officer(page.me()) else u.raid_pick_wait
 			"wait": x = u.raid_won_sub % Perks.about(g.next_raid(now)); mine = g.last_raid.get("gave", {}).get(page.me(), mine)
@@ -85,7 +85,7 @@ class Task extends PanelContainer:
 		var p := tab.page; var s := p.guild.state(); if i >= s.goals.size(): return
 		var g: Dictionary = s.goals[i]; var fresh: bool = g.kind != kind; if fresh: _build(g)
 		var u := tab.u; var done: bool = g.done > 0.0; var due := done and p.guild.waiting.any(func(m: Dictionary) -> bool: return m.kind == kind and absf(float(m.at) - float(g.done)) < 2.0); GuildBits.say(gold, Kit.num(p.guild.goal_gold())); pays.visible = due; over.visible = not due and (done or go.text == ""); go.visible = not done and go.text != ""
-		if done and not due: GuildBits.say(over, u.goal_next % Game.span(ceilf(maxf(0.0, float(GuildState.num.goal_rest) - (p.game.now() - float(g.done))))))
+		if done and not due: GuildBits.say(over, u.goal_next % Game.span(ceilf(maxf(0.0, float(GuildState.num.goal_rest) - (p.guild.now() - float(g.done))))))
 		elif not done: GuildBits.say(over, "")
 		if version == s.version and not fresh and not first: return
 		version = s.version; var n := float(g.need); var mine := int(g.by.get(p.me(), 0)); var all := GuildState.total(g.by); GuildBits.say(says, GuildState.data.goals[kind].says % int(n) if not done else str(u.goal_done)); bar.put(mine / n, (all - mine) / n, u.of % [all, int(n)], fresh or first or not p.motion()); var num := GuildState.num; var k: String = g.bonus; GuildBits.say(token, "%d" % (int(num.coins.goal) + (int(num.bonus.coins) if k == "coins" else 0)))
@@ -113,7 +113,7 @@ class Notice extends PanelContainer:
 	func refresh() -> void:
 		var g := page.guild.state(); var may := g.officer(page.me()); if not may: writing = false
 		var key := str([g.notice, may, writing]); if key != was and not (writing and was != "-" and field and is_instance_valid(field)): was = key; _build(g, may)
-		if by: GuildBits.say(by, page.u.notice_by % [g.notice.name, GuildBits.ago(g.notice.at, page.game.now()).to_lower()])
+		if by: GuildBits.say(by, page.u.notice_by % [g.notice.name, GuildBits.ago(g.notice.at, page.guild.now()).to_lower()])
 
 
 ## The weekly chest: a bar with a chest at each step.

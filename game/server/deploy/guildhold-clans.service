@@ -1,0 +1,23 @@
+[Unit]
+Description=Guildhold clan server
+After=network.target
+
+[Service]
+User=guildhold
+WorkingDirectory=/opt/guildhold/server
+Environment=HOME=/var/lib/guildhold
+ExecStart=/opt/guildhold/godot --headless --path /opt/guildhold/server --script res://server/main.gd -- port=8420 data=/var/lib/guildhold/clans
+# the file "stop" makes it save and end; systemd waits for that
+ExecStop=/bin/sh -c 'touch /var/lib/guildhold/clans/stop; while kill -0 $MAINPID 2>/dev/null; do sleep 0.2; done'
+TimeoutStopSec=20
+Restart=always
+RestartSec=3
+MemoryMax=700M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/guildhold /opt/guildhold/server
+
+[Install]
+WantedBy=multi-user.target

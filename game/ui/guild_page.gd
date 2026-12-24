@@ -39,15 +39,16 @@ func _close(to: Control) -> void: var x := Kit.Icon.new("close", "Close"); x.siz
 
 
 func _saved(what: Dictionary) -> void:
-	if not had: panels.wants.emit("found", [what.name, what.colour, what.crest]); refresh(); return
+	if not had: guild.answer = {}; panels.wants.emit("found", [what.name, what.colour, what.crest]); refresh(); if not guild.has() and guild.answer.has("why"): tell(GuildState.data.why[guild.answer.why], guild.answer.why == "wait")
+	if not had or guild.answer.has("why"): return
 	editing = false; panels.wants.emit("guild", ["edit", what]); _build()
 
 
 ## Ask the clan for something. Says in a line why not, if it does not work.
 func ask(op: String, a := {}) -> bool:
 	guild.answer = {}; panels.wants.emit("guild", [op, a]); var out := guild.answer; if out.is_empty(): return false
-	if not out.ok: tell(str(GuildState.data.why.get(out.why, GuildState.data.why.unknown)), false)
-	return out.ok
+	if not out.ok: tell(str(GuildState.data.why.get(out.why, GuildState.data.why.unknown)), out.why == "wait")
+	return out.ok or (out.why == "wait" and op == "invite")        # the answer comes in a moment: _news
 ## A short line beside the tabs, for a few seconds.
 func tell(s: String, good := true) -> void: if is_instance_valid(told): told.text = s; told.add_theme_color_override("font_color", Pal.GOOD if good else GuildBits.BAD); told_for = Time.get_ticks_msec() + 5000
 
@@ -77,6 +78,7 @@ func refresh(first := false) -> void:
 	if guild.has() != had: editing = false; tab = ""; _build(); return
 	if editing or bar == null: return
 	if told_for > 0 and Time.get_ticks_msec() > told_for: told_for = 0; told.text = ""
+	if told_for == 0 and guild.link is OnlineGuild: var on := guild.link as OnlineGuild; var s: String = "" if not on.remote or on.there else GuildState.data.why[on.why] if GuildState.data.why.has(on.why) else u.lost; if told.text != s: told.text = s; told.add_theme_color_override("font_color", GuildBits.BAD)
 	if not body is GuildForm: body.call("refresh", first)
 	if not had: (words.find as GuildBits.Tab).put(tab != "find" and not guild.link.invitations().is_empty()); return
 	head.refresh(first); GuildBits.say(purse, Kit.num(guild.coins()))
@@ -85,9 +87,10 @@ func refresh(first := false) -> void:
 
 
 func _news(what: String, arg: Variant) -> void:
-	if not is_inside_tree() or is_queued_for_deletion() or head == null: return
+	if not is_inside_tree() or is_queued_for_deletion() or (head == null and what != "told"): return
 	match what:
 		"level": refresh()
+		"told": if arg.why != "" or u.done.has(arg.what): tell(u.done[arg.what] if arg.why == "" else str(GuildState.data.why.get(arg.why, GuildState.data.why.unknown)), arg.why == "")
 		"chest": tell(u.chest_got % [Kit.cash(arg.gold), arg.mats, Armory.name_of(arg.mat).to_lower(), arg.coins])
 		"shop": tell(u.shop_got[arg.id] % ([arg.mats, Armory.name_of(arg.mat).to_lower()] if arg.id == "materials" else [Kit.num(arg.gold)]))
 
@@ -107,7 +110,7 @@ class Head extends PanelContainer:
 		up = Up.new(); add_child(up)
 	func _line() -> ColorRect: var r := ColorRect.new(); r.color = Color(Pal.LINE, 0.8); r.custom_minimum_size = Vector2(1, 44); r.mouse_filter = MOUSE_FILTER_IGNORE; r.size_flags_vertical = SIZE_SHRINK_CENTER; return r
 	func refresh(first := false) -> void:
-		var g := page.guild.state(); var more := g.bonus_income(page.game.now()); var left := g.income_until - page.game.now(); GuildBits.say(for_, page.u.level_more % [roundi(more * 100.0), Game.span(ceilf(left / 60.0) * 60.0)] if more > 0.0 else page.u.level_for if g.level() > 1 else page.u.level_first); for_.add_theme_color_override("font_color", Pal.GOOD if more > 0.0 else Pal.MUTED); if g.version == version and not first: return
+		var g := page.guild.state(); var more := g.bonus_income(page.guild.now()); var left := g.income_until - page.guild.now(); GuildBits.say(for_, page.u.level_more % [roundi(more * 100.0), Game.span(ceilf(left / 60.0) * 60.0)] if more > 0.0 else page.u.level_for if g.level() > 1 else page.u.level_first); for_.add_theme_color_override("font_color", Pal.GOOD if more > 0.0 else Pal.MUTED); if g.version == version and not first: return
 		version = g.version; var u := page.u; var l := g.level(); var top := l >= int(GuildState.num.level_most); banner.put(g.colour, g.crest, g.pattern); GuildBits.say(name_, g.name); name_.tooltip_text = g.name; GuildBits.say(level, u.level % l); bar.put(g.level_share(), first); GuildBits.say(renown, u.renown_top if top else u.renown % [g.renown - GuildState.renown_for(l), GuildState.renown_for(l + 1) - GuildState.renown_for(l)])
 		GuildBits.say(gives, u.level_gives % percent(maxi(l, 2))); gives.add_theme_color_override("font_color", Pal.GOOD if l > 1 else Pal.CREAM); edit.visible = g.leads(page.guild.link.me); GuildBits.say(many, u.count_short % [g.members.size(), g.room()])
 		var n := next_boss(g); if n == pic_n: return

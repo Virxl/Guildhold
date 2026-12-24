@@ -14,7 +14,7 @@ func setup(p: GuildPage, room: Vector2) -> void:
 func look() -> void: found = link.search(GuildState.clean(field.text)); was = ""; if is_inside_tree(): refresh()
 func _more() -> void: if is_inside_tree() and not is_queued_for_deletion(): look.call_deferred()
 func refresh(_first := false) -> void:
-	var calls := link.invitations(); var mine := link.requests(); var s := str([found, calls, mine]); if s == was: return
+	var calls := link.invitations(); var mine := link.requests(); var s := str([found, calls, mine, link.online()]); if s == was: return
 	was = s; for v: Control in [hold, side]: for c in v.get_children(): v.remove_child(c); c.queue_free()
 	if found.is_empty(): _none()
 	else:
@@ -26,7 +26,7 @@ func refresh(_first := false) -> void:
 ## Nothing to show: why, and what you can do now.
 func _none() -> void:
 	var wall := GuildForm.Wall.new(Vector2(10, 10)); wall.size_flags_vertical = SIZE_EXPAND_FILL; hold.add_child(wall); var v := Kit.col(8); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_and_offsets_preset(PRESET_FULL_RECT); v.offset_left = 30; v.offset_right = -30; wall.add_child(v); var on := link.online(); var g := page.game.me; var tall := z.y < 430.0
-	v.add_child(GuildCrest.new(Vector2(70, 100) if tall else Vector2(104, 150), GuildCrest.COLOURS[0], [2, 3, 0][clampi(g.role, 0, 2)], page.motion())); v.add_child(Kit.gap(0, 2)); v.add_child(PageBits.centred(RaidBits.shade(Kit.text(u.find_none if on else u.find_offline_title, 26, Pal.CREAM, "serif")))); if not on: v.add_child(PageBits.centred(RaidBits.shade(Kit.wrap(u.find_offline, 16)))); v.add_child(PageBits.centred(RaidBits.shade(Kit.wrap(u.find_offline_sub, 15, Pal.MUTED))))
+	v.add_child(GuildCrest.new(Vector2(70, 100) if tall else Vector2(104, 150), GuildCrest.COLOURS[0], [2, 3, 0][clampi(g.role, 0, 2)], page.motion())); v.add_child(Kit.gap(0, 2)); v.add_child(PageBits.centred(RaidBits.shade(Kit.text(u.find_none if on else u.find_lost_title if link is OnlineGuild else u.find_offline_title, 26, Pal.CREAM, "serif")))); if not on: v.add_child(PageBits.centred(RaidBits.shade(Kit.wrap(u.find_lost if link is OnlineGuild else u.find_offline, 16)))); v.add_child(PageBits.centred(RaidBits.shade(Kit.wrap(u.find_offline_sub, 15, Pal.MUTED))))
 	v.add_child(Kit.gap(0, 6)); var b := Kit.button(u.find_create, "go", 18); b.custom_minimum_size = Vector2(260, 48); b.size_flags_horizontal = SIZE_SHRINK_CENTER; b.pressed.connect(page.turn.bind("create")); v.add_child(b)
 
 

@@ -562,6 +562,7 @@ func _process(d: float) -> void:
 	if front or (big and not inside): return
 	if absf(game.now() - game.last_seen) > 60.0: _returned(game.advance(game.now()))        # the PC slept, or its clock was changed. Not a visit: nobody touched anything
 	else: game.advance(game.now())
+	(game.feature("guild") as Guild).link.poll((game.feature("guild") as Guild).profile)
 	if not big: (pic.material as ShaderMaterial).set_shader_parameter("fade", 0.12 if not watching.is_empty() else 0.36)
 	var r := game.rules; var b := r.bank
 	shown = b if absf(b - shown) < maxf(1.0, b * 0.001) else lerpf(shown, b, 1.0 - exp(-d * 9.0)); supplies.text = Kit.num(floorf(shown) if shown < 1000 else shown); slow += d; saved += d
@@ -970,4 +971,5 @@ func _save() -> void:
 var asked := false
 func _quit() -> void:
 	if game and not front and (inside or not big) and not game.save() and not asked: asked = true; OS.alert(game.first.ui.not_saved, NAME); return        # a second try closes all the same
+	if game and not front: (game.feature("guild") as Guild).link.close()
 	get_tree().quit()

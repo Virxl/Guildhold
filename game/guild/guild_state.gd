@@ -310,7 +310,7 @@ func _hit(who: String, a: Dictionary, now: float) -> Dictionary:
 	var h := hits(who, now); if h < 1.0: return _no("no_hits")
 	if not a.get("gear") is Array or a.gear.size() != BARS: return _no("unknown")
 	h = _back(who, now); if h < 1.0: members[who].extra = int(members[who].extra) - 1
-	members[who].hits = h - 1.0 if h >= 1.0 else h; members[who].hits_at = now; var lucky := rng.randf() < float(num.critical); var x := minf(maxf(1.0, damage(a.gear) * (float(num.critical_times) if lucky else 1.0)), float(raid.hp))
+	members[who].hits = h - 1.0 if h >= 1.0 else h; members[who].hits_at = now; var lucky := (rng.randf() if str(a.get("rid", "")) == "" else (str(a.rid).hash() % 10007) / 10007.0) < float(num.critical); var x := minf(maxf(1.0, damage(a.gear) * (float(num.critical_times) if lucky else 1.0)), float(raid.hp))
 	raid.hp = maxf(0.0, float(raid.hp) - x); if raid.hp < float(raid.most) * 1e-9: raid.hp = 0.0
 	raid.damage[who] = float(raid.damage.get(who, 0.0)) + x; raid.hits[who] = int(raid.hits.get(who, 0)) + 1; _earn(who, "hit"); _note(who, "hit", raid.n, 1, now); _count("hit", who, 1, now)
 	var out := {ok = true, damage = x, critical = lucky, won = false}
@@ -482,7 +482,11 @@ func _title(who: String, a: Dictionary, _now: float) -> Dictionary:
 func _send(to: Array, m: Dictionary) -> void:
 	m.merge({n = 0, kind = "", minutes = 0.0, damage = {}, hits = {}, supplies = {}, coins = 0, mats = 0, late = false, roll = rng.randi() & 0x7fffffff})        # roll: what each finds is decided here, not by their own game
 	for x: String in to: if mail.has(x): mail[x].append(m.duplicate(true)); if mail[x].size() > int(num.mail): mail[x].pop_front()
-func _take(who: String, _a: Dictionary, _now: float) -> Dictionary: var out: Array = mail[who]; mail[who] = []; return {ok = true, mail = out}
+## All of it, or only what has one of these rolls: an online game says which it has in its save.
+func _take(who: String, a: Dictionary, _now: float) -> Dictionary:
+	var out: Array = mail[who]; mail[who] = []; if not a.get("rolls") is Array: return {ok = true, mail = out}
+	var got := {}; for r: Variant in a.rolls: got[int(_n(r))] = true
+	mail[who] = out.filter(func(m: Dictionary) -> bool: return not got.has(int(m.roll))); return {ok = true}
 
 
 ## Time passes: a new week, and new tasks in the place of those that are done.

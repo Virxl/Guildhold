@@ -15,7 +15,7 @@ func setup(p: GuildPage, z: Vector2) -> void:
 ## What the rows are built from: anything else only changes words in them.
 func _shape() -> String:
 	var g := guild.state(); var a := []; for x: String in _sorted(): var m: Dictionary = g.members[x]; a.append([x, m.name, m.rank, m.role, m.look, m.title])
-	return str([a, g.asked.keys(), opened, inviting, g.members[me].rank])
+	return str([a, g.asked.keys(), opened, inviting, g.members[me].rank, guild.link.online(), guild.link.can_move()])
 ## Who has done most this week stands first.
 func _sorted() -> Array:
 	var g := guild.state(); var all: Array = g.members.keys(); all.sort_custom(func(a: String, b: String) -> bool:
@@ -25,7 +25,7 @@ func _sorted() -> Array:
 
 
 func refresh(first := false) -> void:
-	var g := guild.state(); var at := int(page.game.now() / 20.0); if g.version == version and at == minute and not first: return
+	var g := guild.state(); var at := int(page.guild.now() / 20.0) * 2 + int(guild.link.online()); if g.version == version and at == minute and not first: return
 	version = g.version; minute = at; if not g.members.has(opened): opened = me
 	var s := _shape(); if s != was or first: was = s; _build()
 	for x: String in rows: if g.members.has(x): (rows[x] as Row).refresh(g.members[x])
@@ -38,7 +38,7 @@ func _build() -> void:
 	rows.clear(); var h := Kit.row(8); h.custom_minimum_size.y = 34; left.add_child(h); h.add_child(GuildBits.middle(Kit.text(u.count % [g.members.size(), g.room()], 16, Pal.CREAM, "bold"))); h.add_child(Kit.push())
 	if inviting:
 		var f := GuildBits.field(int(GuildState.num.name_length), u.invite_hint, 15, 34.0); f.custom_minimum_size.x = 200; f.size_flags_horizontal = SIZE_SHRINK_END; h.add_child(f); var no := Kit.button(u.cancel, "soft", 14); no.pressed.connect(_invite.bind(false)); h.add_child(no); var b := Kit.button(u.invite_go, "go", 14); h.add_child(b)
-		var send := func(_s := "") -> void: if page.ask("invite", {name = f.text}): page.tell(u.invite_done % GuildState.clean(f.text)); _invite(false)
+		var send := func(_s := "") -> void: if page.ask("invite", {name = f.text}): _invite(false); if guild.answer.ok: page.tell(u.invite_done % GuildState.clean(f.text))
 		b.pressed.connect(send); f.text_submitted.connect(send); f.grab_focus.call_deferred()
 	elif g.officer(me): var b := Kit.button(u.invite, "soft", 14); b.custom_minimum_size.y = 34; b.pressed.connect(_invite.bind(true)); h.add_child(b)
 	h = Kit.row(0); left.add_child(Kit.pad(h, 12, 0, 22, 0)); h.add_child(GuildBits.wide(Kit.text(u.cols.member, 14, Pal.FAINT))); for k in COLS: var l := _cell(u.cols[k], Pal.FAINT); l.mouse_filter = MOUSE_FILTER_PASS; l.tooltip_text = u.cols_tip[k]; h.add_child(l)
@@ -54,7 +54,9 @@ func _cell(s: String, c := Pal.CREAM) -> Label: var l := RaidBits.short(Kit.text
 
 ## What there will be to do together.
 func _alone() -> void:
-	var side := Kit.col(0); var box := GuildBits.pane(side, 20, 14); box.size_flags_vertical = SIZE_EXPAND_FILL; left.add_child(box); side.add_child(Kit.text(u.alone, 20, Pal.CREAM, "serif")); side.add_child(Kit.wrap(u.alone_sub, 15, Pal.CREAM)); side.add_child(PageBits.down()); var th := Vector2(68, 50) if room.y < 460.0 else Vector2(104, 77)
+	var side := Kit.col(0); var box := GuildBits.pane(side, 20, 14); box.size_flags_vertical = SIZE_EXPAND_FILL; left.add_child(box); side.add_child(Kit.text(u.alone, 20, Pal.CREAM, "serif")); side.add_child(Kit.wrap(u.move_sub if guild.link.can_move() else u.alone_on if guild.link.online() else u.alone_sub, 15, Pal.CREAM))
+	if guild.link.can_move(): side.add_child(Kit.gap(0, 8)); var b := Kit.button(u.move, "go", 16); b.custom_minimum_size.y = 44; b.pressed.connect(func() -> void: page.ask("move")); side.add_child(b)
+	side.add_child(PageBits.down()); var th := Vector2(68, 50) if room.y < 460.0 else Vector2(104, 77)
 	for e: Array in u.alone_list: var r := Kit.row(14); var t := Thumb.new(e[0], th); t.radius = 5.0; t.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(t); var c := GuildBits.pair(Kit.text(e[1], 16, Pal.CREAM, "bold"), Kit.wrap(e[2], 14, Pal.MUTED)); r.add_child(GuildBits.wide(c)); side.add_child(r); side.add_child(PageBits.down())
 
 
@@ -92,7 +94,7 @@ class Row extends Button:
 		PageBits.through(h); pressed.connect(of.open_.bind(x))
 	func refresh(m: Dictionary) -> void:
 		GuildBits.say(cells[0], GuildMembers.number(int(m.week_points))); GuildBits.say(cells[1], GuildMembers.number(int(m.points))); var d := float(tab.guild.state().last_raid.get("gave", {}).get(id, {}).get("damage", 0.0)); GuildBits.say(cells[2], Kit.num(d) if d > 0.0 else "–")
-		GuildBits.say(last, "·  " + GuildBits.seen(m, id == tab.me, tab.page.game.now())); last.add_theme_color_override("font_color", Pal.GOOD if last.text.ends_with(tab.u.seen_now) else Pal.FAINT)
+		GuildBits.say(last, "·  " + GuildBits.seen(m, id == tab.me, tab.page.guild.now())); last.add_theme_color_override("font_color", Pal.GOOD if last.text.ends_with(tab.u.seen_now) else Pal.FAINT)
 
 
 ## Who somebody is, what they wear and have given, and what you may do about them.

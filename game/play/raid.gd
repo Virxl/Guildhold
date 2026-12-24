@@ -49,7 +49,7 @@ func open() -> bool: return guild().open()
 func phase() -> String:
 	var g := state(); return "none" if g == null else "pick" if g.raid.is_empty() else str(g.raid.stage)
 ## Seconds until the clan can start the raid of the next week. 0 if it can start one now.
-func next_start() -> float: return maxf(0.0, state().next_raid(game.now())) if phase() == "pick" else 0.0
+func next_start() -> float: return maxf(0.0, state().next_raid(guild().now())) if phase() == "pick" else 0.0
 ## A raid can be picked and started.
 func due() -> bool: return phase() == "pick" and next_start() <= 0.0
 func beaten(n: int) -> bool: return game.road.any(func(e: Dictionary) -> bool: return int(e.n) % GuildState.bosses() == n)
@@ -80,15 +80,15 @@ func can_supply(b: int) -> bool: return not supply_full(b) and game.rules.bank >
 func supply(b: int) -> bool:
 	if b < 0 or b >= BARS or not can_supply(b): return false
 	var p := supply_price(b); if not guild().act("supply", {b = b}).ok: return false
-	game.rules.bank -= p; heat[b] = minf(200.0, heat[b] + 1.0); return true
+	game.rules.bank -= p; guild().link.paid(p); heat[b] = minf(200.0, heat[b] + 1.0); return true
 
 
 # ---- attacks
 
-func hits() -> int: return int(state().hits(guild().link.me, game.now()) + 1e-6) if guild().has() else 0
+func hits() -> int: return int(state().hits(guild().link.me, guild().now()) + 1e-6) if guild().has() else 0
 func hits_most() -> int: return state().hits_most(guild().link.me) if guild().has() else int(GuildState.num.hits)
 ## Seconds until the next attack is back.
-func next_hit() -> float: return state().next_hit(guild().link.me, game.now()) if guild().has() else 0.0
+func next_hit() -> float: return state().next_hit(guild().link.me, guild().now()) if guild().has() else 0.0
 func ready() -> bool: return phase() == "fight" and hits() > 0
 func strengths() -> Array: return [have(0), have(1), have(2)]
 ## What one attack does to boss n, critical hits aside.

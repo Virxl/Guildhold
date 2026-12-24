@@ -10,7 +10,7 @@ func _init(p: GuildPage, title: String, none: String, kinds: Array = []) -> void
 
 
 func refresh(first := false) -> void:
-	var g := page.guild.state(); var at := int(page.game.now() / 20.0); if g.version == version and at == minute and not first: return
+	var g := page.guild.state(); var at := int(page.guild.now() / 20.0); if g.version == version and at == minute and not first: return
 	version = g.version; minute = at; var keep := {}; var i := 1; var all := g.log_.filter(func(e: Dictionary) -> bool: return only.is_empty() or e.what in only); quiet.visible = all.is_empty()
 	for e: Dictionary in all.slice(0, 14):
 		var key := "%s %s %d %d" % [e.who, e.what, e.k, e.n if e.who == "" else 0]; while keep.has(key): key += "+"
@@ -49,4 +49,4 @@ class Row extends HBoxContainer:
 		else: f = PageBits.Medal.new({level = "moves", chest = "bags"}.get(e.what, "guns"), z)
 		if f is Thumb: f.radius = 4.0
 		f.size_flags_vertical = SIZE_SHRINK_BEGIN; add_child(f); var t := Kit.col(-2); add_child(GuildBits.wide(t)); says = Kit.wrap("", 14, Pal.CREAM); says.add_theme_constant_override("line_spacing", -2); says.max_lines_visible = 3; says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; when = Kit.text("", 14, Pal.FAINT); t.add_child(says); t.add_child(when)
-	func put(e: Dictionary) -> void: GuildBits.say(says, GuildLog.line(tab.page, e)); GuildBits.say(when, GuildBits.ago(e.at, tab.page.game.now()))
+	func put(e: Dictionary) -> void: GuildBits.say(says, GuildLog.line(tab.page, e)); GuildBits.say(when, GuildBits.ago(e.at, tab.page.guild.now()))

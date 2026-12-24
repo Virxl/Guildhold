@@ -31,7 +31,7 @@ class Item extends PanelContainer:
 			tab.page.panels.wants.emit("sound", "coin"); if item.kind == "attacks": tab.page.tell(tab.u.shop_got.attacks)
 		tab.page.refresh()
 	func refresh() -> void:
-		var g := tab.guild.state(); var me := tab.page.me(); var u := tab.u; var now := tab.page.game.now(); var why := g.why_not(me, id, now); var word := ""
+		var g := tab.guild.state(); var me := tab.page.me(); var u := tab.u; var now := tab.page.guild.now(); var why := g.why_not(me, id, now); var word := ""
 		if item.has("daily"):
 			var n := g.left_today(me, id, now); GuildBits.say(left, str(GuildState.data.why[why]) if why in ["no_fight", "hits_full"] else u.shop_left % [n, int(item.daily)])
 			match id:

@@ -46,7 +46,7 @@ func can_pay(k: int) -> bool: return k >= 0 and k < N and open() and not full(k)
 func pay(k: int) -> bool:
 	if not can_pay(k): return false
 	var p := price(k); if not guild().act("donate", {k = k}).ok: return false
-	game.rules.bank -= p; heat[k] = minf(HOTTEST, heat[k] + 1.0); return true
+	game.rules.bank -= p; guild().link.paid(p); heat[k] = minf(HOTTEST, heat[k] + 1.0); return true
 ## The wisest donation now: what helps most for the least.
 func best() -> int:
 	var out := -1; var score := 0.0

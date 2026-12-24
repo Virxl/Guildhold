@@ -4,7 +4,7 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 
 ![The town and the upgrades](docs/hideout.png)
 
-**This is an early test version.** It is offline for now: you are the only member of your clan, and there are no computer players in it. The clan system is built so that online play can be added later.
+**This is an early test version.** Clans are online: every member is a real player, and there are no computer players. Everything else is saved on your PC, and you can play without a connection.
 
 ## Download and play
 
@@ -14,9 +14,9 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 
 It needs 64-bit Windows 10 or 11.
 
-## What is in version 0.8
+## What is in version 0.9
 
-- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so finding other clans needs online play, which isn't there yet.
+- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan.
 - **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. A raid that isn't finished in its week goes on.
 - **Clan tasks.** Three smaller tasks at a time that everybody works on together. Each one gives the clan a bonus, such as more raid damage or more income, and fills the weekly chest.
 - **Clan hall.** Everybody donates, and each building helps every member for good.

@@ -15,7 +15,7 @@ func _init() -> void:
 
 func put(g: Guild) -> void:
 	if not g.has(): visible = false; return
-	var w: Dictionary = Hud.words.clan_card; var s := g.state(); var now := g.game.now(); var all := []; lit = not g.waiting.is_empty(); var gold := 0.0
+	var w: Dictionary = Hud.words.clan_card; var s := g.state(); var now := g.now(); var all := []; lit = not g.waiting.is_empty(); var gold := 0.0
 	for q: Dictionary in s.goals:
 		var n := int(q.need); var done: bool = float(q.done) > 0.0
 		if done: all.append([str(GuildState.data.goals[q.kind].icon), w.next % Perks.about(maxf(0.0, float(q.done) + float(GuildState.num.goal_rest) - now)), "", -1.0])
