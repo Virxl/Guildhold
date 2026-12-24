@@ -11,7 +11,7 @@ const KINDS := {
 	shot = [["arrow_1", "arrow_2"], -10.0, 0.07, 4, 0.06], fuse = [["spell_1", "spell_2"], -14.0, 0.04, 2, 0.4]}        # the last two are older names
 const LOOPS := {fire_loop = -20.0, night_loop = -10.0}
 const PIECES := {music_yard = -8.0, music_yard_2 = -8.0, music_yard_3 = -9.5, music_title = -6.0}        # one at a time, on one player
-const STEPS: Array[float] = [-80.0, -2.0, 8.0]        # off, quiet, full; the files leave plenty of room
+const FULL := 8.0        # dB at 100: the files leave plenty of room
 
 var game: Game
 var files := {}
@@ -68,7 +68,10 @@ func _now() -> float: return Time.get_ticks_msec() / 1000.0
 
 
 func levels() -> void:
-	var low := 5.0 if game.settings.strip else 0.0; AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), STEPS[clampi(game.settings.music, 0, 2)] - low); AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Effects"), STEPS[clampi(game.settings.sounds, 0, 2)] - low)
+	var s := game.settings; var low := 5.0 if s.strip else 0.0; var all := 0.0 if s.mute else clampf(s.volume / 100.0, 0.0, 1.0)
+	for q: Array in [["Music", s.music_vol], ["Effects", s.sound_vol]]: AudioServer.set_bus_volume_db(AudioServer.get_bus_index(q[0]), strength(q[1] / 100.0 * all) + FULL - low)
+## A slider from 0 to 1 in dB. Squared, because half way should sound half as loud.
+static func strength(x: float) -> float: return -88.0 if x <= 0.0 else maxf(-88.0, linear_to_db(x * x))
 
 
 func say(k: String) -> void:

@@ -7,7 +7,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var when := "middle"; for x: String in ["early", "middle", "late"]: if x in a: when = x
 	for f in ["user://shotgoals.json", "user://shotgoals.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 	DirAccess.make_dir_recursive_absolute("res://shots"); (load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); var tag := when + ("_many" if "many" in a else "") + ("_strip" if "--strip" in a else ""); for x in a: if x.begins_with("--window="): tag += "_" + x.trim_prefix("--window=")
-	await wait(1.0); var g: Game = main.game; var r := g.rules; var raid: Raid = g.feature("raid"); var goals: Goals = g.feature("goals"); g.made = true; g.me.name = "Rowan"; g.me.role = 1; g.settings.sounds = 0
+	await wait(1.0); var g: Game = main.game; var r := g.rules; var raid: Raid = g.feature("raid"); var goals: Goals = g.feature("goals"); g.made = true; g.me.name = "Rowan"; g.me.role = 1; g.settings.sound_vol = 0
 	match when:
 		"early": g.met.append("grown"); raid.lv[0] = 1; g.clicks = 130; r.life = 900.0; for k in 2: r.lv[k] = [9, 3][k]
 		"middle": g.met.append("grown"); g.clicks = 840; g.shifts_worked = 23; r.life = 3.4e7; for k in 7: r.lv[k] = [40, 38, 36, 30, 28, 20, 4][k]

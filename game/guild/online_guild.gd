@@ -51,7 +51,7 @@ func poll(p: Callable) -> void:
 	if ws == null:
 		if t < wait or why in ["version", "banned", "key", "elsewhere"]: return
 		if key == "": key = Crypto.new().generate_random_bytes(24).hex_encode()
-		ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1048576; ws.outbound_buffer_size = 524288; ws.max_queued_packets = 256; last = t; heard = t; profile = p.call(); if ws.connect_to_url(address) != OK: _lost(t); return
+		ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1048576; ws.outbound_buffer_size = 524288; ws.max_queued_packets = 256; last = t; heard = t; profile = p.call(); if ws.connect_to_url(address, Roots.trust() if address.begins_with("wss:") else null) != OK: _lost(t); return
 	ws.poll(); var st := ws.get_ready_state()
 	if st == WebSocketPeer.STATE_CLOSED: _closed(ws.get_close_reason(), t); return
 	if st != WebSocketPeer.STATE_OPEN:

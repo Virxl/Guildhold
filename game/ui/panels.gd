@@ -18,7 +18,7 @@ var game: Game
 var kind := ""
 var body: VBoxContainer
 var live: Array[Callable] = []       # small updates while the panel is open
-var more := false                    # the settings few people look for
+var part := "sound"                  # the part of the settings that is open
 var room := 330.0                    # how tall a list may grow
 
 
@@ -151,33 +151,62 @@ func _lit(e: Dictionary) -> void:
 
 # ---- settings
 
+const PARTS: Array[String] = ["sound", "display", "game", "keys"]
 func _settings() -> void:
-	var w: Dictionary = Hud.words.settings; _head("Settings"); var s := game.settings; var all := Kit.col(14); all.custom_minimum_size.x = 780; all.size_flags_horizontal = SIZE_SHRINK_BEGIN; var top := Kit.row(14); all.add_child(top); var a := _side(top); var b := _side(top)
-	var snd := _group(a, w.sound); _pick(snd, "Music", ["Off", "Quiet", "Full"], s.music, "music", [0, 1, 2]); _pick(snd, "Sounds", ["Off", "Quiet", "Full"], s.sounds, "sounds", [0, 1, 2])
-	var see := _group(b, w.display); _pick(see, "View", ["Window", "Desktop strip"], int(s.strip), "strip", [false, true]); if not s.strip: _pick(see, "Full screen", ["Off", "On"], int(s.full), "full", [false, true])
-	_pick(see, "Animation", ["Off", "On"], int(s.motion), "motion", [false, true]); var me_ := _group(a, w.game); var h := Kit.row(10); me_.add_child(h)
-	if not s.strip: h.add_child(_do_it("Change character", "leave", null))
-	var cl := Kit.button(Hud.words.class_page.change, "soft", 14); cl.custom_minimum_size.y = 38; cl.pressed.connect(open.bind("class")); h.add_child(cl)
-	h.add_child(_do_it("Quit", "quit", null)); if more: _more(all)
-	var m := Kit.link(w.less if more else w.more); m.pressed.connect(func() -> void: more = not more; open("settings")); all.add_child(m)
-	if more and fixed == Vector2.ZERO: body.add_child(_scroll(all, minf(all.get_combined_minimum_size().y, page.y - 60.0)))
+	var w: Dictionary = Hud.words.settings; _head("Settings"); var tabs := Kit.row(26); body.add_child(tabs)
+	for k in PARTS: var t := GuildBits.Tab.new(w[k], k == part); t.pressed.connect(func() -> void: part = k; wants.emit("sound", "page"); open("settings")); tabs.add_child(t)
+	var all := Kit.row(14); all.custom_minimum_size.x = 780; all.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	match part:
+		"sound": _set_sound(_side(all), _side(all), w)
+		"display": _set_display(_side(all), _side(all), w)
+		"game": _set_game(_side(all), _side(all), w)
+		"keys": var v := _group(_side(all), w.keys); for q: Array in w.key_list: v.add_child(_key(q[0], q[1]))
+	if fixed == Vector2.ZERO: body.add_child(_scroll(all, minf(all.get_combined_minimum_size().y, page.y - 100.0)))
 	else: body.add_child(all)
+
+
+func _set_sound(a: Control, b: Control, w: Dictionary) -> void:
+	var s := game.settings; var v := _group(a, w.volume); for q: Array in [["master", "volume"], ["music", "music_vol"], ["effects", "sound_vol"]]: _slide(v, w[q[0]], q[1])
+	v = _group(b, w.options); _yes(v, w.mute, "mute"); _yes(v, w.click_sound, "click_sound"); _pick(v, w.background, ["Off", "On"], int(not s.hush), "hush", [true, false])
+
+
+func _set_display(a: Control, b: Control, w: Dictionary) -> void:
+	var s := game.settings; var v := _group(a, w.screen); _pick(v, "View", ["Window", "Desktop strip"], int(s.strip), "strip", [false, true])
+	if s.strip: _pick(v, w.size, ["Small", "Medium", "Large"], s.size, "size", [0, 1, 2]); _yes(v, w.top, "top")
+	else: _yes(v, w.full, "full"); _pick(v, w.size, ["Small", "Normal", "Large"], s.ui, "ui", [0, 1, 2])
+	var rate_ := "fps" if s.strip else "win_fps"; var rates := [15, 30, 60] if s.strip else [30, 60, 120]; _pick(v, w.rate, rates.map(func(x: int) -> String: return str(x)), rates.find(s[rate_]), rate_, rates)
+	if DisplayServer.get_screen_count() > 1: var o := _do_it("Move to the other screen", "screen", null); o.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(o)
+	v = _group(b, w.effects); _yes(v, w.motion, "motion"); _yes(v, w.shake, "shake"); _yes(v, w.floats, "floats"); _yes(v, w.notes, "notes"); _pick(v, w.numbers, ["1.50 M", "1.50e6"], int(not s.short), "short", [true, false])
+
+
+func _set_game(a: Control, b: Control, w: Dictionary) -> void:
+	var v := _group(a, w.playing); var h := Kit.row(10); v.add_child(h); if not game.settings.strip: h.add_child(_do_it("Change character", "leave", null))
+	var cl := Kit.button(Hud.words.class_page.change, "soft", 14); cl.custom_minimum_size.y = 38; cl.pressed.connect(open.bind("class")); h.add_child(cl); h.add_child(_do_it("Quit", "quit", null))
+	v = _group(a, w.saves); v.add_child(Kit.wrap(w.saves_line, 14, Pal.MUTED)); h = Kit.row(10); v.add_child(h); h.add_child(_do_it(w.folder, "folder", null))
+	v = _group(b, w.reset); v.add_child(Kit.wrap(w.reset_line, 14, Pal.MUTED)); h = Kit.row(10); v.add_child(h); h.add_child(_do_it(w.reset_go, "defaults", null))
+	v = _group(b, w.about); h = Kit.row(10); v.add_child(h); var l := Kit.text(w.version % ProjectSettings.get_setting("application/config/version"), 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); h.add_child(Kit.push()); var c := Kit.button(w.credits, "soft", 14); c.custom_minimum_size.y = 38; c.pressed.connect(open.bind("credits")); h.add_child(c)
+	var link := (game.feature("guild") as Guild).link
+	if link is OnlineGuild and OnlineGuild.address != "":
+		var on := Kit.text("", 15); v.add_child(on); var put := func() -> void: GuildBits.say(on, w.linked if link.online() else str(GuildState.data.why.get((link as OnlineGuild).why, w.unlinked))); on.add_theme_color_override("font_color", Pal.GOOD if link.online() else GuildBits.BAD)
+		put.call(); live.append(put)
+	if not OS.is_debug_build(): return
+	var grid := GridContainer.new(); grid.columns = 2; _group(b, w.tools).add_child(grid)
+	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Raid: next step", "ready", null]]: var o := _do_it(q[0], q[1], q[2]); o.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(o)
 
 
 func _side(row: Control) -> VBoxContainer: var v := Kit.col(14); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.custom_minimum_size.x = 380; row.add_child(v); return v
 func _do_it(word: String, what: String, arg: Variant) -> Button: var b := Kit.button(word, "soft", 14); b.custom_minimum_size.y = 38; b.pressed.connect(func() -> void: wants.emit(what, arg)); return b
 func _group(col: Control, name_: String) -> VBoxContainer: var v := Kit.col(10); v.add_child(Kit.text(name_, 19, Pal.CREAM, "serif")); col.add_child(PageBits.box(v, 18, 14)); return v
-
-
-func _more(all: Control) -> void:
-	var w: Dictionary = Hud.words.settings; var s := game.settings; var row := Kit.row(14); all.add_child(row); var v := _group(_side(row), w.advanced); var side := _side(row); var about := _group(side, w.about)
-	if s.strip: _pick(v, "Size", ["Small", "Medium", "Large"], s.size, "size", [0, 1, 2]); _pick(v, "Always on top", ["Off", "On"], int(s.top), "top", [false, true])
-	var rate_ := "fps" if s.strip else "win_fps"; _pick(v, "Frame rate", ["15", "30", "60"], [15, 30, 60].find(s[rate_]), rate_, [15, 30, 60]); _pick(v, "Sound in background", ["Off", "On"], int(not s.hush), "hush", [true, false])
-	if DisplayServer.get_screen_count() > 1: var b := _do_it("Move to the other screen", "screen", null); b.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(b)
-	about.add_child(Kit.text(w.version % ProjectSettings.get_setting("application/config/version"), 15)); var c := Kit.button(w.credits, "soft", 14); c.custom_minimum_size.y = 38; c.size_flags_horizontal = SIZE_SHRINK_BEGIN; c.pressed.connect(open.bind("credits")); about.add_child(c)
-	if not OS.is_debug_build(): return
-	var t := _group(side, w.tools); var grid := GridContainer.new(); grid.columns = 2; t.add_child(grid)
-	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Raid: next step", "ready", null]]: var b := _do_it(q[0], q[1], q[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(b)
+func _yes(box: Control, name_: String, key: String) -> void: _pick(box, name_, ["Off", "On"], int(game.settings[key]), key, [false, true])
+func _key(k: String, what: String) -> Control:
+	var h := Kit.row(14); var l := Kit.text(k, 15, Pal.CREAM, "bold"); l.custom_minimum_size.x = 80; h.add_child(l); h.add_child(Kit.text(what, 15, Pal.MUTED)); return h
+## A volume: its name, the slider and the number.
+func _slide(box: Control, name_: String, key: String) -> void:
+	var h := Kit.row(14); h.custom_minimum_size.y = 34; var l := Kit.text(name_, 15); l.custom_minimum_size.x = 110; l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); var n := Kit.text("", 15, Pal.CREAM, "bold"); n.custom_minimum_size.x = 48; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; n.size_flags_vertical = SIZE_SHRINK_CENTER
+	var s := PageBits.Slide.new(clampi(game.settings[key], 0, 100)); s.set_meta("key", key); h.add_child(s); h.add_child(n); box.add_child(h); n.text = "%d%%" % s.value
+	s.value_changed.connect(func(x: float) -> void: n.text = "%d%%" % x; wants.emit("vol", [key, int(x), not s.held]))
+	s.drag_started.connect(func() -> void: s.held = true)
+	s.drag_ended.connect(func(_c: bool) -> void: s.held = false; wants.emit("vol", [key, int(s.value), true]))
 
 
 ## What the game is made with. The license of the engine asks for its text to be in the program.

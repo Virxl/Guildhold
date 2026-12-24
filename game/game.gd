@@ -29,7 +29,7 @@ var me := {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat 
 var made := false                   # you have made yourself
 var shifts_worked := 0
 var met: Array[String] = []         # the steps of the first hours you have done
-var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, folded = false, strip = false, full = false, win_fps = 60, win_w = 0, win_h = 0, maxed = false, music = 2, sounds = 2, hush = true}
+var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, folded = false, strip = false, full = false, win_fps = 60, win_w = 0, win_h = 0, maxed = false, volume = 100, music_vol = 100, sound_vol = 100, mute = false, click_sound = true, hush = true, ui = 1, shake = true, floats = true, notes = true, short = true}
 
 
 # what sits on top of the yard: see play/feature.gd
@@ -358,6 +358,7 @@ func load_save() -> bool:
 					var v: Variant = d.settings[k]
 					if settings[k] is bool and v is bool: settings[k] = v
 					elif settings[k] is int and (v is float or v is int): settings[k] = int(v)
+			for q: Array in [["music", "music_vol"], ["sounds", "sound_vol"]]: if d.settings.has(q[0]) and not d.settings.has(q[1]): settings[q[1]] = [0, 55, 100][clampi(int(_n(d.settings, q[0], 2)), 0, 2)]        # before 0.10: off, quiet, full
 		yard_high = clampi(int(_n(d, "yard_high", rules.best if rules.best > 0 or rules.lv[0] > 1 or rules.begun_again() else -1)), -1, Rules.STATIONS - 1)
 		primary_ok = p == path
 		made = d.get("made") is bool and d.made; met.clear(); shifts_worked = int(_n(d, "shifts_worked", 0))
@@ -384,9 +385,11 @@ static func _n(d: Dictionary, k: String, other: float) -> float:
 ## Prices round up, so a button never claims less than it takes.
 static func price(x: float) -> String: return "%d" % ceili(x) if x < 1000.0 else fmt(x)
 
+static var short := true        # 1.50 M, or 1.50e6
 static func fmt(x: float) -> String:
 	if x < 10.0: return "%.1f" % x if fmod(x, 1.0) > 0.05 else "%d" % int(x)
 	if x < 1000.0: return "%d" % int(x)
+	if not short and x >= 1e6: var z := int(floorf(log(x) / log(10.0) + 1e-9)); return "%.2fe%d" % [x / pow(10.0, z), z]
 	var e := int(floorf(log(x) / log(1000.0) + 1e-9)); var names := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "UDc", "DDc", "TDc", "QaDc", "QiDc", "SxDc", "SpDc", "OcDc", "NoDc", "Vg"]
 	if e < names.size():
 		var v := x / pow(1000.0, e)

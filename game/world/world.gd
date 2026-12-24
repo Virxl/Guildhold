@@ -157,7 +157,7 @@ func _scenery(land: int, n: int) -> void:
 	if town.n != n or town.wins.is_empty(): town.setup(W - town.position.x - 24, n, land)
 
 
-var shake := 0.0
+var shake := 0.0; var steady := false        # steady: somebody does not want it to shake
 func _process(d: float) -> void:
 	_redraw_slow()
 	if shake > 0.0: shake = maxf(0.0, shake - d * 14.0); _aim()
@@ -213,4 +213,4 @@ func bag_at(p: Vector2) -> Stuff.MoneyBag: return show_.bag_at(p) if show_ else 
 func middle() -> Vector2: return Vector2(W / 2, H / 2)
 func look(_at: Vector2, _zoom: float) -> void: _aim()
 func _aim() -> void: if is_inside_tree(): get_viewport().canvas_transform = Transform2D(0.0, _jolt())
-func _jolt() -> Vector2: return Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
+func _jolt() -> Vector2: return Vector2.ZERO if steady else Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake

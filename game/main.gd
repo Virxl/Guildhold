@@ -170,6 +170,7 @@ func _welcome() -> void:
 
 ## glyph, a title, a line below it, and the page it belongs to. The strip has one line for all of it.
 func note(glyph: String, title: String, line := "", page := "", stay := 6.0) -> void:
+	if not game.settings.notes: return
 	if toasts: toasts.motion = game.settings.motion; toasts.add(glyph, title, line, page, stay)
 	else: said = title if line == "" else "%s: %s" % [title, line]; said_until = Time.get_ticks_msec() / 1000.0 + stay + 2.0
 
@@ -235,7 +236,10 @@ func _settled() -> void: settling = false
 
 
 func _measure() -> void:
-	var w := get_window(); var s := minf(w.size.x / 1280.0, w.size.y / 720.0); var dots := DisplayServer.screen_get_dpi(w.current_screen) / 96.0; K = clampf(s if s < 1.0 else maxf(1.0 + (s - 1.0) * 0.45, minf(s, dots)), 0.75, 2.6); w.content_scale_factor = K; W = w.size.x / K; size = Vector2(W, _tall())
+	var w := get_window(); var s := minf(w.size.x / 1280.0, w.size.y / 720.0); var dots := DisplayServer.screen_get_dpi(w.current_screen) / 96.0; K = clampf(s if s < 1.0 else maxf(1.0 + (s - 1.0) * 0.45, minf(s, dots)), 0.75, 2.6)
+	if game.settings.ui == 0: K = maxf(0.75, K * 0.88)
+	elif game.settings.ui == 2: K = clampf(s, K, 2.6)        # as large as everything still has its place
+	w.content_scale_factor = K; W = w.size.x / K; size = Vector2(W, _tall())
 
 
 ## The part of the land that fills the picture. The chest, the town and the boss are always in the free part of it.
@@ -270,7 +274,8 @@ func _window() -> void:
 	ww.min_size = Vector2i.ZERO; ww.borderless = true; ww.unresizable = true; ww.transparent = true; ww.transparent_bg = true
 	K = SIZES[clampi(game.settings.size, 0, 2)]; var w := get_window(); var n := DisplayServer.get_screen_count()
 	var s: int = game.settings.screen if game.settings.screen >= 0 and game.settings.screen < n else DisplayServer.get_primary_screen()
-	var u := DisplayServer.screen_get_usable_rect(s); var tall := mini(int(TALL * K), u.size.y)
+	var u := DisplayServer.screen_get_usable_rect(s); if u.size.x < 1: u = Rect2i(0, 0, 1920, 1040)        # without a screen, in tests
+	var tall := mini(int(TALL * K), u.size.y)
 	w.always_on_top = game.settings.top; w.size = Vector2i(u.size.x, tall); w.position = Vector2i(u.position.x, u.end.y - tall); w.content_scale_factor = K
 	if "--offscreen" in args: w.always_on_top = false; w.position = Vector2i(20000, 0)      # tests draw out of sight
 	W = u.size.x / K; size = Vector2(W, tall / K); Engine.max_fps = game.settings.fps
@@ -512,12 +517,12 @@ func _apply() -> void:
 	if big:
 		_layout(); Engine.max_fps = game.settings.win_fps
 		if front == null and arrived and world.motion and not game.settings.motion: _people()
-		world.set_motion(game.settings.motion); return
+		world.set_motion(game.settings.motion); _comfort(); return
 	var t := _tall(); size = Vector2(W, t); pic.position = Vector2(0, t - BAR - World.H); pic.visible = not game.settings.folded; view.render_target_update_mode = SubViewport.UPDATE_DISABLED if game.settings.folded else SubViewport.UPDATE_ALWAYS
 	bar.position = Vector2(0, t - BAR); bar.size = Vector2(W, BAR); caption.position = Vector2(W * 0.03, t - BAR - World.H + 10); caption.size = Vector2(W * 0.40, 90); hint.position = Vector2(34, t - BAR - 122)
 	world.awake = not game.settings.folded; world.process_mode = Node.PROCESS_MODE_DISABLED if game.settings.folded else Node.PROCESS_MODE_INHERIT; 
 	if arrived and world.motion and not game.settings.motion: _people()        # nobody freezes halfway in
-	world.set_motion(game.settings.motion); (icons.fold as Kit.Icon).on = game.settings.folded; (icons.fold as Kit.Icon).tooltip_text = "Show the scene" if game.settings.folded else "Hide the scene"; icons.fold.queue_redraw()
+	world.set_motion(game.settings.motion); _comfort(); (icons.fold as Kit.Icon).on = game.settings.folded; (icons.fold as Kit.Icon).tooltip_text = "Show the scene" if game.settings.folded else "Hide the scene"; icons.fold.queue_redraw()
 
 
 func _icons() -> void: for k: String in icons: var on: bool = opener == k if k != "yard" or not big else side.visible and opener == "yard"; icons[k].on = on; icons[k].queue_redraw()
@@ -615,6 +620,9 @@ func _hints() -> void:
 	if s != "" and hint.text != s: hint.text = s
 	var to := 1.0 if s != "" and watching.is_empty() and not _folded() else 0.0
 	if absf(hint.modulate.a - to) > 0.01: create_tween().tween_property(hint, "modulate:a", to, 0.25)
+
+
+func _click_sound() -> void: if game.settings.click_sound: sound.say("stone")
 
 
 ## No need to draw what nobody can see, or to draw fast behind other windows.
@@ -717,7 +725,7 @@ func _gather() -> void:
 	struck_at = Time.get_ticks_msec() / 1000.0
 	var x := game.click(); if x <= 0.0: return
 	if game.get("lucky"): _lucky(x); return
-	sound.say("stone"); world.strike(world.slot(0) + Vector2(randf_range(-22, 4), randf_range(-22, -10))); _float("+" + Kit.cash(x), world.slot(0) + Vector2(randf_range(-20, 4), -84))
+	_click_sound(); world.strike(world.slot(0) + Vector2(randf_range(-22, 4), randf_range(-22, -10))); if game.settings.floats: _float("+" + Kit.cash(x), world.slot(0) + Vector2(randf_range(-20, 4), -84))
 	if game.settings.motion and not world.stations.is_empty(): var s := world.stations[0]; var z := vista._size(0); s.scale = Vector2(1.05, 0.92) * z; s.create_tween().tween_property(s, "scale", Vector2.ONE * z, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -761,6 +769,9 @@ func _hover() -> void:
 	tag_text.text = s; tag.reset_size(); tag.position = (pic.position + at - Vector2(tag.size.x / 2, tag.size.y)).clamp(Vector2(4, 0), Vector2(W - tag.size.x - 4, _tall())).round(); tag.visible = true
 
 
+func _comfort() -> void: world.steady = not game.settings.shake; Game.short = game.settings.short
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if front or (big and not inside): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -769,7 +780,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if big: _click_window(e.position); return
 		if m.y > 60 and m.y < World.H:
 			if absf(m.x - world.slot(0).x) < 48:
-				if game.click() > 0.0: sound.say("stone"); world.strike(world.slot(0) + Vector2(randf_range(-20, 4), randf_range(-18, -8)))
+				if game.click() > 0.0: _click_sound(); world.strike(world.slot(0) + Vector2(randf_range(-20, 4), randf_range(-18, -8)))
 			elif m.x < world.tower_x - 70:
 				for st in world.stations: if absf(st.position.x - m.x) < 34 and opener != "yard": _toggle("yard"); break
 			elif absf(m.x - world.tower_x) < 70 and opener != "raid": _toggle("raid")
@@ -788,6 +799,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif opener == "yard" and not pop.visible and watching.is_empty(): spaced = 0.0; _spend()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: var k: String = Panels.PAGES[e.keycode - KEY_1]; if watching.is_empty() and icons[k].visible: _toggle(k)
 			KEY_E: if big and watching.is_empty(): visits.press(true)
+			KEY_M: _do("set", ["mute", not game.settings.mute])
 			KEY_F11: if big: _do("set", ["full", not game.settings.full])
 
 
@@ -853,11 +865,19 @@ func _do(what: String, arg: Variant) -> void:
 			if arg[0] in ["size", "strip"]:
 				if arg[1] != had and not _resize(): game.settings[arg[0]] = had
 				return
-			sound.levels(); sound.say("tick")
+			sound.levels(); sound.say("tick"); if big and arg[0] == "ui": _measure()
 			if big and arg[0] != "full": _apply()
 			else: _window(); _apply()
 			if panels.kind == "settings": panels.open("settings")
 			_save()
+		"vol":        # a slider: heard while you move it, kept when you let go
+			game.settings[arg[0]] = arg[1]; game.settings.mute = false; sound.levels()
+			if arg[2]: sound.say("tick"); _save()
+		"defaults":
+			var first_: Dictionary = Game.new(game.content).settings; for k: String in first_: if k not in ["screen", "folded", "strip", "full", "win_w", "win_h", "maxed", "shop", "size"]: game.settings[k] = first_[k]
+			sound.levels(); if big: _measure()
+			_apply(); panels.open("settings"); _save()
+		"folder": OS.shell_open(ProjectSettings.globalize_path(base.get_base_dir()))
 		"screen": var n := DisplayServer.get_screen_count(); var was: int = game.settings.screen; game.settings.screen = (get_window().current_screen + 1) % n; if not _resize(): game.settings.screen = was
 		"save": _save()
 		"skip" when OS.is_debug_build(): game.skip += float(arg); var a := game.visit(); over().shut(); _returned(a)

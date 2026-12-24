@@ -16,7 +16,7 @@ func _ready() -> void:
 	g = Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = "user://trailer.json"; g.reset(); g.made = true; g.me.name = "Wren"; g.me.role = 2 if scene in ["fight", "win"] else 1; g.me.hat = 1; g.me.cloak = 6; g.me.hair = 4; g.met.append("grown"); g.clicks = 900; g.shifts_worked = 30; for q: Dictionary in g.first.goals: g.met.append(q.id)
 	var r := g.rules; var many := 1 if scene == "start" else 5 if scene == "grow" else 20
 	for k in many: r.lv[k] = [125, 120, 110, 105, 100, 95, 90, 80, 75, 70, 65, 55, 50, 45, 40, 30, 25, 20, 10, 5][k] if many == 20 else 25
-	r.best = many - 1; g.yard_high = many - 1; r.life = 4e19 if many == 20 else 5e3; r.charges = 0.0; g.settings.motion = true; g.settings.music = 0; g.settings.sounds = 1; g.settings.hush = false
+	r.best = many - 1; g.yard_high = many - 1; r.life = 4e19 if many == 20 else 5e3; r.charges = 0.0; g.settings.motion = true; g.settings.music_vol = 0; g.settings.sound_vol = 55; g.settings.hush = false
 	if scene == "start": r.lv[0] = 3
 	else:
 		var gl: Guild = g.feature("guild"); gl.create("Iron Wolves", 3, 1); var s := gl.state(); var raid: Raid = g.feature("raid"); raid.lv.assign([152, 134, 138]); s.renown = GuildState.renown_for(15) if many == 20 else 0; s.raid_week = -1
