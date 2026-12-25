@@ -100,12 +100,13 @@ func _ready() -> void:
 	if game.path == Game.SAVE: Game.bring_saves()
 	if held == null:
 		var lock := game.path + ".lock"        # Windows will not delete a file another program holds open, and lets go of it even after a crash
-		if FileAccess.file_exists(lock) and DirAccess.remove_absolute(lock) != OK:
+		if _taken(lock):
 			print("already open"); asked = true; inside = false
 			for f in ["set_process", "set_process_input", "set_process_unhandled_input"]: call(f, false)
 			if "--offscreen" not in args: OS.alert(Game.new(content).first.ui.twice, NAME)
 			get_tree().quit(); return
 		held = FileAccess.open(lock, FileAccess.WRITE)
+		if held: held.store_string(str(OS.get_process_id())); held.flush()
 	base = game.path
 	if slot < 0: slot = Game.newest(base)
 	game.path = Game.slot_path(base, slot)
@@ -118,6 +119,14 @@ func _ready() -> void:
 	inside = true; if big: _layout(); _icons()
 	_people(); world.set_yard(_owned(), true, game.rules.lv); _week()
 	shown = game.rules.bank; _welcome()
+
+
+## Whether another copy has this save open. Linux lets go of files too easily, so there the lock says who holds it.
+static func _taken(lock: String) -> bool:
+	if not FileAccess.file_exists(lock): return false
+	if OS.get_name() != "Linux": return DirAccess.remove_absolute(lock) != OK
+	var id := FileAccess.get_file_as_string(lock).strip_edges(); return id.is_valid_int() and int(id) != OS.get_process_id() and _named(id) != "" and _named(id) == _named("self")
+static func _named(id: String) -> String: var f := FileAccess.open("/proc/%s/comm" % id, FileAccess.READ); return f.get_line() if f else ""
 
 
 func _hear(k: String) -> void: sound.cue(k)

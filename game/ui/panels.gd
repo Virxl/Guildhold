@@ -224,6 +224,7 @@ func _credits() -> void:
 	for c: Dictionary in Engine.get_copyright_info():
 		s += "\n" + str(c.name) + "\n"; for p: Dictionary in c.parts: s += "  (c) " + "; ".join(p.copyright) + "\n  License: " + str(p.license) + "\n"
 	var all := Engine.get_license_info(); for k: String in all: s += "\n\n" + k + "\n\n" + str(all[k])
+	for f: Array in [["Selawik", "selawik"], ["TeX Gyre Pagella", "pagella"]]: s += "\n\n%s (font)\n\n%s" % [f[0], FileAccess.get_file_as_string("res://fonts/%s.txt" % f[1])]
 	var r := RichTextLabel.new(); r.threaded = true; r.text = s; r.selection_enabled = true; r.custom_minimum_size = Vector2(560, clampf(page.y - 170.0, 170.0, 380.0)); r.add_theme_font_size_override("normal_font_size", 13); r.add_theme_color_override("default_color", Pal.MUTED); r.add_theme_font_override("normal_font", Kit.sans()); body.add_child(r)
 
 

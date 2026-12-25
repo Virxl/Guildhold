@@ -12,11 +12,13 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 2. Unzip it anywhere and start the program in it. There is nothing to install.
 3. The game isn't signed yet, so Windows may show "Windows protected your PC". Click "More info", then "Run anyway".
 
-It needs 64-bit Windows 10 or 11.
+It needs 64-bit Windows 10 or 11, or 64-bit Linux.
+
+**On Linux:** download the zip with "linux" in its name, unzip it into a folder of your own and start `Guildhold.x86_64`. If it doesn't start, allow it to run as a program first: right-click it, Properties, or `chmod +x Guildhold.x86_64`.
 
 From version 0.13 on, the game updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game.
 
-## What is in version 0.13
+## What is in version 0.14
 
 - **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan.
 - **A town that grows.** Twenty businesses, each with four looks that you reach by levelling it. Day turns to night, and sometimes it rains or snows.

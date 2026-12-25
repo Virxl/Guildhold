@@ -6,19 +6,25 @@ const PAPER := Color("243157")        # a card somebody stands on or a print han
 const PRINT := Pal.CREAM              # the words on it
 const PRINT_2 := Pal.MUTED            # and the smaller ones
 
-static var _serif: SystemFont
-static var _sans: SystemFont
-static var _bold: SystemFont
+static var _serif: Font
+static var _sans: Font
+static var _bold: Font
 
+
+## Windows has the fonts the game is drawn for. Linux has not, so two that are just as wide come with the game.
+static func _own() -> bool: return OS.get_name() == "Linux" or "--own-fonts" in OS.get_cmdline_user_args()
+static func _font(names: Array, file: String, weight := 400) -> Font:
+	var f: Font
+	if _own(): f = load("res://fonts/" + file)
+	else: f = SystemFont.new(); f.font_names = PackedStringArray(names); f.font_weight = weight
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER; return f
 
 static func serif() -> Font:
-	if _serif == null: _serif = SystemFont.new(); _serif.font_names = PackedStringArray(["Palatino Linotype", "Book Antiqua", "Palatino", "Georgia", "serif"]); _serif.antialiasing = TextServer.FONT_ANTIALIASING_GRAY; _serif.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
+	if _serif == null: _serif = _font(["Palatino Linotype", "Book Antiqua", "Palatino", "Georgia", "serif"], "texgyrepagella-regular.otf")
 	return _serif
 static func sans(bold := false) -> Font:
 	if _sans == null:
-		_sans = SystemFont.new(); _bold = SystemFont.new()
-		for f: SystemFont in [_sans, _bold]: f.font_names = PackedStringArray(["Segoe UI Variable Text", "Segoe UI", "Noto Sans", "sans-serif"]); f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY; f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
-		_bold.font_weight = 600
+		var names := ["Segoe UI Variable Text", "Segoe UI", "Noto Sans", "sans-serif"]; _sans = _font(names, "selawk.ttf"); _bold = _font(names, "selawksb.ttf", 600)
 	return _bold if bold else _sans
 
 

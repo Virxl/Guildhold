@@ -2,12 +2,13 @@ class_name Updater extends Node
 ## Keeps the game up to date. When the program starts it asks the download page for update.json, and if that names a newer version
 ## it downloads it, checks it and puts it in the place of the program. Nothing about the player or this PC is sent.
 ## Only an update signed with our key is ever used: whoever could change the download page could still not change the game.
-## server/release.sh makes update.json, and it has to be on every release. The program is swapped by renaming, which Windows allows while it runs.
+## server/release.sh makes update.json, and update-linux.json for Linux; both have to be on every release.
+## The program is swapped by renaming, which both systems allow while it runs.
 
 signal changed                       # the state is another one
 
 enum {OFF, LOOKING, NEWEST, LOADING, READY, STUCK, FAILED}
-const HOME := "https://github.com/Virxl/twelve-riders/releases"
+const HOME := "https://github.com/Virxl/Guildhold/releases"
 const MOST := 400 * 1048576          # no version is ever this large
 const KEY := """-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAjnQfL3TKmUwdbOB16YGK
@@ -34,12 +35,16 @@ var net: HTTPRequest
 
 
 static func now_() -> String: return str(ProjectSettings.get_setting("application/config/version"))
+static func os_() -> String: return {"Windows": "windows", "Linux": "linux"}.get(OS.get_name(), "")
+## The program in the zip.
+static func inside(os: String) -> String: return "Guildhold.x86_64" if os == "linux" else "Guildhold.exe"
+static func list(os: String) -> String: return "update-linux.json" if os == "linux" else "update.json"
 static func just_done() -> bool: return "--updated" in OS.get_cmdline_user_args()
 
 
 ## Only the program people download updates itself: not the editor, and not the tests unless they bring their own address.
 static func begin(tree: SceneTree, on: bool) -> void:
-	if one or not OS.has_feature("template") or OS.get_name() != "Windows": return
+	if one or not OS.has_feature("template") or os_() == "": return
 	var a := OS.get_cmdline_user_args(); var own := ""; for x in a: if x.begins_with("--update-from="): own = x.trim_prefix("--update-from=")
 	if own == "" and "--offscreen" in a: return
 	one = Updater.new(); one.name = "Updater"; if own != "": one.from = own
@@ -49,7 +54,7 @@ static func begin(tree: SceneTree, on: bool) -> void:
 func _ready() -> void: get_tree().create_timer(8.0).timeout.connect(func() -> void: _drop(_beside("old")))        # the version before, once this one runs
 
 
-func _beside(what: String) -> String: return "%s.%s.exe" % [exe.get_basename(), what]
+func _beside(what: String) -> String: return "%s.%s.%s" % [exe.get_basename(), what, exe.get_extension()]
 func _drop(p: String) -> void: if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 func _now_is(s: int) -> void: state = s; if one == self and "--update-from=" in " ".join(args): print("update: ", ["off", "looking", "newest", "loading", "ready", "stuck", "failed"][s], " ", version)
 func _say(s: int) -> void: _now_is(s); changed.emit()
@@ -57,12 +62,12 @@ func _say(s: int) -> void: _now_is(s); changed.emit()
 
 func look() -> void:
 	if state in [LOOKING, LOADING, READY]: return
-	_say(LOOKING); _ask(from + "/latest/download/update.json", "", 12.0, 16384, _heard)
+	_say(LOOKING); _ask(from + "/latest/download/" + list(os_()), "", 12.0, 16384, _heard)
 
 
 func _ask(url: String, file: String, seconds: float, most: int, then: Callable) -> void:
 	if net: net.queue_free()
-	net = HTTPRequest.new(); net.use_threads = true; net.timeout = seconds; net.body_size_limit = most; net.download_file = file; add_child(net)
+	net = HTTPRequest.new(); net.use_threads = true; net.timeout = seconds; net.body_size_limit = most; net.download_file = file; net.set_tls_options(Roots.trust()); add_child(net)
 	net.request_completed.connect(func(how: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void: then.call(how == HTTPRequest.RESULT_SUCCESS and code == 200, body))
 	if net.request(url, ["User-Agent: Guildhold"]) != OK: then.call(false, PackedByteArray())
 
@@ -70,6 +75,7 @@ func _ask(url: String, file: String, seconds: float, most: int, then: Callable) 
 func _heard(ok: bool, body: PackedByteArray) -> void:
 	news = read(body.get_string_from_utf8()) if ok else {}
 	if news.is_empty(): _say(FAILED); return
+	if news.file != "Guildhold-%s-%s.zip" % [news.version, os_()]: _say(FAILED); return        # signed, but for another system
 	version = news.version
 	if not newer(version, now_()): _say(NEWEST); return
 	if just_done(): _say(FAILED); return        # it was just put in place and still is not here: once is enough
@@ -96,9 +102,10 @@ func _unpacked(good: bool) -> void:
 static func unpack(zip: String, to: String, n: Dictionary) -> bool:
 	if FileAccess.get_sha256(zip) != n.zip: return false
 	var z := ZIPReader.new(); if z.open(zip) != OK: return false
-	var b := z.read_file("Guildhold.exe"); z.close(); if b.is_empty(): return false
+	var b := z.read_file(inside(os_())); z.close(); if b.is_empty(): return false
 	var f := FileAccess.open(to, FileAccess.WRITE); if f == null: return false
-	var kept := f.store_buffer(b); f.close(); return kept and FileAccess.get_sha256(to) == n.exe
+	var kept := f.store_buffer(b); f.close(); if OS.get_name() == "Linux": FileAccess.set_unix_permissions(to, 0x1ed)        # rwxr-xr-x: it can be started
+	return kept and FileAccess.get_sha256(to) == n.exe
 
 
 ## How much is there, from 0 to 1.
@@ -123,7 +130,9 @@ func swap() -> bool:
 func restart() -> bool:
 	if not swap(): _say(FAILED); return false
 	var a := PackedStringArray(["--headless"]) if "--offscreen" in args else PackedStringArray(); a.append("--"); for x in args: if x != "--updated": a.append(x)
-	a.append("--updated"); OS.set_restart_on_exit(true, a); return true
+	a.append("--updated"); if OS.get_name() != "Linux": OS.set_restart_on_exit(true, a); return true
+	# Linux would start the old one, which it still knows under its new name. A shell waits until this one is gone, at most ten seconds.
+	var sh := PackedStringArray(["-c", "n=0; while kill -0 $0 2>/dev/null && [ $n -lt 50 ]; do sleep 0.2; n=$((n+1)); done; exec \"$@\"", str(OS.get_process_id()), exe]); sh.append_array(a); return OS.create_process("/bin/sh", sh) > 0
 
 
 # ---- what is in update.json
