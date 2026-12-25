@@ -1,0 +1,35 @@
+{
+	"about": "Pets. gives: what a pet adds, gold, clicks or quests, in percent. base is what it gives at level 1, step what every further level adds. from: how you come by it. open, clicks, quests, wins and rank are fixed: it comes when the count reaches n. quest, chest and boss are finds: a chance of 1 in one_in every time, and for certain once the count reaches sure. boss: the pictures of the bosses it can come from, see silhouette in content.json. steps: the points from each level to the next. A pet gets a point for every minute it is with you, also while you are away, and quest points for every quest.",
+	"steps": [60, 180, 360, 600, 900, 1200, 1600, 2000, 2600],
+	"quest": 5,
+	"list": [
+		{"id": "dog", "name": "Dog", "from": "open", "n": 6, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "cat", "name": "Cat", "from": "clicks", "n": 2000, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "hen", "name": "Hen", "from": "open", "n": 12, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "goat", "name": "Goat", "from": "quests", "n": 100, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "boar", "name": "Young boar", "from": "wins", "n": 5, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "owl", "name": "Owl", "from": "rank", "n": 1, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "wolf", "name": "Wolf", "from": "wins", "n": 25, "gives": "gold", "base": 2, "step": 0.2},
+		{"id": "fox", "name": "Fox", "from": "quest", "one_in": 100, "sure": 250, "gives": "quests", "base": 5, "step": 1},
+		{"id": "raven", "name": "Raven", "from": "chest", "one_in": 5000, "sure": 12000, "gives": "clicks", "base": 5, "step": 1},
+		{"id": "spider", "name": "Small spider", "from": "boss", "boss": "spider", "one_in": 4, "sure": 6, "rare": true, "gives": "gold", "base": 5, "step": 0.5},
+		{"id": "serpent", "name": "Small serpent", "from": "boss", "boss": "serpent", "one_in": 4, "sure": 6, "rare": true, "gives": "gold", "base": 5, "step": 0.5},
+		{"id": "dragon", "name": "Young dragon", "from": "boss", "boss": "dragon", "one_in": 5, "sure": 8, "rare": true, "gives": "gold", "base": 5, "step": 0.5}
+	],
+	"gives": {"gold": "+%s%% gold", "clicks": "Clicks pay %s%% more", "quests": "Quests pay %s%% more"},
+	"how": {
+		"open": "Open %d businesses", "clicks": "Click the chest %s times", "quests": "Do %s quests", "wins": "Win %d raids", "rank": "Prestige for the first time",
+		"quest": "Rare find on quests", "chest": "Rare find in the treasure chest", "boss": "Rare find from the %s"
+	},
+	"latest": {"quest": "Sure by quest %s", "chest": "Sure by click %s", "boss": "Sure by win %s"},
+	"tip": {
+		"quest": "Every quest can bring it, about 1 in %s.\nIt comes for certain by quest %s. You are at %s.",
+		"chest": "Every click on the treasure chest can bring it, about 1 in %s.\nIt comes for certain by click %s. You are at %s.",
+		"boss": "The %s and the %s can bring it, about 1 win in %s.\nIt comes for certain by win %s. You are at %s."
+	},
+	"ui": {
+		"tab": "Pets", "count": "%d of %d pets", "all": "All pets together: %s", "help": "Every pet you have helps. The one with you gains levels with time and quests.",
+		"level": "Level %d", "full": "Fully grown", "next": "Next level: %s", "next_tip": "Level %d in about %s with you. Every quest makes it faster.\nThen: %s", "take": "Take along", "with": "With you", "new": "New", "of": "%s of %s",
+		"toast": "New pet: %s", "toast_many": "You have %d pets", "toast_line": "Look at Goals, Pets", "grown": "%s is fully grown", "grown_line": "Take another pet along"
+	}
+}

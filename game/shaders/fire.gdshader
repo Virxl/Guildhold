@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode unshaded;        // the night does not darken it
 #include "noise.gdshaderinc"
 // A flame. Its colour is the node's modulate, so every member can have their own.
 uniform float motion = 1.0;

@@ -11,6 +11,7 @@ const METALS := {
 	6: ["645b6b", "a095a8", "3b3442", "dd3d48"], 7: ["2fa39d", "8fe8d8", "1b6470", "f3d58c"], 8: ["37334a", "6d6788", "1d1a29", "ff7430"],
 	16: ["633f85", "a274cc", "3b2453", "f0526f"], 17: ["7f8d78", "b6c4a8", "505c4d", "efc65c"], 18: ["e8dec3", "fffaea", "a69877", "4fe0a4"]}
 
+static var role := 2                     # whose weapons are shown: 0 a bow, 1 a staff, 2 a sword
 var id := ""
 var dim := false
 var framed := true
@@ -43,6 +44,8 @@ static func paint(on: CanvasItem, id_: String, m: Vector2, z: float, dark := fal
 
 
 class Pen:
+	var big := 1.0        # smooth edges are one unit wide: with small units, lines and dots are drawn this much larger in a picture this much smaller
+	var part := ""        # of an armor on a figure: only its "right" shoulder, or no shoulders at all ("body")
 	var on: CanvasItem; var at: Transform2D; var dark := false; var hush := 0.0; var a := Color.WHITE; var b := Color.WHITE; var d := Color.BLACK; var x := Color.WHITE
 	func _init(c: CanvasItem, m: Vector2, k: float, dim_: bool) -> void: on = c; at = Transform2D(0.0, Vector2(k, k), 0.0, m); dark = dim_; turn()
 	func metal(n: int) -> void: var q: Array = METALS[n]; a = Color(str(q[0])); b = Color(str(q[1])); d = Color(str(q[2])); x = Color(str(q[3]))
@@ -57,15 +60,21 @@ class Pen:
 		var out := p.duplicate(); for i in range(p.size() - 2, -1, -2): if absf(p[i]) > 0.01: out.append(-float(p[i])); out.append(p[i + 1])
 		return out
 	func fill(p: Array, col: Color) -> void: on.draw_colored_polygon(pts(p), c(col))
-	func shape(p: Array, col: Color, w := 2.4) -> void: var v := pts(p); on.draw_colored_polygon(v, c(col)); v.append(v[0]); v.append(v[1]); on.draw_polyline(v, c(INK), w, true)
-	func line(p: Array, col: Color, w := 2.0) -> void: on.draw_polyline(pts(p), c(col), w, true)
+	func shape(p: Array, col: Color, w := 2.4) -> void: var v := pts(p); on.draw_colored_polygon(v, c(col)); v.append(v[0]); v.append(v[1]); path(v, INK, w)
+	func line(p: Array, col: Color, w := 2.0) -> void: path(pts(p), col, w)
 	func dot(px: float, py: float, r: float, col: Color, edge := 0.0) -> void:
-		if edge > 0.0: on.draw_circle(Vector2(px, py), r + edge, c(INK), true, -1, true)
-		on.draw_circle(Vector2(px, py), r, c(col), true, -1, true)
+		if big != 1.0: _enlarge()
+		if edge > 0.0: on.draw_circle(Vector2(px, py) * big, (r + edge) * big, c(INK), true, -1, true)
+		on.draw_circle(Vector2(px, py) * big, r * big, c(col), true, -1, true); if big != 1.0: turn()
 	func arc(px: float, py: float, r: float, from: float, to: float, col: Color, w := 2.0) -> void: on.draw_arc(Vector2(px, py), r, from, to, 40, c(col), w, true)
 	func gem(px: float, py: float, r: float, col: Color, sides := 6, spin := 0.0) -> void:
 		var v := []; var i_ := []; for i in sides: var q := Vector2.from_angle(spin - PI / 2 + i * TAU / sides); v.append_array([px + q.x * r, py + q.y * r]); i_.append_array([px + q.x * r * 0.52, py + q.y * r * 0.52])
 		shape(v, col, 2.0); fill(i_, col.lightened(0.32)); fill([px - r * 0.42, py - r * 0.42, px - r * 0.02, py - r * 0.52, px - r * 0.22, py - r * 0.06], Color(1, 1, 1, 0.85))
+	func path(v: PackedVector2Array, col: Color, w: float) -> void:
+		if big != 1.0: v = Transform2D(0.0, Vector2.ONE * big, 0.0, Vector2.ZERO) * v; _enlarge()
+		on.draw_polyline(v, c(col), w * big, true); if big != 1.0: turn()
+	func _enlarge() -> void: on.draw_set_transform_matrix(at * Transform2D(0.0, Vector2.ONE / big, 0.0, Vector2.ZERO))
+	func glow(px: float, py: float, r: float, col: Color, much: float) -> void: if not dark: on.draw_texture_rect(Pal.glow_tex(), Rect2(px - r, py - r, r * 2.0, r * 2.0), false, Color(col, much))
 	func glint(px: float, py: float, r: float) -> void:
 		if dark: return
 		var v := []; for i in 8: var q := Vector2.from_angle(i * PI / 4 - PI / 2) * (r if i % 2 == 0 else r * 0.2); v.append_array([px + q.x, py + q.y])
@@ -75,7 +84,10 @@ class Pen:
 static func _item(p: Pen, slot: String, kind: String, t: int) -> void:
 	p.metal(t if t < 6 or slot in ["weapon", "armor", "ring"] else t + 10); if t >= 5 and slot in FIT: p.at = p.at * Transform2D(0.0, Vector2.ONE * float(FIT[slot]), 0.0, Vector2(0, 1.5))        # wings, horns and spikes stay inside the frame
 	match slot:
-		"weapon": _weapon(p, t)
+		"weapon": match role:
+			0: p.big = 2.9 if t < 8 else 2.6; p.at = p.at * Transform2D(-PI / 4.0, Vector2.ONE * p.big, 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(0, -6.6)); p.turn(); _bow(p, t)
+			1: p.big = 2.6 if t != 7 else 2.35; p.at = p.at * Transform2D(-PI / 4.0, Vector2.ONE * p.big, 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(-8.6, -7.5)); p.turn(); _staff(p, t)
+			_: _sword(p, t)
 		"helmet": _helmet(p, t)
 		"armor": _armor(p, t)
 		"boots":
@@ -88,7 +100,7 @@ static func _item(p: Pen, slot: String, kind: String, t: int) -> void:
 
 # ---- weapons: from the grip at the lower left to the tip at the upper right
 
-static func _weapon(p: Pen, t: int) -> void:
+static func _sword(p: Pen, t: int) -> void:
 	p.turn(PI / 4, 0, 0); var grip := Color("7a4a2b") if t < 6 else Color("4a2430") if t == 6 else Color("1d4d5c") if t == 7 else Color("5a2018"); var g := 14.0
 	match t:
 		1: g = 8.0; p.shape([-4, 8, -4.4, -12, 0, -26, 4.6, -14, 4, 8], Color("a9b2c0")); p.fill([0.6, 6, 0.6, -20, 3.2, -13, 2.8, 6], Color("d9e0ea"))
@@ -117,6 +129,40 @@ static func _weapon(p: Pen, t: int) -> void:
 		8: p.shape(Pen.sym([0, g - 4, 7, g - 3, 13, g - 7, 17, g - 15, 18, g - 3, 11, g + 5, 0, g + 5]), p.d); p.gem(0, g, 5.2, p.x, 6)
 	p.dot(0, g + 17.6, 3.6, p.x if t >= 4 else Color("d9aa4a") if t == 3 else p.d, 1.4)
 	if t == 4 or t == 5: p.turn(); p.glint(20, -22, 5.6)
+
+
+# Bows and staves are drawn as they lie in the hand of a figure, which is at 0, 7.5. pull is how far the bow is drawn, or how bright the staff is
+
+const LIMBS: Array = [[], ["6e4527", "b97c45", 1.7], ["586176", "aab4c6", 1.8], ["7384a0", "e6edf7", 1.9], ["93a7c8", "ffffff", 2.0], ["6673cc", "dbe3ff", 2.1], ["3b3442", "857a90", 2.2], ["1b6470", "4cc9bd", 2.3], ["1d1a29", "5b5575", 2.6]]
+static func _bow(p: Pen, t: int, pull := 0.0) -> void:
+	var l: Array = LIMBS[t]; var half := 9.4 + 0.42 * t; var v := PackedVector2Array(); var bend := 1.0 + 0.35 * pull; var curl := 0.0 if t < 3 else 1.5
+	for i in 19: var u := i / 9.0 - 1.0; v.append(Vector2(u * (half - 1.2 * pull), 7.6 + 0.9 * (1.0 - absf(u)) - (3.4 + 0.22 * t) * bend * u * u + curl * smoothstep(0.76, 1.0, absf(u))))
+	var nock := Vector2(0, v[1].y - 6.2 * pull); var thorn := func(i: int, h: float, w: float) -> void: var q := v[i]; p.shape([q.x - w, q.y, q.x + w, q.y, q.x + signf(q.x) * h * 0.5, q.y + h], p.a, 0.7)
+	match t:
+		5: for i: int in [3, 15]: var q := v[i]; var s := signf(q.x); p.shape([q.x - s * 3.4, q.y + 0.8, q.x - s * 0.6, q.y + 3.8, q.x + s * 1.2, q.y + 3.2, q.x + s * 3.0, q.y + 4.6, q.x + s * 2.6, q.y], Color("f3f6ff"), 0.7)
+		6: for i: int in [2, 5, 13, 16]: thorn.call(i, 3.6, 1.0)
+		7: for i: int in [3, 15]: var q := v[i]; var s := signf(q.x); p.shape([q.x - s * 3.6, q.y + 1.0, q.x - s * 1.0, q.y + 4.2, q.x + s * 0.2, q.y + 2.4, q.x + s * 2.6, q.y + 4.0, q.x + s * 2.4, q.y], p.b, 0.7)
+		8: p.glow(0, 7.6, 11.0, p.x, 0.22); for i: int in [1, 4, 14, 17]: thorn.call(i, 5.0 if i in [1, 17] else 3.4, 1.2)
+	p.path(v, INK, float(l[2]) + 0.8); p.path(v, Color(str(l[0])), l[2]); p.path(Transform2D(0.0, Vector2(0, -0.25)) * v, Color(str(l[1])), float(l[2]) * 0.45); if t == 8: p.path(v.slice(2, 17), p.x, 0.5)
+	if t > 2: for i: int in [5, 13]: p.line([v[i].x, v[i].y - 1.0, v[i].x, v[i].y + 1.0], p.x, 1.0)
+	p.line([-1.7, 7.9, 1.7, 7.9], p.x if t > 1 else Color("4a2c1c"), 2.4); p.line([v[1].x, v[1].y, nock.x, nock.y, v[17].x, v[17].y], Color("f1ead6") if t < 6 else p.x.lightened(0.45), 0.45)
+	if pull > 0.05: p.line([0, nock.y, 0, nock.y + 13.0], Color("d8b480"), 0.7); p.fill([-1.0, nock.y + 12.4, 1.0, nock.y + 12.4, 0, nock.y + 15.4], p.b); p.fill([-0.9, nock.y, 0.9, nock.y, 0.7, nock.y + 2.4, -0.7, nock.y + 2.4], Color("e8e2d2"))
+
+
+## The head of each staff, one half of it: along the staff, and away from it.
+const HEADS: Array = [[], [11.0, 1.2, 14.6, 3.4, 16.6, 3.0, 14.8, 2.0, 13.4, 0.2], [10.6, 1.4, 13.0, 3.6, 16.4, 3.8, 18.8, 2.0, 17.8, 1.6, 15.8, 2.6, 13.6, 2.4, 12.6, 0.0], [10.6, 1.4, 13.4, 3.8, 19.4, 3.2, 14.8, 2.2, 13.2, 0.0], [10.6, 1.6, 12.4, 4.6, 16.0, 6.0, 20.0, 4.6, 16.4, 4.0, 14.4, 2.4, 13.4, 0.0],
+	[10.6, 1.4, 12.8, 4.6, 14.0, 8.4, 16.0, 6.4, 18.4, 7.4, 18.2, 4.8, 20.4, 4.0, 16.8, 2.4, 13.4, 0.0], [10.2, 1.2, 10.8, 5.4, 13.0, 3.6, 14.2, 7.2, 15.6, 4.0, 20.4, 5.0, 16.4, 2.6, 13.4, 0.0], [10.2, 1.2, 12.6, 5.0, 16.4, 5.2, 21.0, 6.4, 17.6, 3.4, 14.4, 2.6, 13.4, 0.0], [10.0, 1.2, 9.8, 5.8, 12.6, 4.2, 14.8, 7.8, 18.6, 6.6, 22.0, 2.6, 17.6, 4.2, 14.8, 2.4, 13.2, 0.0]]
+static func _staff(p: Pen, t: int, butt := -5.0, pull := 0.0) -> void:
+	var gem: Color = {1: Color("e8a04a"), 2: Color("d8894a"), 7: Color("fdf6e8")}.get(t, p.x); var x := 16.0; var wood := Color("4a2c1c") if t < 5 else p.d; var lit := Color("9a6b40") if t < 5 else p.a
+	if t > 5: p.glow(x, 7.5, 7.5, gem, 0.32)
+	if pull > 0.02: for q: Array in [[9.0, 0.10], [6.0, 0.18], [4.2, 0.30]]: p.dot(x, 7.5, q[0] * (0.5 + 0.5 * pull), Color(gem, q[1] * pull))
+	p.line([butt, 7.5, 13.0, 7.5], INK, 2.5); p.line([butt + 0.2, 7.5, 13.0, 7.5], wood, 1.7); p.line([butt + 0.4, 7.2, 13.0, 7.2], lit, 0.7); if t > 1: p.line([butt, 7.5, butt + 2.4, 7.5], p.a, 2.2); p.line([8.6, 7.5, 9.8, 7.5], p.b if t < 5 else p.x, 2.4)
+	for s: float in [-1.0, 1.0]:
+		var v := []; for i in range(0, HEADS[t].size(), 2): v.append_array([HEADS[t][i], 7.5 + s * float(HEADS[t][i + 1])])
+		p.shape(v, (wood.lightened(0.2) if t == 1 else Color("f3f6ff") if t == 5 else p.b if t == 4 else p.a) if s < 0.0 else (wood if t == 1 else p.d.lightened(0.45) if t == 5 else p.d if t < 6 else p.a.darkened(0.2)), 0.7)
+	if t == 7: p.shape([17.0, 6.7, 22.6, 7.5, 17.0, 8.3], p.b, 0.7)
+	if t == 5: p.dot(12.2, 7.5, 1.5, Color("f0cf7a"))
+	var r := 1.7 + 0.13 * t; p.dot(x, 7.5, r, gem.darkened(0.2), 0.55); p.dot(x + 0.2, 7.3, r * 0.76, gem.lightened(0.12)); p.dot(x + 0.6, 6.8, r * 0.3, Color.WHITE)
 
 
 # ---- helmets
@@ -155,7 +201,10 @@ static func _helmet(p: Pen, t: int) -> void:
 
 # ---- armor
 
+const SHOULDERS := {2: [11, -23, 19, -23, 24, -14, 22, -7, 14, -9], 3: [10, -25, 19, -26, 27, -17, 27, -6, 15, -8], 4: [9, -25, 20, -27, 28, -18, 27, -7, 15, -9], 5: [9, -25, 18, -31, 31, -30, 27, -21, 29, -14, 22, -8, 14, -9], 6: [9, -24, 14, -27, 15, -36, 20, -28, 27, -33, 26, -24, 32, -20, 26, -14, 25, -6, 15, -8], 7: [9, -24, 19, -27, 25, -34, 27, -22, 33, -18, 27, -13, 26, -6, 15, -8], 8: [9, -24, 15, -28, 20, -38, 22, -28, 31, -33, 28, -22, 34, -15, 27, -13, 25, -5, 15, -8]}
 static func _armor(p: Pen, t: int) -> void:
+	if p.part == "right": if SHOULDERS.has(t): _shoulders(p, SHOULDERS[t])
+	if p.part == "right": return
 	p.turn(0.0, 0, 1); var body := Pen.sym([0, -17, 6, -22, 14, -22, 17, -12, 15, -2, 18, 22, 8, 26, 0, 26])
 	if t == 5 or t == 8: p.shape(Pen.sym([0, -20, 17, -20, 25, 27, 12, 30, 0, 27]), p.x.darkened(0.42) if t == 5 else Color("7d2413"))
 	p.shape(body, p.a); p.fill([-12, -19, -6, -19, -1, -14, -1, 23, -8, 23, -15, 19, -12, -2, -14, -12], p.b if t != 7 else p.a.lightened(0.12)); p.fill(Pen.sym([0, -17, 6, -22, 9, -22, 5, -14, 0, -10]), Color("151a2b"))
@@ -165,25 +214,28 @@ static func _armor(p: Pen, t: int) -> void:
 			p.line([0, -10, 0, 25], p.d, 2.0); p.shape(Pen.sym([0, 12, 17, 11, 17.6, 16, 0, 17]), p.d, 1.6); p.shape([-3.4, 11, 3.4, 11, 3.4, 18, -3.4, 18], Color("d9aa4a"), 1.6)
 		2:
 			p.line([0, -10, 0, 10], p.d, 2.0); p.shape(Pen.sym([0, 11, 16.6, 10, 17.4, 16, 0, 17]), p.x, 1.8); for s: float in [-1.0, 1.0]: for q: Array in [[11, -15], [11, 5], [13.4, 21], [5, 21]]: p.dot(s * q[0], q[1], 1.6, p.d)
-			_shoulders(p, [11, -23, 19, -23, 24, -14, 22, -7, 14, -9])
+			_shoulders(p, SHOULDERS[t])
 		3:
 			p.line(Pen.sym([13, -1, 6, 4, 0, 5]).slice(0, 10), p.d, 2.0); p.line([0, -10, 0, 25], p.d, 1.8); for y: float in [11.0, 17.0]: p.line([-16, y, 0, y + 3, 16, y], p.d, 2.0)
-			_shoulders(p, [10, -25, 19, -26, 27, -17, 27, -6, 15, -8]); p.dot(0, -5, 3.4, p.x, 1.4)
+			_shoulders(p, SHOULDERS[t]); p.dot(0, -5, 3.4, p.x, 1.4)
 		4:
-			p.shape(Pen.sym([0, -9, 9, -11, 10, 26, 0, 29]), p.x); p.fill([-2.2, -5, 2.2, -5, 2.2, 18, -2.2, 18], p.b); p.fill([-7.4, 1, 7.4, 1, 7.4, 5.4, -7.4, 5.4], p.b); p.shape(Pen.sym([0, 15, 16.6, 14, 17.2, 18, 0, 19]), Color("d9aa4a"), 1.6); _shoulders(p, [9, -25, 20, -27, 28, -18, 27, -7, 15, -9]); p.glint(-20, -17, 4.6)
+			p.shape(Pen.sym([0, -9, 9, -11, 10, 26, 0, 29]), p.x); p.fill([-2.2, -5, 2.2, -5, 2.2, 18, -2.2, 18], p.b); p.fill([-7.4, 1, 7.4, 1, 7.4, 5.4, -7.4, 5.4], p.b); p.shape(Pen.sym([0, 15, 16.6, 14, 17.2, 18, 0, 19]), Color("d9aa4a"), 1.6); _shoulders(p, SHOULDERS[t]); p.glint(-20, -17, 4.6)
 		5:
-			p.line([-13, -3, -5, 3, 0, 4, 5, 3, 13, -3], Color("f0cf7a"), 2.2); p.line([-15, 14, 0, 19, 15, 14], Color("f0cf7a"), 2.2); p.gem(0, -4, 6.0, p.x); _shoulders(p, [9, -25, 18, -31, 31, -30, 27, -21, 29, -14, 22, -8, 14, -9]); p.glint(-21, -20, 5.0)
+			p.line([-13, -3, -5, 3, 0, 4, 5, 3, 13, -3], Color("f0cf7a"), 2.2); p.line([-15, 14, 0, 19, 15, 14], Color("f0cf7a"), 2.2); p.gem(0, -4, 6.0, p.x); _shoulders(p, SHOULDERS[t]); p.glint(-21, -20, 5.0)
 		6:
 			p.shape([-14, -19, -8, -21, 16, 18, 11, 24], p.x); for y: float in [-10.0, 0.0, 10.0]: p.dot(-9 if y > -5 else -11, y + 6, 1.7, p.d)
-			p.shape(Pen.sym([0, 13, 16.6, 12, 17.4, 18, 0, 19]), p.d, 1.8); p.dot(0, 15.6, 3.6, Color("d9aa4a"), 1.4); _shoulders(p, [9, -24, 14, -27, 15, -36, 20, -28, 27, -33, 26, -24, 32, -20, 26, -14, 25, -6, 15, -8])
+			p.shape(Pen.sym([0, 13, 16.6, 12, 17.4, 18, 0, 19]), p.d, 1.8); p.dot(0, 15.6, 3.6, Color("d9aa4a"), 1.4); _shoulders(p, SHOULDERS[t])
 		7:
 			for r in 5: for i in 5: var x := (i - 2) * 7.0 + (3.5 if r % 2 == 1 else 0.0); if absf(x) < 14.0: p.arc(x, -5 + r * 6.4, 4.0, 0.15, PI - 0.15, p.d, 1.8); p.arc(x, -6 + r * 6.4, 3.0, 0.7, PI - 0.7, p.b, 1.3)
-			p.line([-6, -21, 0, -10, 6, -21], p.x, 2.6); _shoulders(p, [9, -24, 19, -27, 25, -34, 27, -22, 33, -18, 27, -13, 26, -6, 15, -8]); p.dot(0, -8, 3.6, Color("fdf6e8"), 1.4)
+			p.line([-6, -21, 0, -10, 6, -21], p.x, 2.6); _shoulders(p, SHOULDERS[t]); p.dot(0, -8, 3.6, Color("fdf6e8"), 1.4)
 		8:
 			for q: Array in [[0, -6, 6.6], [0, 5, 6.0], [0, 15, 5.4]]: p.shape([-q[2], q[1] - 2, 0, q[1] - 6, q[2], q[1] - 2, 0, q[1] + 7], p.d, 1.6); p.line([-q[2], q[1] - 2, 0, q[1] + 6, q[2], q[1] - 2], p.x, 2.0)
-			p.line([-13, 2, -9, 9, -13, 17], p.x, 1.8); p.line([13, 2, 9, 9, 13, 17], p.x, 1.8); _shoulders(p, [9, -24, 15, -28, 20, -38, 22, -28, 31, -33, 28, -22, 34, -15, 27, -13, 25, -5, 15, -8])
+			p.line([-13, 2, -9, 9, -13, 17], p.x, 1.8); p.line([13, 2, 9, 9, 13, 17], p.x, 1.8); _shoulders(p, SHOULDERS[t])
 static func _shoulders(p: Pen, v: Array) -> void:
-	for s in 2: p.turn(0.0, 0, 1, s == 1); p.shape(v, p.a if s == 0 else p.a.lerp(p.b, 0.35)); p.line([14, -21, 20, -21, 23, -13], p.b, 1.8)
+	if p.part == "body": return
+	for s in 2:
+		if s == 1 and p.part == "right": continue
+		p.turn(0.0, 0, 1, s == 1); p.shape(v, p.a if s == 0 else p.a.lerp(p.b, 0.35)); p.line([14, -21, 20, -21, 23, -13], p.b, 1.8)
 	p.turn(0.0, 0, 1)
 
 

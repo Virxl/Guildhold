@@ -98,7 +98,7 @@ func _marks(r: Rules) -> Vector2i:
 	return Vector2i(wide, deep)
 
 
-func bought(k: int, n: int) -> void: if _count() or (game.rules.lv[k] == n and value("second") > 0.0): game.boosts()
+func bought(k: int, n: int) -> void: if _count() or (k >= 0 and game.rules.lv[k] == n and value("second") > 0.0): game.boosts()
 func rebuilt() -> void:
 	if game.rules.rank >= data.ranks.size() and legend == 0: legend = game.road.size()
 	worked = 0.0; apply(game.rules); _count()
@@ -129,7 +129,7 @@ func has(unlock: String, rank := -1) -> bool:
 ## What is done for you while you play.
 func _by_itself() -> void:
 	var r := game.rules
-	if r.charges >= 1.0 and game.quests_open() and has("quests"): game.take_shifts()
+	if r.charges >= 1.0 and not game.greeting and game.quests_open() and has("quests"): game.take_shifts()
 	if has("buyer"): for k in Rules.STATIONS: if r.lv[k] > 0 and r.price(k) <= r.bank * float(data.buyer_share): game.buy(k, 1)
 
 

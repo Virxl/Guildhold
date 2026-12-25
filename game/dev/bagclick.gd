@@ -37,7 +37,7 @@ func bags() -> void:
 		if got == 1: main._hover(); ok(not main.tag.visible, "the hint is gone after the first bag")
 		many = int(entry.bags); await click(c); ok(int(entry.bags) - many <= 1, "one click, one bag")
 		got = int(entry.bags)
-	ok(got == 10, "ten bags in a raid: %d" % got); show_._bag(show_.door, Vector2(main.world.middle().x, main.world.ground), 0.0, 99.0); await get_tree().process_frame; b = show_.bags[-1]; var full := g.rules.bank; await click(at(b)); ok(int(entry.bags) == 10 and g.rules.bank - full < 50000.0, "an eleventh pays nothing")
+	ok(got == 10, "ten bags in a raid: %d" % got); show_._bag(show_.door, Vector2(main.world.middle().x, main.world.ground), 0.0, 99.0); await get_tree().process_frame; b = show_.bags[-1]; var full := g.rules.bank; await click(at(b)); ok(int(entry.bags) == 10 and g.rules.bank - full < 50000.0 + g.rules.rate() * 4.0 and (g.feature("raid") as Raid).grab(entry) == 0.0, "an eleventh pays nothing: %s bags, %s gold, %s a second" % [entry.bags, g.rules.bank - full, g.rules.rate()])
 	show_.finish(); await wait(0.8); ok(main.over().visible and main.over().kind == "lit", "then the card with the result"); await ended()
 
 func again() -> void:

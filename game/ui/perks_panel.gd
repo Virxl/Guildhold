@@ -22,7 +22,7 @@ func setup(p: Perks, to: Panels) -> void:
 
 ## Cards for what is open now. What was finished before you came stays out of the way.
 func refresh() -> void:
-	var w: Dictionary = Hud.words.move; var d := perks.data; var s: String = w.perk_sub % perks.left() if perks.can_spend() else w.perk_none % [perks.left(), int(d.experience)]; if sub.text != s: sub.text = s
+	var w: Dictionary = Hud.words.move; var d := perks.data; var s: String = w.perk_sub % perks.left() if perks.can_spend() else w.perk_none % [perks.left(), int(d.points)]; if sub.text != s: sub.text = s
 	var order: Array = d.perks; var new_: Array = order.filter(func(p: Dictionary) -> bool: return perks.open(p) and not perks.full(p) and not cards.any(func(c: Card) -> bool: return c.p == p)); new_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return perks.price(a) < perks.price(b) or (perks.price(a) == perks.price(b) and order.find(a) < order.find(b)))
 	for p: Dictionary in new_: cards.append(Card.new(self, p))
 	var gone := cards.filter(func(c: Card) -> bool: return not perks.open(c.p)); for c: Card in gone: cards.erase(c)

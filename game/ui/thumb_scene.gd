@@ -20,7 +20,8 @@ var c: Array[Color] = []
 var seed_ := 1.0
 
 
-static func group(kind: String) -> String:
+static func group(kind_: String) -> String:
+	var kind := kind_.get_slice("@", 0)
 	if kind.begins_with("s") and kind.substr(1).is_valid_int(): return "early"
 	if kind in ["guns", "tools", "horses"]: return "raid"
 	if kind.begins_with("h_"): return "hall"
@@ -32,7 +33,7 @@ static func colours(kind: String, dim: bool) -> Array[Color]:
 	var g := group(kind); var out: Array[Color] = []
 	for i in 6:
 		var a := Color(LOOKS[g][i])
-		if g == "early": var u := float(kind.substr(1)) / 19.0 * 2.0; a = Color(LOOKS.early[i]).lerp(Color(LOOKS.mid[i]), minf(u, 1.0)).lerp(Color(LOOKS.late[i]), maxf(u - 1.0, 0.0))
+		if g == "early": var u := float(kind.get_slice("@", 0).substr(1)) / 19.0 * 2.0; a = Color(LOOKS.early[i]).lerp(Color(LOOKS.mid[i]), minf(u, 1.0)).lerp(Color(LOOKS.late[i]), maxf(u - 1.0, 0.0))
 		if dim: var y := a.get_luminance(); a = Color(y, y, y).lerp(a, 0.42) * [0.36, 0.54, 0.62, 0.38, 0.27, 0.25][i]; a.a = 1.0
 		out.append(a)
 	return out
@@ -40,7 +41,7 @@ static func plain(kind: String, dim: bool) -> Color: var a := colours(kind, dim)
 
 
 func make(kind: String, px: Vector2, dim: bool) -> ThumbScene:
-	var u := px.y / 100.0; scale = Vector2(u, u); z = px / u; shut = dim; c = colours(kind, dim); seed_ = 1.0 + float(absi(kind.hash()) % 97)
+	var u := px.y / 100.0; scale = Vector2(u, u); z = px / u; shut = dim; c = colours(kind, dim); seed_ = 1.0 + float(absi(kind.get_slice("@", 0).hash()) % 97)
 	var art := ThumbArt.new().build(kind); var f := art.frame; var k := minf((z.x - 2.0 * minf(9.0, z.x * 0.055)) / f.size.x, (FOOT - TOP) / f.size.y);
 	var tall := f.size.y * k; var foot := minf(FOOT, FOOT - ((FOOT - TOP) - tall) * 0.10); var at := Vector2(z.x / 2.0 - (f.position.x + f.size.x / 2.0) * k, foot - f.end.y * k); var mid := Vector2(z.x / 2.0, foot - tall * 0.55)
 	var sky := Sprite2D.new(); sky.texture = soft(); sky.position = mid; sky.scale = Vector2(maxf(1.25, z.x / 120.0), 1.0) * 62.0 / 64.0; sky.modulate = Color(c[2], 0.72 if not dim else 0.55); add_child(sky)

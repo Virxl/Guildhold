@@ -1,5 +1,6 @@
 class_name Thumb extends Control
 ## The small picture on a card. Kinds: "s0" to "s19" for the businesses, "crowbar", "luck", "guns", "tools", "horses", "h_yard" and the other buildings of the guild hall, and the ids of the perks.
+## A business may have "@" and its look after it, 0 to 3: "s4@1".
 ## It is drawn once by ThumbOven, at the exact size it has on the screen, and is a plain texture from then on.
 
 const FADE := 0.34

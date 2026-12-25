@@ -127,7 +127,7 @@ func steps() -> void:
 	ok(pressed == 10 and g.goal_now().id == "pick", "ten clicks, then the crowbar"); ok(g.goal_help(g.goal_now()).contains("13"), "it says what is missing: " + g.goal_help(g.goal_now()))
 	while not c.can_buy("crowbar") and pressed < 50: g.strike(); pressed += 1
 	ok(pressed in range(10, 16), "the first level after %d clicks" % pressed); ok(g.goal_help(g.goal_now()) == g.goal_now().help and near(g.goal_share("pick"), 1.0, 0.2), "then what to do"); ok(c.buy("crowbar") and g.goal_done("pick"), "bought"); g.goal_step(); ok(g.goal_now().id == "pick5", "then the business"); g.rules.lv[0] = 5; g.goal_step(); ok(g.goal_now().id == "cart", "then the next one")
-	ok(g.upgrades() == 4, "only businesses count for the crew: %d" % g.upgrades())
+	ok(g.upgrades() == 5, "every purchase counts: %d" % g.upgrades())
 	# a save from the middle of the old steps
 	g = fresh(); g.made = true; g.rules.lv[0] = 3; g.clicks = 4; g.goal_step(); ok(g.goal_now().id == "pick", "an old save with a few levels goes on with the crowbar"); g = fresh(); g.made = true; g.rules.lv[0] = 6; g.rules.lv[1] = 2; g.rules._refresh(); g.goal_step(); ok(g.goal_now().id not in ["stone", "pick", "pick5", "cart"], "one with two businesses is past it: " + str(g.goal_now().get("id", "")))
 	for s: Dictionary in g.first.goals: ok(not str(s.help).contains("plot") and not str(s.title).contains("plot"), "no plots any more: " + s.id)

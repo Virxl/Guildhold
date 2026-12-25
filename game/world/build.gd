@@ -62,7 +62,9 @@ func gable(x0: float, x1: float, y: float, h: float, c := SLATE, face := PLASTER
 
 
 ## A window with a warm room behind it.
+var panes := {}               # where they are: at night they shine, see world/daylight.gd
 func pane(x: float, y: float, w: float, h: float, c := GLOW, frame := BEAM) -> void:
+	panes[Rect2(x, y, w, h)] = true
 	box(x - 1.2, y - 1.2, w + 2.4, h + 2.4, frame.darkened(0.25)); grad(x, y, w, h, c, c.lerp(Color("f08a3c"), 0.45)); line(x + w / 2, y, x + w / 2, y + h, frame.darkened(0.25), 0.9); line(x, y + h * 0.5, x + w, y + h * 0.5, frame.darkened(0.25), 0.8); box(x - 2, y + h + 1, w + 4, 1.4, frame.lightened(0.25))
 func arch(x: float, y: float, w: float, h: float, c: Color) -> void: box(x - w / 2, y - h + w / 2, w, h - w / 2, c); oval(x, y - h + w / 2, w / 2, w / 2, c, PI, TAU)
 func door(x: float, y: float, w: float, h: float, c := Color("8a5530"), edge := Color("8f8a86")) -> void:

@@ -79,7 +79,9 @@ func can_buy(id_: String, n := 1) -> bool:
 	var c := price(id_, n); return c < Rules.MAX_VALUE and game.rules.bank >= c
 func buy(id_: String, n := 1) -> bool:
 	if not can_buy(id_, n): return false
-	game.rules.bank -= price(id_, n); levels[id_] = level(id_) + n; return true
+	game.rules.bank -= price(id_, n); levels[id_] = level(id_) + n
+	for f in game.features: f.bought(-1, n)
+	return true
 
 
 # ---- what they do

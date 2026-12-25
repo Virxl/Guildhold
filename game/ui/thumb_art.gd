@@ -22,9 +22,9 @@ var fire: Array = []          # foot, width, height
 
 
 func build(what: String) -> ThumbArt:
-	kind = what; frame = FRAMES.get(what, FRAMES.luck); var E := Pal.EMBER
+	var look := clampi(int(what.get_slice("@", 1)), 0, Station.BEST) if what.contains("@") else Station.FULL; kind = what.get_slice("@", 0); frame = FRAMES.get(kind, FRAMES.luck); var E := Pal.EMBER
 	if kind == "start": add_child(Station.new().setup(0)); return self
-	if kind.length() < 4 and kind.begins_with("s") and kind.substr(1).is_valid_int(): add_child(Station.new().setup(int(kind.substr(1)))); return self        # a business is the building that stands in the town
+	if kind.length() < 4 and kind.begins_with("s") and kind.substr(1).is_valid_int(): add_child(Station.new().setup(int(kind.substr(1)), look)); var more: float = [0.86 if kind != "s0" else 1.0, 0.92 if kind != "s0" else 1.0, 1.0, 1.22][look]; frame = Rect2(frame.position * more, frame.size * more); return self        # a business is the building that stands in the town
 	match kind:
 		"crowbar": lights = [[Vector2(-12, -34), 34, Color("ffd06a"), 0.75]]
 		"luck": lights = [[Vector2(-9, -36), 13, Color("fff6d0"), 0.9]]

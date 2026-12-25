@@ -8,6 +8,9 @@ var words: Dictionary = Hud.words.prestige
 var foot := Kit.col(10)
 var asks := false                # "Prestige" was pressed once
 var shown := ""
+var missing: Label               # what is still to earn, kept up to date in place: built anew every time, the window would jump
+var have: Label
+var way: Control
 
 
 static func rank_(g: Game, n: int) -> Dictionary: return {} if n < 1 else (g.feature("perks") as Perks).data.ranks[mini(n, 8) - 1]
@@ -50,11 +53,12 @@ func _top() -> void:
 
 ## The foot: the button, or what is still missing. Built again only when that changes.
 func refresh() -> void:
-	var key := "%s %s %s" % [game.can_prestige(), more(game), asks]; if key == shown: return
-	shown = key; for c in foot.get_children(): foot.remove_child(c); c.queue_free()
+	if missing: missing.text = more(game); have.text = words.have % [Kit.cost(game.rules.life), Kit.cost(game.prestige_need())]; way.queue_redraw()
+	var key := "%s %s" % [game.can_prestige(), asks]; if key == shown: return
+	missing = null; shown = key; for c in foot.get_children(): foot.remove_child(c); c.queue_free()
 	if not game.can_prestige():
-		var v := Kit.col(8); foot.add_child(v); var l := Kit.row(8); v.add_child(l); l.add_child(Kit.text(more(game), 19, Pal.CREAM, "bold")); l.add_child(Kit.push()); l.add_child(Kit.text(words.have % [Kit.cost(game.rules.life), Kit.cost(game.prestige_need())], 15, Pal.MUTED))
-		var bar := Control.new(); bar.custom_minimum_size.y = 16; bar.draw.connect(func() -> void: PageBits.bar(bar, Rect2(Vector2.ZERO, bar.size), game.prestige_share(), Pal.GOLD)); v.add_child(bar); v.add_child(Kit.wrap(words.where, 15, Pal.MUTED))
+		var v := Kit.col(8); foot.add_child(v); var l := Kit.row(8); v.add_child(l); missing = Kit.text(more(game), 19, Pal.CREAM, "bold"); l.add_child(missing); l.add_child(Kit.push()); have = Kit.text(words.have % [Kit.cost(game.rules.life), Kit.cost(game.prestige_need())], 15, Pal.MUTED); l.add_child(have)
+		var bar := Control.new(); way = bar; bar.custom_minimum_size.y = 16; bar.draw.connect(func() -> void: PageBits.bar(bar, Rect2(Vector2.ZERO, bar.size), game.prestige_share(), Pal.GOLD)); v.add_child(bar); v.add_child(Kit.wrap(words.where, 15, Pal.MUTED))
 	elif not asks:
 		var b := Kit.button(words.go, "go", 20); b.custom_minimum_size.y = 54; b.pressed.connect(func() -> void: asks = true; panels.wants.emit("sound", "tick"); refresh()); foot.add_child(b); var l := PageBits.centred(Kit.text("", 14, Pal.MUTED)); foot.add_child(l); _way_back(l)
 		if game.rules.begun_again(): var p := Kit.button(Hud.words.move.perks, "quiet", 14); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.pressed.connect(func() -> void: panels.open("perks")); foot.add_child(p)

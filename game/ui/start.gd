@@ -126,7 +126,7 @@ func _card(i: int, x: float) -> Button:
 	var p := _frame(x, act); var v := Kit.col(2); v.mouse_filter = MOUSE_FILTER_IGNORE; var m := Kit.pad(v, 18, 18, 18, 18); m.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(m); var fire := Pal.FLAMES[g.me.flame]
 	var stand := Control.new(); stand.custom_minimum_size = Vector2(264, 196); stand.clip_contents = true; stand.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(stand)
 	var land := Vale.new(); land.size = Vector2(264, 196); stand.add_child(land)
-	var pic := Person.Portrait.new(Vector2(264, 196), 4.7, Vector2(128, 182)); pic.size = Vector2(264, 196); stand.add_child(pic); pic.show_person(Person.new().setup("", Pal.CLOAKS[g.me.cloak], fire, 0, {skin = g.me.skin, hair = g.me.hair, tint = g.me.tint, hat = g.me.hat, beard = g.me.beard, role = g.me.role}).armed(), 0.0, false)
+	var pic := Person.Portrait.new(Vector2(264, 196), 4.7, Vector2(128, 182)); pic.size = Vector2(264, 196); stand.add_child(pic); pic.show_person(Person.new().setup("", Pal.CLOAKS[g.me.cloak], fire, 0, g.members()[0].look).armed(), 0.0, false)
 	stand.add_child(edge_(Vector2(264, 196), Color("a5854a")))
 	v.add_child(Kit.gap(0, 3))
 	v.add_child(Kit.text(g.me.name if g.made else words.title.unnamed, 25, Pal.CREAM, "serif")); var was := Kit.row(7); was.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(was)

@@ -25,7 +25,7 @@
 		{"name": "Black dragon", "other": "Bone Lord's", "color": "ff7d4a", "minutes": 90, "main": "mithril", "second": "silver", "boss": [11, 10], "drop": {"chance": 0.5, "sure": 2}}
 	],
 	"lines": [
-		{"id": "weapon", "slot": "weapon", "kind": "set", "side": 0, "name": "%s sword", "names": {"1": "Hunting knife", "6": "Warlord's blade"}, "points": [[2, 0, 0], [4, 0, 0], [6, 0, 0], [9, 0, 0], [13, 0, 0], [18, 0, 0], [25, 0, 0], [34, 0, 0]], "main": [6, 10, 14, 17, 20, 18, 24, 30], "second": [0, 3, 5, 6, 7, 8, 10, 12], "boss": [0, 0, 4, 6, 8, 11, 15, 18]},
+		{"id": "weapon", "slot": "weapon", "kind": "set", "side": 0, "name": "%s sword", "names": {"1": "Hunting knife", "6": "Warlord's blade"}, "by_class": [["%s bow", "Hunting bow"], ["%s staff", "Wooden staff"]], "points": [[2, 0, 0], [4, 0, 0], [6, 0, 0], [9, 0, 0], [13, 0, 0], [18, 0, 0], [25, 0, 0], [34, 0, 0]], "main": [6, 10, 14, 17, 20, 18, 24, 30], "second": [0, 3, 5, 6, 7, 8, 10, 12], "boss": [0, 0, 4, 6, 8, 11, 15, 18]},
 		{"id": "helmet", "slot": "helmet", "kind": "set", "side": 1, "name": "%s helmet", "names": {"1": "Leather cap"}, "points": [[0, 2, 0], [0, 4, 0], [0, 6, 0], [0, 9, 0], [0, 13, 0], [0, 18, 0], [0, 25, 0], [0, 34, 0]], "main": [5, 8, 11, 14, 16, 14, 19, 24], "second": [0, 3, 4, 5, 6, 6, 8, 10], "boss": [0, 0, 4, 6, 8, 11, 15, 18]},
 		{"id": "armor", "slot": "armor", "kind": "set", "side": 0, "name": "%s armor", "names": {"1": "Leather vest"}, "points": [[0, 0, 1], [0, 0, 2], [0, 0, 3], [0, 0, 5], [0, 0, 8], [0, 0, 12], [0, 0, 17], [0, 0, 24]], "main": [8, 13, 18, 21, 25, 22, 30, 38], "second": [0, 4, 6, 7, 9, 10, 12, 15], "boss": [0, 0, 5, 7, 9, 13, 17, 21]},
 		{"id": "boots", "slot": "boots", "kind": "set", "side": 1, "name": "%s boots", "names": {}, "points": [[0, 0, 1], [0, 0, 2], [0, 0, 3], [0, 0, 4], [0, 0, 5], [0, 0, 6], [0, 0, 8], [0, 0, 10]], "main": [4, 7, 9, 11, 13, 11, 15, 19], "second": [0, 2, 3, 4, 5, 5, 6, 8], "boss": [0, 0, 3, 4, 6, 7, 9, 12]},
@@ -72,6 +72,8 @@
 		"craft": "Craft",
 		"wear": "Wear",
 		"worn": "Worn",
+		"helmet": "Show helmet",
+		"helmet_tip": "Whether your character shows the helmet. What it adds stays the same.",
 		"tier": "Tier %d",
 		"from": "From %s",
 		"quest_from": "From quests",
@@ -80,7 +82,7 @@
 		"have": "%s: %d",
 		"need": "%s: %d of %d",
 		"sure": "%d of %d wins",
-		"sure_tip": "Drops from %s, %d%% of the time. Certain after %d wins without one: %d so far.",
+		"sure_tip": "%s drops an item you do not have yet in %d%% of wins, and always after %d wins without one: %d so far.",
 		"price": "Price: %s",
 		"materials": "Materials",
 		"replaces": "Replaces: %s",

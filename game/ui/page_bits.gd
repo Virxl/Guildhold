@@ -147,6 +147,8 @@ static func glyph(on: CanvasItem, kind: String, m: Vector2, k: float, c: Color) 
 			for x: float in [-1.0, 1.0]: on.draw_colored_polygon(p.call([4.0 * x, -8.0, 9.6 * x, -3.0, 13.6 * x, -13.0]), c2)
 			on.draw_circle(Vector2(0, -2.5), 9.4, c, true, -1, true); on.draw_rect(Rect2(-5.4, 3.0, 10.8, 8.6), c); for x: float in [-3.8, 3.8]: on.draw_circle(Vector2(x, -1.6), 2.5, d, true, -1, true)
 			for x: float in [-1.8, 1.8]: on.draw_line(Vector2(x, 7.6), Vector2(x, 11.6), d, 1.4, true)
+		"paw":
+			on.draw_colored_polygon(p.call([0, -1.6, 4.4, 0.6, 8.4, 6.0, 8.0, 10.4, 4.2, 11.8, 0, 10.2, -4.2, 11.8, -8.0, 10.4, -8.4, 6.0, -4.4, 0.6]), c); for q: Array in [[-10.2, -1.6, 3.0], [-4.2, -8.0, 3.5], [4.2, -8.0, 3.5], [10.2, -1.6, 3.0]]: on.draw_circle(Vector2(q[0], q[1]), q[2], c, true, -1, true)
 		"moves":        # the shield of a rank
 			on.draw_colored_polygon(p.call([0, -14, 5, -11.4, 11.5, -10.4, 11.5, 0, 8.6, 7.4, 0, 14, -8.6, 7.4, -11.5, 0, -11.5, -10.4, -5, -11.4]), c); for y: float in [-3.5, 3.0]: on.draw_polyline(p.call([-6, y + 4, 0, y - 0.6, 6, y + 4]), d, 2.8, true)
 	on.draw_set_transform(Vector2.ZERO)

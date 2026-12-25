@@ -31,6 +31,11 @@ var banner: Banner
 var shown := []
 var rooks: Rooks
 var near: Near
+var day: Daylight                 # the light and the weather have their own files
+var weather: Weather
+var hush := 0.0                   # seconds of a plain day still to come, for prestige
+var bugs: CPUParticles2D
+var castle: Node2D
 
 
 func setup(_width: float) -> void:
@@ -46,10 +51,23 @@ func setup(_width: float) -> void:
 	flies = _motes(16, 7.0, Vector2(560, 60), Vector2(3, 10), 0.9, 1.7, [Color(1.0, 1.0, 0.85, 0), Color(1.0, 1.0, 0.85, 0.7), Color(1.0, 1.0, 0.85, 0)]); flies.position = Vector2(420, 560); flies.spread = 180; flies.gravity = Vector2(0, -0.6); fx.add_child(flies)
 	beckon = Pal.glow(slot(0) + Vector2(0, -14), 58, Pal.EMBER, 0.0); fx.add_child(beckon)
 	plot = Plot.new(); plot.visible = false; var sites := Node2D.new(); add_child(sites); move_child(sites, tower.get_index()); sites.add_child(plot); banner = Banner.new(); banner.position = Vector2(618, ground - 1); banner.visible = false; var signs := Node2D.new(); add_child(signs); move_child(signs, folk.get_index()); signs.add_child(banner); nudge = Nudge.new(); nudge.visible = false; fx.add_child(nudge);
-	near = Near.new(); add_child(near)
+	near = Near.new(); add_child(near); weather = Weather.new().setup(self); add_child(weather); day = Daylight.new().setup(self); add_child(day)
+	(back_pic.material as CanvasItemMaterial).light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; Pal._add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED        # the sky has its own colours, and lights stay bright at night
+	bugs = _motes(20, 6.0, Vector2(520, 46), Vector2(4, 12), 0.09, 0.16, [Color(0.86, 1.0, 0.45, 0), Color(0.86, 1.0, 0.45, 0.95), Color(0.86, 1.0, 0.45, 0)]); bugs.texture = Pal.glow_tex(); bugs.material = Daylight.shine(); bugs.position = Vector2(500, 588); bugs.spread = 180; bugs.gravity = Vector2.ZERO; bugs.emitting = false; bugs.visible = false; fx.add_child(bugs)
 	layers = [[town2, 0.92], [town, 1.0], [hill, 1.0], [glowlight, 1.0], [yard_back, 1.0], [yard_front, 1.0], [sites, 1.0], [signs, 1.0], [tower, 1.0], [folk, 1.0], [fx, 1.0], [near, 1.25]]
 	for l: Array in layers: l.append((l[0] as Node2D).position.x)
-	set_front(front0); set_lit(0.0)
+	for t: Town in [town, town2]: _light(t, 11.0)
+	set_front(front0); set_lit(0.0); day.show_()
+
+
+func _light(house: Node2D, soft: float, pool := 0.0) -> void: var l := Daylight.Light.new(house, soft, pool); house.add_child(l); day.lights.append(l); l.put(day.lamp)
+## What else changes when it gets dark: fireflies over the grass, lamps in the street, no dust in the sun and no birds.
+func at_night(lamp: float, stars: float) -> void:
+	bugs.emitting = motion and stars > 0.5 and hill.land < 2 and weather.kind == "" and not playing; bugs.visible = bugs.visible or bugs.emitting; if stars <= 0.0 and bugs.visible: bugs.visible = false
+	flies.emitting = motion and lamp < 0.2; rooks.fair = lamp < 0.5 and weather.grey <= 0.0
+	for c in glowlight.get_children(): if c.has_meta("lamp"): c.modulate.a = c.get_meta("lamp") * (1.0 + 1.6 * lamp)
+	if is_instance_valid(castle): castle.modulate.a = lamp
+	folk.modulate = Color(Color.WHITE.lerp(Color(1.42, 1.26, 1.04), lamp if not playing else 0.0), folk.modulate.a); for p in people: p.lamp.visible = lamp > 0.6        # they carry a light
 
 
 func _motes(n: int, life: float, box: Vector2, v: Vector2, s0: float, s1: float, cols: Array) -> CPUParticles2D:
@@ -69,7 +87,7 @@ var frame_px := Vector2i(1280, 720)
 var lens := Rect2(0, 0, 1280, 720)        # what the camera shows of it; the same, unless a raid goes on
 func fit(seen: Rect2, px: Vector2i) -> void:
 	var still := lens == frame; frame = seen; frame_px = px; if still: lens = frame
-	_aim()
+	weather.fit(frame); _aim()
 
 
 ## The camera of a raid. It stays on the land, and never looks under the road.
@@ -85,7 +103,7 @@ func _aim() -> void:
 	var s := frame.size.x / view.size.x; var sf := lerpf(1.0, s, 0.55); var z := frame.size / sf; var x := frame.get_center().x + (view.get_center().x - frame.get_center().x) * 0.45; var back := Rect2(Vector2(x - z.x / 2, 600.0 - z.y * (600.0 - view.position.y) / view.size.y), z)
 	if is_inside_tree(): get_viewport().canvas_transform = Transform2D(0.0, Vector2.ONE * s, 0.0, (frame.position - view.position * s) * scale + position * (1.0 - s))
 	for i in 2:
-		var v := slow[i]; var px := (Vector2(frame_px) * (1.0 if i == 0 else 0.5)).ceil().max(Vector2(8, 8)); if v.size != Vector2i(px): v.size = Vector2i(px)
+		var v := slow[i]; var px := (Vector2(frame_px) * ((0.75 if playing else 1.0) if i == 0 else 0.5)).ceil().max(Vector2(8, 8)); if v.size != Vector2i(px): v.size = Vector2i(px)
 		var r := back if i == 0 else view; var k := px / r.size; v.canvas_transform = Transform2D(0.0, k, 0.0, -r.position * k); var pic: Sprite2D = [back_pic, dark_pic][i]; pic.position = view.position; pic.scale = view.size / px; v.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -96,7 +114,7 @@ func onto(p: Vector2) -> Vector2: return frame.position + (p - lens.position) * 
 
 func set_front(v: float) -> void: front = v; (dark.material as ShaderMaterial).set_shader_parameter("front", v - X0 - cam)
 func set_lit(v: float) -> void:
-	lit = v; var m := sky.material as ShaderMaterial; m.set_shader_parameter("lit", v); m.set_shader_parameter("fire_x", tower_x)
+	lit = v; var m := sky.material as ShaderMaterial; m.set_shader_parameter("lit", v)
 	for t: Town in [town, town2]: t.modulate = Color(0.94, 0.97, 1.0).lerp(Color(1.08, 1.02, 0.94), v)
 	town2.modulate = town2.modulate.lerp(Color(0.70, 0.82, 0.96), 0.55)
 	yard_front.modulate = Color.WHITE.lerp(Color(1.06, 1.02, 0.96), v); yard_back.modulate = Color(0.98, 0.99, 1.0).lerp(Color(1.05, 1.02, 0.96), v); hill.modulate = Color.WHITE.lerp(Color(1.06, 1.01, 0.94), v)
@@ -105,7 +123,8 @@ func set_lit(v: float) -> void:
 
 
 func set_motion(on: bool) -> void:
-	super(on); flies.emitting = on; rooks.go = on
+	super(on); rooks.go = on; if not on: weather.stop()
+	day.show_()
 	for m in mists: (m.material as ShaderMaterial).set_shader_parameter("motion", 1.0 if on else 0.0)
 
 
@@ -151,12 +170,13 @@ func go_dark() -> void:
 ## The great fire already burning, for the title.
 func show_lit(on: bool, w: Dictionary, n: int, stage: int) -> void:
 	shown = [w.silhouette, stage, n]; tower.show_state(w.silhouette, 1.0 if on else 0.0, stage, false, n);
-	(sky.material as ShaderMaterial).set_shader_parameter("moon", Vector2(1130, 210) if on else Vector2(40, 250)); slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE        # leave room for the name
+	day.sun_home = Vector2(1130, 210) if on else Vector2(118, 200); day.plain(); slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE        # leave room for the name
 	set_front(W + 260.0 if on else front0); set_lit(1.0 if on else 0.0); town.set_lit(24 if on else 0)
 
 
-func set_yard(owned: int, instant := false) -> void:
-	super(owned, instant)
+func set_yard(owned: int, instant := false, lv := PackedInt32Array()) -> void:
+	if owned == 0 and stations.size() > 1 and not instant and day.calm < 1.0: hush = 6.0
+	super(owned, instant, lv); for st in stations: if not st.has_meta("light"): st.set_meta("light", true); _light(st, 15.0, 42.0)
 	for s in [2, 1]: for k in range(s * EACH, mini((s + 1) * EACH, stations.size())): yard_back.move_child(stations[k], -1)        # a lower step stands before a higher one
 	for k in trees.size(): trees[k].visible = k >= owned and k != plot_k
 	if playing: return
@@ -181,11 +201,11 @@ func _next(p: Person) -> void:
 
 func _scenery(land: int, n: int) -> void:
 	if land_n == n: return
-	land_n = n; (sky.material as ShaderMaterial).set_shader_parameter("land", float(land)); hill.land = land; hill.plant(); hill.queue_redraw()
+	land_n = n; (sky.material as ShaderMaterial).set_shader_parameter("land", float(land)); hill.land = land; hill.plant(); hill.queue_redraw(); near.modulate = [Color.WHITE, Color(1.75, 1.05, 0.62), Color(1.35, 1.15, 1.90)][land]
 	town.warm = 3 if n >= 12 else 0; town.setup(400, n, land); town2.setup(470, n + 50, land); _hills(land, n); _yard_trees(land, n)
 	for c in glowlight.get_children(): c.queue_free()
 	var g := Pal.glow(Vector2(tower_x, ground), 560, Color("ffb45e"), 0.0); g.scale.y *= 0.42; g.set_meta("fire", true); glowlight.add_child(g)
-	for x: float in Hill.LAMPS: glowlight.add_child(Pal.glow(Vector2(x + 9, ground - 49), 52, Pal.EMBER, 0.30)); var pool := Pal.glow(Vector2(x + 9, ground + 8), 70, Pal.EMBER, 0.10); pool.scale.y *= 0.24; glowlight.add_child(pool)
+	for x: float in Hill.LAMPS: var bulb := Pal.glow(Vector2(x + 9, ground - 49), 52, Pal.EMBER, 0.30); bulb.set_meta("lamp", 0.30); glowlight.add_child(bulb); var pool := Pal.glow(Vector2(x + 9, ground + 8), 70, Pal.EMBER, 0.10); pool.scale.y *= 0.24; pool.set_meta("lamp", 0.12); glowlight.add_child(pool)
 	slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -234,8 +254,10 @@ func _hills(land: int, n: int) -> void:
 			elif kind > 0.86: f.cactus(at, h * 1.2 * big, l.darkened(0.12), k)
 			elif kind > 0.25: f.tree(at, h * big, l.lerp(Color("f7d05a"), 0.35 * kind if land == 1 else 0.0), k)
 			else: f.shrub(at - Vector2(0, 2), h * 0.2 * big, l.lerp(k, 0.4))
-		root.add_child(f.done()); if r == 0: _mist(root, 492, 66, c[8].lerp(white, 0.55), 0.26, -5)
-	set_lit(lit); set_road(road_n)
+		root.add_child(f.done()); if r == 1: _mist(root, 486, 150, Color("16324e"), 0.36, 9)        # the shadows of clouds
+		if r == 0: _mist(root, 492, 66, c[8].lerp(white, 0.55), 0.26, -5)
+	castle = Node2D.new(); castle.modulate.a = day.lamp; root.add_child(castle); for q: Array in [[-7, -45], [10, -34], [-22, -24], [25, -22], [-10, -12], [14, -14]]: castle.add_child(Pal.glow(Vector2(636, 415) + Vector2(q[0], q[1]), 4.5, Color("ffc070"), 1.0))
+	set_lit(lit); set_road(road_n); day.show_()
 
 
 ## A castle far away: pale as the air between, its left sides in the sun.
@@ -302,6 +324,14 @@ func set_week(w: Dictionary, n: int, progress: float, stage: int) -> void:
 func play_raid(info: Dictionary, n: int, star: int) -> void:
 	if not playing: tower.scale = Vector2.ONE * ts
 	ps = 1.6; super(info, n, star); ps = PEOPLE
+
+
+## The clouds drift so slowly that six pictures a second are enough.
+func _redraw_slow() -> void:
+	if playing or not motion: super(); return
+	tick += 1; if not awake: return
+	if tick % maxi(1, Engine.max_fps / 6) == 0: slow[0].render_target_update_mode = SubViewport.UPDATE_ONCE
+	if tick % maxi(1, Engine.max_fps / 10) == 1 % maxi(1, Engine.max_fps / 10): slow[1].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _process(d: float) -> void:
@@ -421,17 +451,17 @@ class Plot extends Art:
 		line(0, 0, 0, -30, Pal.WOOD, 2.8); line(-0.8, 0, -0.8, -30, Pal.WOOD_L, 1.0); poly([-11, -40, 10, -41, 11, -28, -10, -27], Color("4a3222")); poly([-9.8, -38.8, 9, -39.8, 9.8, -29.2, -9, -28.2], Color("cfa877") if not ready_ else Color("f0c98e")); line(-3.8, -34, 3.8, -34.2, Color("4a3222"), 1.8); line(0, -37.8, 0, -30.4, Color("4a3222"), 1.8)
 
 
-## Five swallows cross the sky now and then.
+## A few swallows cross the sky now and then, by day and when it is dry. Every flight is a little different.
 class Rooks extends Node2D:
-	var go := true; var t := 70.0
+	var go := true; var fair := true; var t := 70.0; var many := 5; var high := 252.0; var way := 1.0
 	func _process(d: float) -> void:
 		visible = go and t > 95.0
-		if go: t += d
-		if t > 95.0 + 46.0: t = 0.0
+		if go and (fair or visible): t += d
+		if t > 95.0 + 46.0: t = randf_range(0.0, 60.0); many = randi_range(3, 7); high = randf_range(170.0, 290.0); way = [1.0, -1.0].pick_random()
 		if visible: queue_redraw()
 	func _draw() -> void:
-		var u := (t - 95.0) / 46.0; var x := lerpf(-460.0, 1500.0, u); var y := 252.0 + 40.0 * sin(u * 5.0)
-		for i in 5:
+		var u := (t - 95.0) / 46.0; var x := lerpf(-460.0, 1500.0, u); var y := high + 40.0 * sin(u * 5.0); draw_set_transform(Vector2(1040.0 if way < 0.0 else 0.0, 0), 0.0, Vector2(way, 1))
+		for i in many:
 			var m := Vector2(x - i * 25.0 - 9.0 * sin(i * 2.1), y + 13.0 * sin(i * 1.9 + t * 0.35) + i * 3.0); var w := 5.5 + (i % 3) * 1.4; var f := sin(t * (7.0 + i * 0.6) + i * 1.7) * (1.0 if fmod(t * 0.4 + i * 0.37, 1.0) < 0.62 else 0.12)        # they glide between beats
 			draw_polyline(PackedVector2Array([m + Vector2(-w, -w * 0.62 * f), m + Vector2(-w * 0.45, -w * 0.45 * f - 1.0), m, m + Vector2(w * 0.45, -w * 0.45 * f - 1.0), m + Vector2(w, -w * 0.62 * f)]), Color("34405e"), 1.7, true); draw_line(m + Vector2(-1.6, 0.3), m + Vector2(2.6, 0.2), Color("34405e"), 2.0, true)
 

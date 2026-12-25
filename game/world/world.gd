@@ -110,14 +110,21 @@ func _reach(k: int) -> Vector2: return Vector2(34, 70 if k < 10 else 120)       
 func _floor(i: int) -> float: return ground + 2 + (i % 3) * 2.2                   # where person i walks
 
 
-func set_yard(owned: int, instant := false) -> void:
+## The businesses that stand here. lv: their levels, which decide how grand each one looks; without it all have their full look.
+func set_yard(owned: int, instant := false, lv := PackedInt32Array()) -> void:
+	set_levels(lv, instant)
 	while stations.size() > owned:
 		var s: Station = stations.pop_back(); s.queue_free()
 	while stations.size() < owned:
-		var k := stations.size(); var s := Station.new().setup(k); s.position = slot(k); s.motion = motion
-		_row(k).add_child(s); stations.append(s); var full := Vector2.ONE * _size(k); s.scale = full
+		var k := stations.size(); var s := Station.new().setup(k, Station.look_at_level(k, lv[k]) if k < lv.size() else Station.FULL); s.position = slot(k); s.motion = motion
+		_row(k).add_child(s); stations.append(s); var full := Vector2.ONE * _size(k); s.scale = full; s.full = full
 		if not instant:
 			s.scale = Vector2(full.x, 0.02); s.modulate.a = 0; var a := s.create_tween().set_parallel(); a.tween_property(s, "scale", full, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); a.tween_property(s, "modulate:a", 1.0, 0.35)
+
+
+## A business that has reached its next look changes. instant: without showing it.
+func set_levels(lv: PackedInt32Array, instant := false) -> void:
+	for s in stations: if s.k < lv.size(): s.grow(Station.look_at_level(s.k, lv[s.k]), instant)
 
 
 func set_people(list: Array) -> void:

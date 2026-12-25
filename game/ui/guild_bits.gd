@@ -51,6 +51,8 @@ static func person(m: Dictionary) -> Dictionary:
 static func face(m: Dictionary, z: float) -> Control:
 	if m.is_empty(): var c := PageBits.Medal.new("gang", z, Pal.FAINT); return c
 	return Kit.Face.new(person(m), z)
+## The same by id. Your own wears your equipment; what others wear is not known here.
+static func face_of(guild: Guild, id: String, z: float) -> Control: return Kit.Face.new(guild.game.members()[0], z) if id == guild.link.me else face(guild.state().members.get(id, {}), z)
 
 
 ## A small round spot in the color of a share.

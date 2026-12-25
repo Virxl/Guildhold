@@ -26,6 +26,7 @@ func _init() -> void:
 	_test_corrupt_saves()
 	_test_numeric_limits()
 	_test_cache_invalidation()
+	_test_cheapest()
 
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -875,3 +876,20 @@ func _test_cache_invalidation() -> void:
 	_check_float("Loading defaults clears old production cache", r.rate(), 0.5)
 	_check_float("Loading defaults clears old price cache", r.price(0), 18.5)
 	_check("Loading defaults clears old ownership cache", r.best == 0)
+
+
+func _test_cheapest() -> void:
+	var r := Rules.new(); r.lv = PackedInt32Array([12, 9, 7, 4, 2]); r.rate(); r.bank = 1000.0
+	var c := r.cheapest(12); var sorted := true
+	for i: int in range(1, c.size()): sorted = sorted and c[i] >= c[i - 1]
+	_check("The cheapest levels come in order", sorted and c.size() == 12)
+	var n := r.levels_in(600.0, 100); var wait := r.levels_wait(n); var more := r.levels_wait(n + 1)
+	_check("What can be bought in ten minutes takes less than ten minutes, and one more takes longer", n > 0 and wait <= 600.0 and more > 600.0)
+	var before := r.bank; r.bank += r.rate() * wait; var bought := 0
+	while bought < n:
+		var k := 0
+		for i: int in range(6): if r.price(i) < r.price(k): k = i
+		if not r.buy(k): break
+		bought += 1
+	_check("And it really can be bought: %d of %d" % [bought, n], bought == n and before == 1000.0)
+	_check("Nothing to buy takes no time", r.levels_wait(0) == 0.0)

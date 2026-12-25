@@ -484,6 +484,35 @@ func next_jump_factor(k: int) -> float:
 	return jump_at(lv[k] + _next_doubling(lv[k]))
 
 
+## What the next levels cost, the cheapest first: n of them, over all businesses you can buy.
+func cheapest(n: int) -> PackedFloat64Array:
+	_refresh(); var out := PackedFloat64Array(); var next := PackedFloat64Array(); var more := PackedInt32Array(); var last: int = mini(STATIONS, best + 2)
+	next.resize(last); more.resize(last)
+	for k: int in last: next[k] = price_n(k, 1)
+	while out.size() < n:
+		var c := 0
+		for k: int in last: if next[k] < next[c]: c = k
+		if next[c] >= MAX_VALUE: break
+		out.append(next[c]); more[c] += 1; next[c] = maxf(next[c], price_n(c, more[c] + 1) - price_n(c, more[c]))
+	return out
+
+
+## How many levels you can buy with what you have and this many seconds of income, up to most.
+func levels_in(seconds: float, most: int) -> int:
+	var gold: float = _add(bank, _mul(rate(), seconds)); var n := 0
+	for c: float in cheapest(most):
+		if c > gold: break
+		gold -= c; n += 1
+	return n
+
+
+## About how many seconds until you have bought n more levels.
+func levels_wait(n: int) -> float:
+	var sum := 0.0; var all := cheapest(mini(n, 100)); if all.size() < mini(n, 100): return MAX_VALUE
+	for c: float in all: sum = _add(sum, c)
+	return maxf(0.0, _add(sum, all[-1] * float(n - all.size())) - bank) / maxf(rate(), 1.0e-9) if n > 0 else 0.0
+
+
 func best_buy() -> Dictionary:
 	_refresh()
 

@@ -33,7 +33,7 @@ func _init() -> void:
 			if not good(p): ok(false, "%s: step %d pays %s" % [t.id, i, p])
 			if f.says(t, s).contains("%") or f.reward_text(p) == "": ok(false, "%s: words for step %d" % [t.id, i])
 			if t.id == "open" and s > Rules.STATIONS: ok(false, "more businesses than there are")
-		ok(ends == (t.id in ["open", "luck", "bosses"]) or t.has("times"), "%s goes on, or ends where the game does" % t.id); ok(t.id != "open" or before == Rules.STATIONS, "the last business is a goal"); ok(t.id != "luck" or before == float(Clicks._up("luck").most), "and the last level of luck")
+		ok(ends == (t.id in ["open", "luck", "bosses", "moves"]) or t.has("times"), "%s goes on, or ends where the game does" % t.id); ok(t.id != "open" or before == Rules.STATIONS, "the last business is a goal"); ok(t.id != "luck" or before == float(Clicks._up("luck").most), "and the last level of luck")
 	ok(ids.size() == f.tracks.size(), "every id once")
 	ok(Goals.count(1500) == "1,500" and Goals.count(999) == "999" and Goals.count(250000) == "250,000" and Goals.cash(1e7) == "10M gold" and Goals.cash(1000) == "1k gold" and Goals.cash(1.25e9) == "1.25B gold" and Goals.cash(40) == "40 gold", "numbers in words: %s %s" % [Goals.count(250000), Goals.cash(1e7)])
 	# nothing before the first of the gang comes
@@ -52,7 +52,7 @@ func _init() -> void:
 	ok(g.save(), "saved"); var h := again(g); var e: Goals = h.feature("goals"); ok(e.had == f.had and e.income() == f.income() and e.ready().size() <= 1 and is_equal_approx(e.rate_factor(3), f.rate_factor(3)), "the same after loading")
 	# moving the hideout: nothing is lost, and nothing has to be done twice
 	r.life = 1e15; var top := f.top.duplicate(); g.week_n = maxi(2, g.week_n)
-	ok(g.prestige(), "moved"); ok(["open", "level", "upgrades", "guns"].all(func(k: String) -> bool: return f.value(f.track(k)) >= top[k]), "the counts stay"); ok(f.income() > 0 and f.rate_factor(0) > 1.0, "and the income"); var small := f.reward(f.track("moves")); ok(good(small) and f.done(f.track("moves")), "moving is a goal"); got = f.collect("level"); ok(f.pays(f.track("jobs"), 0, 1).cash > r.rate() * 60.0 * 2.0, "right after a move a reward is still worth something"); f.top.upgrades = 0.0; g.save(); h = again(g); ok(h.feature("goals").value(h.feature("goals").track("upgrades")) >= h.levels() - 1, "never less than there is")
+	ok(g.prestige(), "moved"); ok(["open", "level", "upgrades", "guns"].all(func(k: String) -> bool: return f.value(f.track(k)) >= top[k]), "the counts stay"); ok(f.income() > 0 and f.rate_factor(0) > 1.0, "and the income"); var small := f.reward(f.track("moves")); ok(good(small) and f.done(f.track("moves")), "moving is a goal"); got = f.collect("level"); var first := f.pays(f.track("jobs"), 0, 1).cash as float; r.life += 1.0e6; var then := f.pays(f.track("jobs"), 0, 1).cash as float; r.life -= 1.0e6; ok(first >= f.num.least and first < got.cash + 1.0e6 and then > first and then <= 4.0e4, "after a prestige rewards are small, and grow with what you earn again: %s, %s" % [first, then]); f.top.upgrades = 0.0; g.save(); h = again(g); ok(h.feature("goals").value(h.feature("goals").track("upgrades")) >= h.levels() - 1, "never less than there is")
 	# another class makes nobody lose a goal that was done
 	g = fresh(); old(g); f = g.feature("goals"); g.set_role(0); f.look(); var guns := f.value(f.track("guns")); g.set_role(1); ok(f.value(f.track("guns")) == guns and (g.feature("raid") as Raid).have(0) < guns, "the class can change")
 	# a save from before there were goals

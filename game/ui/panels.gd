@@ -135,7 +135,9 @@ func _away(a: Dictionary) -> void:
 	var sum := _line(list, "cash", w.gold, "+" + Kit.cash(a.supplies), true); var n := int(game.rules.charges);
 	if n > 0 and game.quests_open(): some = true; _line(list, "jobs", w.quest if n == 1 else w.quests % n, "+" + Kit.cash(game.rules.rate() * Rules.JOB_PAYS * game.rules.shift_factor * n))
 	n = goals.ready().size(); if n > 0: some = true; _line(list, "upgrades", w.goal if n == 1 else w.goals % n, "+" + goals.reward_text(goals.all_pay()).trim_prefix("+").get_slice(", ", 0))
-	n = guild.waiting.size(); if n > 0: some = true; _line(list, "gang", w.guild_one if n == 1 else w.guild % n, "+" + Kit.cash(guild.waiting.reduce(func(x: float, m: Dictionary) -> float: return x + guild.goal_gold(m.minutes), 0.0)))
+	var chests := guild.waiting.filter(func(m: Dictionary) -> bool: return m.kind == "chest"); var tasks := guild.waiting.filter(func(m: Dictionary) -> bool: return m.kind != "chest")
+	if not chests.is_empty(): some = true; _line(list, "bags", w.chest, "+" + Kit.cash(chests.reduce(func(x: float, m: Dictionary) -> float: return x + guild.goal_gold(m.minutes), 0.0)))
+	n = tasks.size(); if n > 0: some = true; _line(list, "gang", w.guild_one if n == 1 else w.guild % n, "+" + Kit.cash(tasks.reduce(func(x: float, m: Dictionary) -> float: return x + guild.goal_gold(m.minutes), 0.0)))
 	n = raid.hits(); if raid.ready(): _line(list, "e:sword", w.hit if n == 1 else w.hits % n, w.on % game.week_info(raid.target()).tower)
 	body.add_child(Kit.gap(0, 14)); var on := raid.ready() or raid.due(); var b := Kit.button((w.collect_raid if on else w.collect) if some else w.raid if on else w.prestige if game.can_prestige() else w.next, "go", 17); b.name = "Return"; b.custom_minimum_size.y = 46; b.pressed.connect(func() -> void: shut(); wants.emit("return", null)); body.add_child(b)
 	if not game.settings.motion: return
@@ -176,7 +178,8 @@ func _set_display(a: Control, b: Control, w: Dictionary) -> void:
 	else: _yes(v, w.full, "full"); _pick(v, w.size, ["Small", "Normal", "Large"], s.ui, "ui", [0, 1, 2])
 	var rate_ := "fps" if s.strip else "win_fps"; var rates := [15, 30, 60] if s.strip else [30, 60, 120]; _pick(v, w.rate, rates.map(func(x: int) -> String: return str(x)), rates.find(s[rate_]), rate_, rates)
 	if DisplayServer.get_screen_count() > 1: var o := _do_it("Move to the other screen", "screen", null); o.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(o)
-	v = _group(b, w.effects); _yes(v, w.motion, "motion"); _yes(v, w.shake, "shake"); _yes(v, w.floats, "floats"); _yes(v, w.notes, "notes"); _pick(v, w.numbers, ["1.50 M", "1.50e6"], int(not s.short), "short", [true, false])
+	v = _group(b, w.effects); _yes(v, w.motion, "motion"); if not s.strip: _yes(v, w.daytime, "daytime"); _yes(v, w.weather, "weather")
+	_yes(v, w.shake, "shake"); _yes(v, w.floats, "floats"); _yes(v, w.notes, "notes"); _pick(v, w.numbers, ["1.50 M", "1.50e6"], int(not s.short), "short", [true, false])
 
 
 func _set_game(a: Control, b: Control, w: Dictionary) -> void:

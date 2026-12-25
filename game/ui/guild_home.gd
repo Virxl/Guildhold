@@ -89,7 +89,7 @@ class Task extends PanelContainer:
 		elif not done: GuildBits.say(over, "")
 		if version == s.version and not fresh and not first: return
 		version = s.version; var n := float(g.need); var mine := int(g.by.get(p.me(), 0)); var all := GuildState.total(g.by); GuildBits.say(says, GuildState.data.goals[kind].says % int(n) if not done else str(u.goal_done)); bar.put(mine / n, (all - mine) / n, u.of % [all, int(n)], fresh or first or not p.motion()); var num := GuildState.num; var k: String = g.bonus; GuildBits.say(token, "%d" % (int(num.coins.goal) + (int(num.bonus.coins) if k == "coins" else 0)))
-		GuildBits.say(bonus, "" if k == "" else GuildState.data.bonus[k] % (int(num.bonus.supplies) * (int(s.raid.size) if not s.raid.is_empty() else s.members.size()) if k == "supplies" else int(num.bonus[k]))); medal.tint(Pal.GOOD if done else PageBits.GOLD); modulate = Color(0.84, 0.86, 0.93) if done and not due else Color.WHITE
+		GuildBits.say(bonus, "" if k == "" else GuildState.data.bonus[k] % (int(num.bonus.supplies) * (int(s.raid.size) if not s.raid.is_empty() else s.recent(p.guild.now())) if k == "supplies" else int(num.bonus[k]))); medal.tint(Pal.GOOD if done else PageBits.GOLD); modulate = Color(0.84, 0.86, 0.93) if done and not due else Color.WHITE
 		var who: Array = g.by.keys().filter(func(x: String) -> bool: return s.members.has(x)); who.sort_custom(func(a: String, b: String) -> bool: return int(g.by[a]) > int(g.by[b])); tooltip_text = "%s\n%s\n%s" % [GuildState.data.goals[kind].says % int(n), u.goal_tip, u.nobody if who.is_empty() else u.helped + "\n" + "\n".join(who.slice(0, 8).map(func(x: String) -> String: return "%s: %s" % [u.you if x == p.me() else s.members[x].name, Kit.num(int(g.by[x]))]))]
 
 

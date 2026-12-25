@@ -14,13 +14,15 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 
 It needs 64-bit Windows 10 or 11.
 
-## What is in version 0.10
+## What is in version 0.12
 
 - **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan.
-- **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. A raid that isn't finished in its week goes on.
-- **Clan tasks.** Three smaller tasks at a time that everybody works on together. Each one gives the clan a bonus, such as more raid damage or more income, and fills the weekly chest.
+- **A town that grows.** Twenty businesses, each with four looks that you reach by levelling it. Day turns to night, and sometimes it rains or snows.
+- **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. Each of the twelve bosses has a place of its own. A raid that isn't finished in its week goes on.
+- **Clan tasks.** Three smaller tasks at a time, sized to what the members who are playing can do in about 45 minutes. Each one gives the clan a bonus, such as more raid damage or more income, and fills the weekly chest.
 - **Clan hall.** Everybody donates, and each building helps every member for good.
-- **Equipment and crafting.** Weapon, helmet, armor, boots, ring and amulet. The three highest tiers come only from raids.
+- **Equipment and crafting.** Weapon, helmet, armor, boots, ring and amulet. The three highest tiers come only from raids. Your character wears what you made, in the town and in raids.
+- **Pets.** Twelve to collect, from goals, rare finds and raid bosses. Each one gives a small bonus, and the one you take along follows you and gains levels.
 - **Collection log.** Shows what is still missing and where it comes from. Finished pages give rewards, and the hard ones give a lasting bonus.
 - **Prestige.** Asks for gold earned in all. Your gold, businesses and lockpick start over, and you earn several times as much for good.
 

@@ -51,6 +51,7 @@ func phase() -> String:
 ## Seconds until the clan can start the raid of the next week. 0 if it can start one now.
 func next_start() -> float: return maxf(0.0, state().next_raid(guild().now())) if phase() == "pick" else 0.0
 ## A raid can be picked and started.
+func wins_none() -> bool: return game.road.is_empty()
 func due() -> bool: return phase() == "pick" and next_start() <= 0.0
 func beaten(n: int) -> bool: return game.road.any(func(e: Dictionary) -> bool: return int(e.n) % GuildState.bosses() == n)
 ## The boss of the raid, or the one to do next: the first you have not beaten, and if there is none the strongest.
@@ -74,7 +75,9 @@ func stop() -> bool: return guild().act("stop").ok
 # ---- supplies
 
 func supply_price(b: int) -> float: return maxf(1.0, Rules._mul(float(num.supply_minutes) * pow(float(num.supply_rise), heat[b]) * 60.0, guild().income()))
-func supply_count(b: int) -> int: return int(GuildState.num.supply_own) if game.me.role == b else 1
+func supply_count(b: int) -> int: return int(GuildState.num.supply_own) if role() == b else 1
+## Your class for the raid that is on: the one you had when you first helped.
+func role() -> int: return state().role_of(guild().link.me) if phase() in ["prepare", "fight"] and state().raid.roles.has(guild().link.me) else int(game.me.role)
 func supply_full(b: int) -> bool: return phase() != "prepare" or state().part(b) >= int(state().raid.need)
 func can_supply(b: int) -> bool: return not supply_full(b) and game.rules.bank >= supply_price(b) and supply_price(b) < Rules.MAX_VALUE
 func supply(b: int) -> bool:
@@ -103,14 +106,14 @@ func attack() -> Dictionary:
 # ---- what it pays
 
 ## Minutes of the guild's reward in gold, with what your class and perks add.
-func gold(minutes: float) -> float: return Rules._mul(minutes * 60.0 * (1.0 + (RAID_PAY if game.made and game.me.role == Game.SAFE else 0.0)) * (1.0 + float(game.feature("perks").value("night")) / 100.0), guild().income())
+func gold(minutes: float, as_ := -1) -> float: return Rules._mul(minutes * 60.0 * (1.0 + (RAID_PAY if game.made and (role() if as_ < 0 else as_) == Game.SAFE else 0.0)) * (1.0 + float(game.feature("perks").value("night")) / 100.0), guild().best_income())
 func pay(n: int) -> float: return gold(float(GuildState.boss(n).minutes))
 
 
 ## The boss has fallen and you had a part in it.
 func won_(m: Dictionary) -> void:
 	var n := int(m.n); var first := not beaten(n); var all := 0.0; for k: String in m.damage: all += m.damage[k]
-	var cash := gold(float(m.minutes)); game.rules._credit(cash); if first: game.rules.tools += 1
+	var was: Dictionary = m.roles if m.get("roles") is Dictionary else {}; var cash := gold(float(m.minutes), int(was[guild().link.me]) - 1 if was.has(guild().link.me) else int(game.me.role)); game.rules._credit(cash); if first: game.rules.tools += 1
 	var me: String = guild().link.me; var e := {n = n, star = 1, cash = cash, bags = 0, at = float(m.at), first = first, part = float(m.damage.get(me, 0.0)) / maxf(1e-9, all), drops = [], roll = int(m.get("roll", 0))}
 	game.road.append(e); game.week_n = maxi(game.week_n, n + 1); game.unseen = game.road.size() - 1
 	for f in game.features: f.raided(e)

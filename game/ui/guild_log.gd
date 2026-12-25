@@ -43,7 +43,7 @@ class Row extends HBoxContainer:
 	var tab: GuildLog; var says: Label; var when: Label
 	func _init(of: GuildLog, e: Dictionary) -> void:
 		tab = of; add_theme_constant_override("separation", 10); mouse_filter = MOUSE_FILTER_PASS; var z := 34.0; var f: Control
-		if e.who != "": f = GuildBits.face(of.page.guild.state().members.get(e.who, {}), z)
+		if e.who != "": f = GuildBits.face_of(of.page.guild, e.who, z)
 		elif e.what == "built": f = Thumb.new(GuildState.data.buildings[clampi(int(e.k), 0, Hall.N - 1)].pic, Vector2(z, z * 0.8))
 		elif e.what == "goal": f = PageBits.Medal.new(GuildState.data.goals.values()[clampi(int(e.k), 0, GuildState.data.goals.size() - 1)].icon, z)
 		else: f = PageBits.Medal.new({level = "moves", chest = "bags"}.get(e.what, "guns"), z)

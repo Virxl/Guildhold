@@ -121,7 +121,7 @@
 		{
 			"id": "raid",
 			"title": "Start this week's raid",
-			"help": "Click here and pick the Goblin Chief."
+			"help": "Click here and pick the {boss}."
 		},
 		{
 			"id": "supply",
@@ -130,7 +130,7 @@
 		},
 		{
 			"id": "fight",
-			"title": "Beat the Goblin Chief",
+			"title": "Beat the {boss}",
 			"help": "Click Attack over the boss until its health is gone."
 		},
 		{

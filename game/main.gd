@@ -115,7 +115,7 @@ func _ready() -> void:
 	sound = Sound.new(); add_child(sound); sound.setup(game, "--offscreen" in args); big = not game.settings.strip; _window(); _build(); _apply(); arrived = _due(); if big: get_window().size_changed.connect(_sized); vista.set_road(game.road.size())
 	if big and not inside: _front(); return
 	inside = true; if big: _layout(); _icons()
-	_people(); world.set_yard(_owned(), true); _week()
+	_people(); world.set_yard(_owned(), true, game.rules.lv); _week()
 	shown = game.rules.bank; _welcome()
 
 
@@ -125,7 +125,7 @@ func _hear(k: String) -> void: sound.cue(k)
 ## You, and whoever else is in your clan.
 const FOLK := 12
 func _people() -> void:
-	world.set_people(game.members().slice(0, FOLK))
+	world.set_people(game.members().slice(0, FOLK)); Pet.join(self)
 	_banner()
 ## The clan has its banner in the town, and a click on it opens the clan.
 func _banner() -> void:
@@ -138,7 +138,7 @@ var flown := ""
 ## The title, over the hideout on a clear evening.
 func _front() -> void:
 	hud.visible = false; var n := game.week_n if game.made else 0; var w := game.week_info(n); world.set_week(w, n, 1.0, 10); vista.show_lit(true, w, n, 10); vista.set_road(maxi(game.road.size(), 7) if game.made else 9)
-	if game.made: _people(); world.set_yard(_owned(), true)
+	if game.made: _people(); world.set_yard(_owned(), true, game.rules.lv)
 	else: world.set_yard(9, true); world.set_people([])
 	front = Start.new(); add_child(front); front.size = size; front.setup(game, Game.characters(base, game.content)); front.chosen.connect(_chosen); front.darkness.connect(func() -> void: vista.go_dark(); sound.title(false); sound.rest += 60.0; sound.say("dark")); front.open("title"); _apply(); sound.title(true)
 
@@ -152,7 +152,7 @@ func _chosen(what: String, who: Dictionary) -> void:
 	inside = true; var dark := create_tween().set_parallel(); dark.tween_property(pic, "modulate", Color.BLACK, 0.5); dark.tween_property(front, "modulate:a", 0.0, 0.4); await dark.finished
 	front.queue_free(); front = null; sound.title(false); opener = "yard"
 	if what == "keep": game.me = who.duplicate(); game.made = true
-	arrived = _due(); vista.show_lit(false, game.week_info(), game.week_n, 0); vista.set_road(game.road.size()); world.set_yard(0, true); world.set_yard(_owned(), true); _week(); _people(); shown = game.rules.bank; hud.visible = true; hud.modulate.a = 0.0; _layout(); _icons()
+	arrived = _due(); vista.show_lit(false, game.week_info(), game.week_n, 0); vista.set_road(game.road.size()); world.set_yard(0, true); world.set_yard(_owned(), true, game.rules.lv); _week(); _people(); shown = game.rules.bank; hud.visible = true; hud.modulate.a = 0.0; _layout(); _icons()
 	if what == "new" and game.settings.motion: var p := world.people[0]; p.position.x = -30.0; p.set_job(Person.Job.WALK); p.goal = 112.0; p.speed = 46.0
 	_welcome(); create_tween().tween_property(pic, "modulate", Color.WHITE, 1.2)
 	if not watching.is_empty(): return        # Sunday was waiting
@@ -400,7 +400,7 @@ func _goals() -> void:
 		if not done_step.is_empty(): done_until = t + 2.2; sound.say("goal")
 	var g := game.goal_now() if done_step.is_empty() else done_step
 	goal_shown = g.get("id", ""); if g.is_empty(): return
-	plaque.put(g.title, "Done" if not done_step.is_empty() else _help(g), 1.0 if not done_step.is_empty() else game.goal_share(g.id), not done_step.is_empty())
+	plaque.put(game.goal_title(g), "Done" if not done_step.is_empty() else _help(g), 1.0 if not done_step.is_empty() else game.goal_share(g.id), not done_step.is_empty())
 
 
 func _help(g: Dictionary) -> String:
@@ -417,8 +417,8 @@ func _point() -> void:
 
 ## soft: the picture glides to its new place.
 func _layout(soft := false) -> void:
-	var t := _tall(); size = Vector2(W, t); _frame(); pic_w = minf(area.size.x, area.size.y * seen_to.size.x / seen_to.size.y); pic_h = minf(area.size.y, pic_w * seen_to.size.y / seen_to.size.x + 0.5); var px := _px(); var over := clampf(2880.0 / px.x, 1.0, 1.5); var z := Vector2i((Vector2(px) * over).round())
-	if view.size != z: view.size = z
+	var t := _tall(); size = Vector2(W, t); _frame(); pic_w = minf(area.size.x, area.size.y * seen_to.size.x / seen_to.size.y); pic_h = minf(area.size.y, pic_w * seen_to.size.y / seen_to.size.x + 0.5); var px := _px(); var over := clampf(2400.0 / px.x, 1.0, 1.25); var z := Vector2i((Vector2(px) * over).round())
+	if view.size != z: view.size = z; view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	pic.scale = Vector2(pic_w, pic_h) / Vector2(z); pic.position = area.position + Vector2((area.size.x - pic_w) / 2, area.size.y - pic_h); if glide: glide.kill()
 	if soft and game.settings.motion and watching.is_empty(): glide = create_tween(); glide.tween_method(_see, seen, seen_to, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else: _see(seen_to)
@@ -563,6 +563,8 @@ func _place() -> void:
 # ---- each frame
 
 func _process(d: float) -> void:
+	if big and view and not asleep: _paint()
+	game.greeting = panels != null and over().kind == "away"
 	if front: slow += d; if slow > 0.25: slow = 0.0; _doze()
 	if front or (big and not inside): return
 	if absf(game.now() - game.last_seen) > 60.0: _returned(game.advance(game.now()))        # the PC slept, or its clock was changed. Not a visit: nobody touched anything
@@ -588,7 +590,8 @@ func _process(d: float) -> void:
 		else:
 			for i_: String in ["raid", "company", "gear", "goals"]: icons[i_].visible = _has(i_)
 			icons.goals.mark = opener != "goals" and game.features.any(func(f: Feature) -> bool: return f.mark("goals")); icons.goals.queue_redraw()
-		if world.stations.size() != _owned(): world.set_yard(_owned())
+		if world.stations.size() != _owned(): world.set_yard(_owned(), false, game.rules.lv)
+		else: world.set_levels(game.rules.lv)
 		var g: Guild = game.feature("guild"); arrived = arrived or _due(); if watching.is_empty() and world.people.size() != mini(FOLK, maxi(1, g.state().members.size() if g.has() else 1)): _people()
 		if watching.is_empty(): _week()
 		if big: _unlock(); _goals(); _point()
@@ -629,9 +632,20 @@ func _click_sound() -> void: if game.settings.click_sound: sound.say("stone")
 func _doze() -> void:
 	var w := get_window(); var low := w.mode == Window.MODE_MINIMIZED
 	if low != asleep: asleep = low; world.awake = not low; view.process_mode = Node.PROCESS_MODE_DISABLED if low else Node.PROCESS_MODE_INHERIT        # Sunday waits too
-	if big and view: view.render_target_update_mode = SubViewport.UPDATE_DISABLED if low else SubViewport.UPDATE_ALWAYS
-	var busy := (not watching.is_empty() and over().kind != "lit") or (w.has_focus() and Time.get_ticks_msec() - last_input < 6000)
-	Engine.max_fps = 5 if low else (game.settings.win_fps if busy else mini(30, game.settings.win_fps))
+	if big and view and low: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var still := Time.get_ticks_msec() - last_input; var show_on := not watching.is_empty() and over().kind != "lit"; var busy := show_on or (w.has_focus() and still < 6000)
+	Engine.max_fps = 5 if low else (game.settings.win_fps if busy else mini(30 if w.has_focus() and still < 60000 else 20, game.settings.win_fps))
+
+
+## The town is two thirds of all there is to draw, and nothing in it moves fast: 30 pictures a second are enough, whatever the rest of the window does.
+## While a raid is shown, or the picture itself moves, it keeps up.
+const TOWN_FPS := 30.0
+var painted := 0
+func _paint() -> void:
+	painted += 1; var each := maxi(1, roundi(Engine.max_fps / TOWN_FPS))
+	if each == 1 or world.playing or (glide and glide.is_running()) or absf(vista.cam - vista.cam_to) > 0.2: view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	elif painted % each == 0: view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	elif view.render_target_update_mode == SubViewport.UPDATE_ALWAYS: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## Full speed the moment you move the mouse. Half of it when you are only watching.
@@ -769,7 +783,7 @@ func _hover() -> void:
 	tag_text.text = s; tag.reset_size(); tag.position = (pic.position + at - Vector2(tag.size.x / 2, tag.size.y)).clamp(Vector2(4, 0), Vector2(W - tag.size.x - 4, _tall())).round(); tag.visible = true
 
 
-func _comfort() -> void: world.steady = not game.settings.shake; Game.short = game.settings.short
+func _comfort() -> void: world.steady = not game.settings.shake; Game.short = game.settings.short; if big: vista.day.on = game.settings.daytime; vista.weather.on = game.settings.weather
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -816,7 +830,7 @@ func _do(what: String, arg: Variant) -> void:
 			var raised := k >= 0 and r.lv[k] == 0
 			if k >= 0 and game.buy(k, n):
 				sound.say("build" if raised else "coin")
-				world.set_yard(_owned())
+				world.set_yard(_owned(), false, game.rules.lv)
 				if k < world.stations.size(): world.strike(world.slot(k) + Vector2(0, -26))
 				game.yard_high = maxi(game.yard_high, k)
 				slow = 1.0; panels.refresh()
@@ -840,7 +854,7 @@ func _do(what: String, arg: Variant) -> void:
 		"rebuild":
 			var give := game.prestige_gain()
 			if game.prestige():
-				sound.say("rebuild"); over().shut(); world.set_yard(0); world.set_yard(_owned()); shown = r.bank; _save(); Shop.left_at = 0.0; if big: opener = "yard"; game.settings.shop = true; _layout(); _icons()
+				sound.say("rebuild"); over().shut(); world.set_yard(0); world.set_yard(_owned(), false, game.rules.lv); shown = r.bank; _save(); Shop.left_at = 0.0; if big: opener = "yard"; game.settings.shop = true; _layout(); _icons()
 				_again(); await _crown(give)
 			if game.feature("perks").can_spend(): panels.open("perks")
 		"found":        # a guild: name, colour, crest

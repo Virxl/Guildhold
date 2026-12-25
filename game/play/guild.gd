@@ -22,13 +22,15 @@ var _met := -1
 var _more := 0.0                     # the income bonus the rules know of
 var _look_at := 0.0
 var _can: Array[String] = []
+var _pace := {}                      # what you can do in about 45 minutes, for the size of the clan tasks
+var _pace_at := -INF
 var _unread := [-1, 0]
 
 
 func id() -> String: return "guild"
 func reset() -> void:
 	link = LocalGuild.new() if OnlineGuild.address == "" else OnlineGuild.new(); link.me = _new_id(); if link is OnlineGuild: link.refused.connect(func(_op: String, cost: float) -> void: game.rules.bank += cost); link.told.connect(func(what: String, why: String) -> void: news.emit("told", {what = what, why = why}))
-	waiting.clear(); muted.clear(); chat_seen = 0; log_seen = 0; top = 0.0; _clicks = -1; _lv = []; _level = 1; _sent = ""; _chat_of = ""; _made = -1; _met = -1; _more = 0.0; _look_at = 0.0; _can = []; _unread = [-1, 0]
+	waiting.clear(); muted.clear(); chat_seen = 0; log_seen = 0; top = 0.0; _clicks = -1; _lv = []; _level = 1; _sent = ""; _chat_of = ""; _made = -1; _met = -1; _more = 0.0; _look_at = 0.0; _can = []; _pace = {}; _pace_at = -INF; _unread = [-1, 0]
 static func _new_id() -> String: return "%08x%08x" % [randi(), int(Time.get_unix_time_from_system()) & 0xffffffff]
 ## The time of the clan: the server's, if it is online.
 func now() -> float: return link.now(game.now())
@@ -50,7 +52,7 @@ func has() -> bool: return link.has()
 func state() -> GuildState: return link.guild
 func me() -> Dictionary: return link.guild.members[link.me] if link.has() else {}
 func profile() -> Dictionary:
-	var m := game.me; var raid: Raid = game.feature("raid"); return {name = m.name if m.name != "" else "You", role = m.role, look = {skin = m.skin, hair = m.hair, tint = m.tint, hat = m.hat, beard = m.beard, cloak = m.cloak, flame = m.flame}, room = int(GuildState.num.hits_more) if (game.feature("perks") as Perks).has("sweep") else 0, power = raid.strengths(), worn = [raid.worn(0), raid.worn(1), raid.worn(2)], can = _can}
+	var m := game.me; var raid: Raid = game.feature("raid"); return {name = m.name if m.name != "" else "You", role = m.role, look = {skin = m.skin, hair = m.hair, tint = m.tint, hat = m.hat, beard = m.beard, cloak = m.cloak, flame = m.flame}, room = int(GuildState.num.hits_more) if (game.feature("perks") as Perks).has("sweep") else 0, power = raid.strengths(), worn = [raid.worn(0), raid.worn(1), raid.worn(2)], can = _can, pace = _pace, idle = game.last_seen - game.last_touch > 900.0}
 func create(name_: String, colour: int, crest: int) -> bool:
 	if not open(): return false
 	answer = link.create(profile(), name_, colour, crest, game.now()); if not answer.ok: return false
@@ -111,7 +113,10 @@ func coins() -> int: return int(me().coins) if has() else 0
 ## The share your income is higher now, thanks to a clan task. rate_factor() counts it already.
 func bonus_income() -> float: return state().bonus_income(now()) if has() else 0.0
 func chests() -> int: return state().chests(link.me) if has() else 0
-func income() -> float: return maxf(maxf(top, game.rules.rate()), float((game.feature("goals") as Goals).top.rate))
+## What a minute counts for, in prices and rewards: your income, but right after a prestige a small share of the best it has been. Otherwise a reward saved up for a prestige would buy the whole town back, and nobody could pay for a supply.
+func income() -> float: return maxf(game.rules.rate(), best_income() * float((game.feature("goals") as Goals).num.after_move))
+## A raid pays by the best income there has been: a week of work is worth the same whenever it ends.
+func best_income() -> float: return maxf(maxf(top, game.rules.rate()), float((game.feature("goals") as Goals).top.rate))
 
 
 # ---- the chat
@@ -145,12 +150,23 @@ func passed(_seconds: float, _here: bool) -> void:
 	link.tick(now()); settle(); _look(); var more := bonus_income(); if more != _more: _more = more; game.boosts()
 ## What you have crafted and which goals you have finished counts for the tasks, and the others see who you are.
 func _tell() -> void:
-	var a: Armory = game.feature("armory"); var goals: Goals = game.feature("goals"); var made := a.own.keys().filter(func(x: String) -> bool: return a.crafted(x)).size(); var met := 0; for t: Dictionary in goals.tracks: met += int(goals.had.get(t.id, 0))
+	var a: Armory = game.feature("armory"); var goals: Goals = game.feature("goals"); var made := a.own.keys().filter(func(x: String) -> bool: return a.crafted(x)).size(); var met := 0; for t: Dictionary in goals.tracks: met += goals.passed_steps(t, float(goals.had.get(t.id, 0.0)))
 	for q: Array in [["craft", _made, made], ["goal", _met, met]]: if q[1] >= 0 and q[2] > q[1]: link.send("progress", {kind = q[0], n = q[2] - q[1]}, now())
 	_made = made; _met = met; _can = []
 	if Armory.all.any(func(x: Dictionary) -> bool: return a.crafted(x.id) and not a.owned(x.id) and x.needs.keys().all(func(m: String) -> bool: return a.count(m) >= int(x.needs[m]) or (Armory.mats[m].has("opens") and a.opened(m) and a.count(m) * 3 >= int(x.needs[m])))): _can.append("craft")
-	if goals.open() and goals.tracks.any(func(t: Dictionary) -> bool: return goals.shown(t) and not goals.over(t)): _can.append("goal")
+	if absf(now() - _pace_at) >= 300.0: _pace_at = now(); _measure()
+	if int(_pace.get("goal", 0)) > 0: _can.append("goal")
 	var p := profile(); var key := str(p); if key != _sent: _sent = key; link.send("profile", p, now())
+
+
+const PLAYING := 1.75                # quests pay three minutes of income every four, so whoever plays earns this much more than the town
+## A clan task is as large as what those who play can do in about 45 minutes. Only your own game knows what that is for you. Looked at every five minutes.
+func _measure() -> void:
+	var r := game.rules; var s := float(GuildState.num.task_minutes) * 60.0; var near := 0; var goals: Goals = game.feature("goals")
+	for g: Dictionary in goals.list():
+		if g.done: var w := goals.waiting(g.t); near += w.y - w.x
+		elif g.eta < s: near += 1
+	_pace = {quest = floori(r.charges + s * game.job_speed() / Rules.JOB_HERE), upgrade = r.levels_in(s * PLAYING, int(GuildState.data.goals.upgrade.most)), goal = mini(near, int(GuildState.data.goals.goal.most))}
 
 
 func rate_factor(_k: int) -> float: return state().level_factor() * (1.0 + _more) if has() else 1.0

@@ -12,7 +12,7 @@ func fill(a: Armory, x: Dictionary) -> void: for m: String in x.needs: a._add(m,
 func boost_of(a: Armory) -> float: return a.rate_factor(3) * a.shift_factor() * a.click_factor()
 func _init() -> void:
 	if "pace" in OS.get_cmdline_user_args(): pace(); quit(); return
-	_list(); _craft(); _quests(); _bosses(); _wear(); _saves(); _whole(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
+	_list(); _craft(); _quests(); _bosses(); _wear(); _saves(); _figure(); _whole(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
 
 
 func _list() -> void:
@@ -95,6 +95,20 @@ func _saves() -> void:
 		b.from_dict(v); g2.boosts(); ok(Armory.places.all(func(s: String) -> bool: return b.worn_id(s) == "" or (b.owned(b.worn_id(s)) and Armory.by_id[b.worn_id(s)].slot == s)), "only what you own is worn: %s" % v); ok(b.have.values().all(func(x: int) -> bool: return x >= 0 and x <= Armory.MOST) and b.wins.min() >= 0 and b.far < Rules.STATIONS and boost_of(b) >= 1.0 and is_finite(g2.rules.rate()), "and nothing is out of bounds")
 		b.shifts(3); b.raided({n = 11, roll = 3, drops = []}); b.to_dict(); b.mark("gear"); b.wear_best()
 	g.reset(); ok(arm(g).own.is_empty() and arm(g).raid_points(0) == 0 and arm(g).count("leather") == 0, "a new character has nothing")
+
+
+## What your figure wears, and that nobody else hears of it.
+func _figure() -> void:
+	var g := fresh(5); var a := arm(g); ok(a.gear().values().all(func(t: int) -> bool: return t == 0) and a.gear().size() == 6, "nothing to begin with"); a._gain("armor3"); a._gain("helmet7"); a._gain("ring_town8"); var w := a.gear(); ok(w.armor == 3 and w.helmet == 7 and w.ring == 8 and w.boots == 0, "the tier of each place"); ok(g.members()[0].look.gear == w, "on your own figure")
+	a.show_helmet(false); ok(a.gear().helmet == 0 and a.worn_id("helmet") == "helmet7" and a.raid_points(1) >= 25, "a hidden helmet still counts"); var b := arm(fresh()); b.from_dict(json(a.to_dict())); ok(not b.helmet and b.gear() == a.gear(), "and stays hidden after loading")
+	for v: Variant in [null, 3, "x", {}, []]: b.from_dict({"helmet": v}); ok(b.helmet, "shown, whatever a save says"); b.show_helmet(false); b.reset(); ok(b.helmet, "and for a new character")
+	var guild: Guild = g.feature("guild"); ok(not JSON.stringify(guild.profile()).contains("gear"), "the clan is not told"); guild.create("Wolves", 1, 1); ok(not JSON.stringify(guild.state().to_dict()).contains("\"gear\""), "nor does it keep it")
+	var other := {name = "R", role = 2, look = {skin = 1, hair = "x", hat = 2, gear = {weapon = 99}, wings = [1]}}; guild.state()._add("p1", other, 0.0); ok(not g.members()[1].look.has("gear") and not GuildBits.person(other).look.has("gear") and g.members()[0].look.has("gear"), "others look as they always did")
+	for l: Dictionary in [{}, {gear = null}, {gear = 5}, {gear = {}}, {gear = {weapon = 99, armor = -4}}]: var t := Outfit.tier(l, "weapon"); ok(t >= 0 and t <= 8 and Outfit.tier(l, "armor") == 0, "no tier that does not exist")
+	for r in 3:        # every item can be drawn on everybody, and changes at once
+		var p := Person.new().setup("", Color.RED, Color.WHITE, 0, {skin = 1, hair = 1, tint = 1, hat = 1, beard = 0, role = r, gear = a.gear()}); ok(p.is_in_group(Outfit.GROUP) and not p.slung.visible, "no weapon, nothing at the belt"); p.dress({weapon = 4}); ok(p.slung.visible and p.gear().weapon == 4, "a weapon at the belt or on the back"); p.armed(); ok(not p.slung.visible, "or in the hand"); p.hold("arm"); ok(p.slung.visible, "and back"); p.set_job(Person.Job.HAMMER); ok(p.slung.visible, "also at work"); p.free()
+	var q := Person.new().setup("", Color.RED, Color.WHITE, 0, {role = 1}); ok(not q.is_in_group(Outfit.GROUP) and not q.slung.visible and q.gear().is_empty(), "somebody else"); q.armed(); q.free()
+	for r in 3: Armory.suit(r); ok(Armory.name_of("weapon1") == ["Hunting bow", "Wooden staff", "Hunting knife"][r] and Armory.name_of("weapon6") == ["Warlord's bow", "Warlord's staff", "Warlord's blade"][r] and Armory.name_of("helmet1") == "Leather cap", "weapons have the name of what the class fights with")
 
 
 ## Everything can be had by playing: quests, raids and gold, and nothing else.

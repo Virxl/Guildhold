@@ -33,7 +33,7 @@ func put(raid: Raid) -> void:
 	match at:
 		"": var short := maxi(1, Game.CLAN_FROM - g.upgrades()); l = Hud.words.gang_one if short == 1 else Hud.words.gang % short; a = Hud.words.next % a
 		"none": a = w.none_title; l = w.none_line; b = w.none; yes = true; does = "page"; with = "company"
-		"pick" when raid.next_start() > 0.0: a = w.next_title; l = w.next_line % Perks.about(raid.next_start()); b = w.next; yes = true; does = "page"; with = "company"
+		"pick" when raid.next_start() > 0.0: a = w.next_title if raid.state().raid_won() else w.off_title; l = w.next_line % Perks.about(raid.next_start()); b = w.next; yes = true; does = "page"; with = "company"
 		"pick": a = w.pick; l = w.pick_line; b = w.choose; yes = true; does = "page"; with = "raid"
 		"prepare":
 			x = raid.share(); r = w.supplies % int(x * 100.0); var k := next_supply(raid)

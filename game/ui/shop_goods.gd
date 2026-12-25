@@ -125,6 +125,7 @@ func _business(c: ShopCard) -> void:
 	var n := count(c.kind, c.id, c.n); var one := r.price(k); var had := r.station_rate(k)
 	if c.key.is_empty() or c.key[0] != n or c.key[1] != one or c.key[2] != had or c.key[3] != l:
 		c.key = [n, one, had, l, r.price_n(k, n)]; c.n = n; var more := adds(k, n)
+		if c.thumb: c.thumb.show_kind("s%d@%d" % [k, Station.look_at_level(k, l)])
 		if l == 0: c.put(ShopCard.NEXT, "", words.second % ("+" + Kit.num(more)), "", 0.0, "", "", 0.0)
 		else: c.put(ShopCard.OPEN, words.level % l, words.second, words.second_short, had, "+" + Kit.num(more), words.bonus % [num(next_times(k)), l + r.to_next_doubling(k)], way(k))
 	var p: float = c.key[4]; c.price(words.open if l == 0 else words.more % n, Kit.cost(p) if p != c.get_meta("p", -1.0) else c.cost, r.bank >= p and p < Rules.MAX_VALUE, r.bank / p); c.set_meta("p", p)

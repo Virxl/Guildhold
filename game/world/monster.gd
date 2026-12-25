@@ -8,6 +8,8 @@ const TOPS := {goblin = 106.0, spider = 88.0, serpent = 118.0, troll = 118.0, sk
 const SPAN := {goblin = Vector2(-50, 62), spider = Vector2(-80, 78), serpent = Vector2(-66, 74), troll = Vector2(-62, 66), skeleton = Vector2(-60, 54), dragon = Vector2(-86, 92)}
 const HEART := {goblin = Vector2(2, -44), spider = Vector2(-4, -36), serpent = Vector2(4, -44), troll = Vector2(2, -58), skeleton = Vector2(0, -62), dragon = Vector2(4, -46)}
 const SIZE := {goblin = 1.12, spider = 1.12, serpent = 1.04, troll = 1.06, skeleton = 1.12, dragon = 1.06}
+## Where it is wounded, first below half of its health and then more: four numbers for every cut.
+const CUTS := {goblin = [[-19, -46, -7, -32], [-1, -56, 9, -44], [-18, -34, -9, -26]], spider = [[20, -52, 32, -36], [40, -34, 52, -26], [30, -28, 40, -20]], serpent = [[-22, -14, -10, -4], [16, -14, 28, -5], [2, -12, 9, -4]], troll = [[-20, -58, -6, -44], [12, -62, 26, -48], [2, -78, 11, -68]], skeleton = [[-9, -30, 0, -16], [5, -30, 12, -20], [-14, -76, -6, -68]], dragon = [[-2, -50, 10, -34], [-18, -36, -8, -20], [2, -28, 12, -16]]}
 const BIG := 1.12                        # the second form is this much larger
 
 static func size_of(k: String, second: bool) -> float: return SIZE[k] * (BIG if second else 1.0)
@@ -17,7 +19,7 @@ static func span(k: String, second: bool) -> Vector2: return SPAN[k] * size_of(k
 var kind := ""; var grim := false; var moves := true
 var t := 0.0; var act := ""; var u := 0.0; var weak := 0.0; var power := 1.0; var fallen := false
 var rig := Node2D.new(); var j := {}; var eyes: Array[Limb] = []; var lights: Array[Sprite2D] = []; var paint := ShaderMaterial.new(); var skip := 0
-var shade: Sprite2D
+var shade: Sprite2D; var cut := 0
 
 
 func make(k: String, second: bool) -> Monster:
@@ -40,19 +42,32 @@ func swing() -> float: return -0.32 * up(0.0, 0.34) * (1.0 - up(0.40, 0.44)) + u
 
 
 func step(d: float) -> void:
-	t += d; u += d
+	t += d; u += d; var tired := smoothstep(0.50, 0.58, weak) * float(act != "fall"); var cuts := 0 if weak < 0.5 else 2 if weak < 0.75 else 3; if cuts != cut: _wound(cuts)
 	if act != "" and u > LONG[act]: act = "" if act != "fall" else "fall"
 	var s := swing(); var roar := (up(0.0, 0.3) * (1.0 - up(1.1, 1.5))) if act == "roar" else ((up(0.0, 0.45) * (1.0 - up(1.7, 2.2))) if act == "breath" else 0.0); var shiver := roar * sin(t * 46.0) * 0.5
-	var hurt := (1.0 - u / 0.35) if act == "hurt" else 0.0; var f := up(0.0, 1.15) if act == "fall" else 0.0; var b := sin(t * lerpf(1.7, 3.4, weak))
-	paint.set_shader_parameter("flash", hurt * hurt * power); rig.position = Vector2(5.0 * hurt - 11.0 * maxf(0.0, s) + 4.0 * minf(0.0, s) * -1.0 + shiver, 0); rig.rotation = 0.035 * hurt - 0.05 * s + 0.03 * roar + f * f * (0.24 if kind in ["goblin", "troll", "skeleton"] else 0.05)
+	var hurt := (1.0 - u / 0.35) if act == "hurt" else 0.0; var f := up(0.0, 1.15) if act == "fall" else 0.0; var b := sin(t * lerpf(1.7, 3.4, weak)); var kick := hurt * hurt * (0.4 + 0.9 * power)
+	paint.set_shader_parameter("flash", hurt * hurt * power * 0.72); rig.scale = Vector2(1.0 + 0.02 * tired + 0.03 * kick, 1.0 - 0.035 * tired - 0.03 * kick + 0.012 * b * tired); rig.position = Vector2(9.0 * kick - 11.0 * maxf(0.0, s) + 4.0 * minf(0.0, s) * -1.0 + shiver, 0); rig.rotation = 0.07 * kick - 0.035 * tired - 0.05 * s + 0.03 * roar + f * f * (0.24 if kind in ["goblin", "troll", "skeleton"] else 0.05)
 	if f > 0.0: rig.position.y = f * f * 9.0
-	call("_move_" + kind, b, s, roar, f)
-	var blink := 1.0 if f < 0.5 else 0.12; if moves and f == 0.0 and act == "": var w := fmod(t, 4.3); if w < 0.14: blink = absf(w - 0.07) / 0.07
+	call("_move_" + kind, b, s, roar, f); j.head.rotation -= 0.13 * tired * (1.0 - 0.8 * roar) - 0.10 * kick
+	var blink := lerpf(1.0, 0.66, tired) if f < 0.5 else 0.12; if moves and f == 0.0 and act == "": var w := fmod(t, 4.3); if w < 0.14: blink *= absf(w - 0.07) / 0.07
 	for e in eyes: e.scale.y = maxf(0.12, blink)
 	for g in lights: g.modulate.a = float(g.get_meta("a")) * (0.8 + 0.2 * sin(t * 2.3) + 0.6 * roar) * (1.0 - f)
 	if act == "fall":
 		var gone := clampf((u - 0.85) / 1.65, 0.0, 1.0); if is_inside_tree(): var sc := global_scale.y; paint.set_shader_parameter("foot", global_position.y + 6.0 * sc); paint.set_shader_parameter("tall", TOPS[kind] * sc)
 		paint.set_shader_parameter("gone", gone); shade.modulate.a = 0.55 * (1.0 - gone); rig.visible = gone < 1.0
+
+
+## Cuts on its body: they come as its health goes down, and are gone when it is well again.
+func _wound(many: int) -> void:
+	cut = many; if not j.has("cuts"): var on: String = {spider = "tail", serpent = "coil"}.get(kind, "body"); limb("cuts", j[on].joint.x, j[on].joint.y, _cuts, on)
+	j.cuts.queue_redraw()
+func _cuts(o: Limb) -> void:
+	var deep := Color("4a1216") if kind != "skeleton" else Limb.INK; var raw := Color("c2402f") if kind != "skeleton" else Color("6b5f58")
+	for i in cut:
+		var q: Array = CUTS[kind][i]; var way := (Vector2(q[2], q[3]) - Vector2(q[0], q[1])); var n := way.normalized().orthogonal()
+		for z: Array in [[0.0, 1.0], [5.0, 0.62]]:        # a long one, and a short one beside it
+			var a: Vector2 = Vector2(q[0], q[1]) + n * z[0] + way * (1.0 - z[1]) * 0.5; var e: Vector2 = a + way * z[1]; var m := (a + e) * 0.5 + n * 1.8
+			for w: Array in [[1.9, deep], [0.8, raw]]: o.fill(PackedVector2Array([a, a.lerp(m, 0.5) + n * w[0] * 0.8, m + n * w[0], e.lerp(m, 0.5) + n * w[0] * 0.8, e, m - n * w[0]]), w[1])
 
 
 ## Drawn again as they move, but not more often than you can see.
@@ -89,7 +104,7 @@ func _goblin() -> void:
 		else: for q: Array in [[6, -50], [13, -44], [20, -37], [9, -32], [16, -25]]: o.ball(q[0], q[1], 1.5, iron, 0.8)
 		o.hard([-21, -25, 0, -20, 23, -25, 22, -17, 0, -12, -19, -16], Color("3c2a24"), 1.6); o.hard([-10, -24, 0, -22.4, 0, -12, -10, -14], gold, 1.6); o.hard([-7, -20.6, -3, -20, -3, -15, -7, -16], Color("3c2a24"), 0.6, 0.1, false)
 		o.hard([-13, -15, 6, -12, 3, 0, -2, -4, -6, 1, -11, -5], cloth, 1.8))
-	limb("leg", 12, -24, func(o: Limb) -> void: o.tube([12, -27, 10, 17, -14, 8, 14, -4, 6], skin); o.soft([-5, 0, -3, -7, 10, -11, 20, -6, 21, 0], skin, 2.4); for x: float in [-3, 3, 9]: o.spike(x, -2.4, x - 5, 0.5, 1.9, bone); o.tube([16, -15, 8.8, 15, -8, 7.4], iron if g else hide))
+	limb("leg", 12, -24, func(o: Limb) -> void: o.tube([12, -27, 10, 17, -14, 8, 14, -7, 6], skin); o.soft([-5, 0, -3, -7, 10, -11, 20, -6, 21, 0], skin, 2.4); for x: float in [-3, 3, 9]: o.spike(x, -2.4, x - 5, 0.5, 1.9, bone); o.tube([16, -15, 8.8, 15, -8, 7.4], iron if g else hide))
 	var h := limb("head", -8, -58, func(o: Limb) -> void:
 		o.soft([-40, -66, -39, -78, -26, -87, -8, -84, 0, -71, -5, -58, -18, -51, -33, -54], skin, 5.0); o.soft([-34, -60, -26, -63, -13, -61, -12, -55, -22, -52, -32, -54], skin.lightened(0.10), 1.4, 0.1, false)
 		o.scratch([-39, -60.4, -30, -58, -20, -58.6, -11, -62], Color("2a1a1c"), 2.2); for q: Array in [[-34, -58, -36, -66], [-19, -58, -17.6, -65.6]]: o.spike(q[0], q[1], q[2], q[3], 2.2, bone)
@@ -181,13 +196,13 @@ func _troll() -> void:
 	var c := Color("8b9187") if not grim else Color("6f86a3"); var moss := Color("6d8a4a") if not grim else Color("e6edf5"); var g := grim; var bone := Color("e9dfc4"); var hide := Color("6e4d39") if not grim else Color("4d4a63"); var gold := Color("dcae4e")
 	var crack := func(o: Limb, a: Array) -> void: o.scratch(a, c.darkened(0.42), 1.2)
 	limb("fararm", -20, -78, func(o: Limb) -> void: o.tube([-18, -80, 12, -38, -62, 11, -42, -38, 10, -42, -20, 9], c.darkened(0.18)); o.soft([-54, -18, -50, -28, -38, -29, -31, -20, -33, -9, -43, -6, -52, -9], c.darkened(0.18), 3.0); for x: float in [-48, -42, -36]: o.scratch([x, -18, x - 1, -8], c.darkened(0.5), 1.2))
-	limb("farleg", -12, -34, func(o: Limb) -> void: o.tube([-10, -38, 13, -18, -20, 11, -17, -7, 10], c.darkened(0.16)); o.soft([-34, 0, -32, -9, -19, -13, -7, -8, -6, 0], c.darkened(0.16), 2.4); for x: float in [-31, -24, -17]: o.ball(x, -2.6, 3.0, c.darkened(0.02), 1.2))
+	limb("farleg", -12, -34, func(o: Limb) -> void: o.tube([-10, -38, 13, -18, -20, 11, -17, -11, 10], c.darkened(0.16)); o.soft([-34, 0, -32, -9, -19, -13, -7, -8, -6, 0], c.darkened(0.16), 2.4); for x: float in [-31, -24, -17]: o.ball(x, -2.6, 3.0, c.darkened(0.02), 1.2))
 	limb("body", 0, -30, func(o: Limb) -> void:
 		o.soft([-28, -44, -30, -70, -18, -90, 6, -100, 30, -94, 44, -74, 42, -46, 30, -28, 4, -22, -18, -27], c, 9.0, 0.16)
 		o.soft([-24, -48, -21, -64, -8, -66, 2, -54, -1, -36, -14, -30, -23, -36], c.lightened(0.14), 3.0, 0.08, false); crack.call(o, [12, -80, 18, -70, 15, -60, 22, -52]); crack.call(o, [30, -72, 26, -62, 32, -54]); crack.call(o, [-14, -60, -9, -52, -13, -44]); crack.call(o, [6, -48, 12, -40, 9, -34])
 		o.hard([-26, -40, 4, -31, 37, -40, 34, -28, 4, -20, -22, -28], hide, 2.4); o.hard([-17, -29, 10, -22, 8, -6, 2, -11, -4, -4, -10, -12, -15, -10], hide.lightened(0.05), 2.4); o.ball(-5, -29, 5.2, bone if not g else gold, 2.0); if not g: for q: Array in [[-7, -29.6], [-3.2, -29.4]]: o.draw_circle(Vector2(q[0], q[1]), 1.2, Limb.INK)
 		if not g: o.soft([10, -99, 22, -104, 36, -97, 45, -80, 42, -72, 34, -84, 22, -92], moss, 3.0); for q: Array in [[16, -101, 14, -109], [23, -103, 25, -112], [32, -98, 37, -106]]: o.spike(q[0], q[1], q[2], q[3], 2.4, moss.darkened(0.1)))
-	limb("leg", 20, -34, func(o: Limb) -> void: o.tube([20, -38, 15, 27, -20, 13, 25, -7, 12], c); o.soft([3, 0, 5, -10, 20, -15, 36, -9, 37, 0], c, 3.0); for x: float in [6.6, 14.4, 22]: o.ball(x, -2.8, 3.6, c.lightened(0.14), 1.4); crack.call(o, [26, -30, 32, -22, 29, -14]))
+	limb("leg", 20, -34, func(o: Limb) -> void: o.tube([20, -38, 15, 27, -22, 13, 25, -13, 12], c); o.soft([3, 0, 5, -10, 20, -15, 36, -9, 37, 0], c, 3.0); for x: float in [6.6, 14.4, 22]: o.ball(x, -2.8, 3.6, c.lightened(0.14), 1.4); crack.call(o, [26, -30, 32, -22, 29, -14]))
 	if g: limb("fur", 4, -86, func(o: Limb) -> void:
 		var w := [-30, -72, -20, -92, 2, -104, 28, -100, 46, -84, 52, -64, 45, -69, 42, -58, 36, -72, 29, -62, 24, -78, 15, -68, 9, -82, 1, -71, -6, -82, -13, -69, -18, -78, -25, -63]; o.hard(w, moss.darkened(0.10), 4.0); for i in 5: o.scratch([-12 + i * 12, -95 + absf(i - 1) * 2.5, -9 + i * 12, -84 + absf(i - 1) * 2.5], moss.darkened(0.35), 1.2))
 	limb("head", -8, -80, func(o: Limb) -> void:

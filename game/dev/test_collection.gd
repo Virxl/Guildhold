@@ -47,13 +47,13 @@ func _words() -> void:
 
 
 func _pages() -> void:
-	var g := fresh(false); var c := log_of(g); ok(c.sets().size() == 12 + 2 + 4 and not c.sets().any(func(s: Dictionary) -> bool: return s.group == "gear"), "without equipment its pages are hidden: %d" % c.sets().size()); ok(c.page("boss3").entries.size() == 1, "and a boss is one entry")
-	g = fresh(); c = log_of(g); ok(c.sets().size() == 12 + 8 + 1 + 2 + 4, "all pages: %d" % c.sets().size()); var by := {}
+	var g := fresh(false); var c := log_of(g); ok(c.sets().size() == 12 + 2 + 5 and not c.sets().any(func(s: Dictionary) -> bool: return s.group == "gear"), "without equipment its pages are hidden: %d" % c.sets().size()); ok(c.page("boss3").entries.size() == 1, "and a boss is one entry")
+	g = fresh(); c = log_of(g); ok(c.sets().size() == 12 + 8 + 1 + 2 + 5, "all pages: %d" % c.sets().size()); var by := {}
 	for s: Dictionary in c.sets():
 		ok(not s.entries.is_empty() and s.name != "" and not by.has(s.id) and not Collection.reward_of(s.id).is_empty(), "page %s has something on it and gives something" % s.id); by[s.id] = s
 		for e: Dictionary in s.entries: ok(e.name != "" and not c.short(e).contains("%") and not c.where(e).contains("%") and c.where(e) != "", "words for %s: %s / %s" % [e.key, c.short(e), c.where(e)])
-	ok(by.boss6.entries.size() == 3 and by.boss0.entries.size() == 2, "a boss, its material and its ring"); ok(by.tier5.entries.size() == 6 and by.tier6.entries.size() == 4 and by.jewelry.entries.size() == 6, "what drops whole is not on the crafting pages"); ok(by.quest.entries.size() == 10 and by.chest.entries.size() == 6 and by.open25.entries.size() == 20 and by.open100.entries.size() == 20, "finds and businesses")
-	ok(c.total() == 12 + 12 + 48 + 16 + 40 + 12 + 9, "everything counted once, also what is on two pages: %d" % c.total()); ok(c.total_found() == 0 and not c.mark("goals"), "nothing found yet")
+	ok(by.boss6.entries.size() == 3 and by.boss0.entries.size() == 2, "a boss, its material and its ring"); ok(by.tier5.entries.size() == 6 and by.tier6.entries.size() == 4 and by.jewelry.entries.size() == 6, "what drops whole is not on the crafting pages"); ok(by.quest.entries.size() == 10 and by.chest.entries.size() == 6 and by.open10.entries.size() == 20 and by.open25.entries.size() == 12 and by.open60.entries.size() == 5, "finds and businesses")
+	ok(c.total() == 12 + 12 + 48 + 16 + 37 + 12 + 9, "everything counted once, also what is on two pages: %d" % c.total()); ok(c.total_found() == 0 and not c.mark("goals"), "nothing found yet")
 
 
 func _chances() -> void:
@@ -89,7 +89,7 @@ func _rewards() -> void:
 	# every bonus reaches the game
 	var r := g.rules; var click := (g.feature("clicks") as Clicks).base(); var shift := r.shift_factor; var price := r.price(1); var rate := r.rate(); var learn := c.material_factor()
 	for k: String in ["income", "quests", "clicks", "learn", "raid", "price"]:
-		var id_: String = {income = "jewelry", quests = "quest", clicks = "chest", learn = "boss6", raid = "boss10", price = "open100"}[k]; for e: Dictionary in c.page(id_).entries: c._find(e.key, e.name)
+		var id_: String = {income = "jewelry", quests = "quest", clicks = "chest", learn = "boss6", raid = "boss10", price = "open60"}[k]; for e: Dictionary in c.page(id_).entries: c._find(e.key, e.name)
 		had = raid.worn(0); ok(c.collect(id_), "collected " + id_)
 		match k:
 			"income": ok(near(r.rate() / rate, 1.10), "+10%% income: %s" % (r.rate() / rate)); click = (g.feature("clicks") as Clicks).base()
@@ -107,7 +107,7 @@ func _rewards() -> void:
 		ok(c.milestone() == i and c.ready("m%d" % i) and c.collect("m%d" % i) and not c.collect("m%d" % i), "milestone %d at %d" % [i, c.milestone_at(i)])
 	ok(c.milestone() == -1 and c.total_found() == c.total() and c.milestone_at(3) == c.total(), "the last one asks for everything")
 	while not c.waiting().is_empty(): c.collect(c.waiting()[0])
-	ok(near(c.rate_factor(0), 2.0) and near(c.price_factor(0), 0.85) and c.raid_points(2) == 31 and near(c.shift_factor(), 1.40) and near(c.click_factor(), 1.75) and near(c.material_factor(), 1.50), "at the very end: %s" % [c.bonuses()]); ok(c.titles().size() == 12 + 8 + 7 + 4, "every title")
+	ok(near(c.rate_factor(0), 2.05) and near(c.price_factor(0), 0.85) and c.raid_points(2) == 31 and near(c.shift_factor(), 1.40) and near(c.click_factor(), 1.75) and near(c.material_factor(), 1.50), "at the very end: %s" % [c.bonuses()]); ok(c.titles().size() == 12 + 8 + 8 + 4, "every title")
 
 
 ## Everything can be found by playing: nothing here writes into the log.
@@ -115,10 +115,10 @@ func _everything() -> void:
 	var g := fresh(); var c := log_of(g); g.made = true; g.met.append("grown"); var a: Gear = g.feature("armory"); var gl: Guild = g.feature("guild"); ok(gl.create("Test", 0, 0), "a guild"); var s := gl.state()
 	for k in 12: beat(g, k); a.mats["boss%d" % k] = true
 	for i: Dictionary in a.items(): a.get_one(i.id)
-	for l in [25, 100]:
+	for l in [10, 25, 60]:
 		for k in Rules.STATIONS: g.rules.lv[k] = l
 		c.passed(2.0, true); ok(c.full(c.page("open%d" % l)), "all businesses at %d" % l)
-	g.rules.prestige(1); c.passed(2.0, true); ok(c.full(c.page("open100")) and g.rules.lv[5] < 25, "a prestige takes nothing away")
+	g.rules.prestige(1); c.passed(2.0, true); ok(c.full(c.page("open60")) and g.rules.lv[5] < 25, "a prestige takes nothing away")
 	for l in [5, 10]: for k in s.lv.size(): s.lv[k] = l
 	ok(GuildState.top_level() >= 10 and int(GuildState.num.level_most) >= 25, "the guild can get that far"); s.renown = GuildState.renown_for(25); c.passed(2.0, true); ok(c.full(c.page("hall")), "the guild hall")
 	while g.road.size() < 100: beat(g, g.road.size() % 12)
@@ -132,11 +132,11 @@ func _saves() -> void:
 	var g := fresh(); var c := log_of(g); g.made = true; g.met.append("grown"); g.rules.life = 1e9; for k in 3: beat(g, k); (g.feature("armory") as Gear).mats["boss%d" % k] = true
 	c.shifts(30); g.clicks = 300; c.passed(2.0, true); c.collect("boss0"); c.collect("boss1"); c.wear("boss1"); var was := c.to_dict().duplicate(true); ok(c.have.size() >= 7 and not c.fresh.is_empty(), "something to save: %d" % c.have.size()); ok(g.save(), "saved")
 	var h := make(); var d := log_of(h); ok(JSON.stringify(d.to_dict(), "", true) == JSON.stringify(was, "", true), "comes back the same:\n%s\n%s" % [JSON.stringify(d.to_dict(), "", true), JSON.stringify(was, "", true)]); ok(d.title() == "Spider slayer" and not d.collect("boss0"), "with its title and no second reward")
-	var heard := []; d.found.connect(func(x: String) -> void: heard.append(x)); h.rules.lv[0] = 30; d.passed(2.0, true); ok(heard.is_empty() and d.fresh.has("open:0@25"), "nothing is announced while a save loads, only marked"); h.rules.lv[1] = 30; d.passed(2.0, true); ok(heard.size() == 1, "and then it is: %s" % [heard])
+	var heard := []; d.found.connect(func(x: String) -> void: heard.append(x)); h.rules.lv[0] = 30; d.passed(2.0, true); ok(heard.is_empty() and d.fresh.has("open:0@25"), "nothing is announced while a save loads, only marked"); h.rules.lv[1] = 30; d.passed(2.0, true); ok(heard.size() == 2, "and then it is: %s" % [heard])
 	# without the equipment nothing it had is lost
 	var kept := make(false); var e := log_of(kept); e.passed(2.0, true); ok(e.have.has("mat:boss0") and e.taken.size() == 2, "found things stay without the equipment"); kept.save(); h = make(); ok(log_of(h).have.has("mat:boss0") and log_of(h).count(log_of(h).page("boss0")) == 2, "and are there again with it")
 	# a save from before the log: credit, silently, rewards wait
-	var o := read(); o.play.erase("collection"); o.rules.lv[2] = 120; write(o); h = make(); d = log_of(h); heard.clear(); d.found.connect(func(x: String) -> void: heard.append(x)); d.passed(2.0, true); ok(d.have.has("beat:0") and d.have.has("beat:2") and d.have.has("open:2@100"), "an old save gets its credit"); ok(heard.is_empty() and d.fresh.is_empty() and d.since.is_empty(), "without noise, and old clicks are not rolled"); (h.feature("armory") as Gear).get_one("ring1"); ok(heard.size() == 1 and d.fresh.size() == 1, "what comes after is new")
+	var o := read(); o.play.erase("collection"); o.rules.lv[2] = 120; write(o); h = make(); d = log_of(h); heard.clear(); d.found.connect(func(x: String) -> void: heard.append(x)); d.passed(2.0, true); ok(d.have.has("beat:0") and d.have.has("beat:2") and d.have.has("open:2@60"), "an old save gets its credit"); ok(heard.is_empty() and d.fresh.is_empty() and d.since.is_empty(), "without noise, and old clicks are not rolled"); (h.feature("armory") as Gear).get_one("ring1"); ok(heard.size() == 1 and d.fresh.size() == 1, "what comes after is new")
 	# damaged
 	o = read(); var hurt: Array = [null, 5, "x", [], {}, {have = 3, fresh = 3, taken = 3, since = 3, worn = 3, clicks = "a"}, {have = {"beat:0": "x", "bad": 1, "quest:key": -4, "quest:map": 1e300, "": 2}, fresh = ["beat:9", 4, null], taken = ["boss0", "boss99", "m7", 4, "m0"], since = {"quest:bell": -1e9, "quest:goblet": 1e300, "zz": 4}, worn = "boss3", clicks = -1e300}, {have = {}, taken = {"boss0": true}, clicks = 1e300}]
 	for x: Variant in hurt:

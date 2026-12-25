@@ -35,7 +35,7 @@ func _here(g: GuildState) -> Array: var now := page.guild.now(); var all: Array 
 func _side(g: GuildState, here: Array) -> void:
 	for c in side.get_children(): side.remove_child(c); c.queue_free()
 	var h := Kit.row(8); side.add_child(h); h.add_child(Kit.text(u.chat_here, 16, Pal.CREAM, "bold")); h.add_child(Kit.push()); h.add_child(Kit.text("%d" % here.size(), 16, Pal.GOOD, "bold")); var v := Kit.col(8); side.add_child(GuildBits.scroll(page.panels, v))
-	for x: String in here: var m: Dictionary = g.members[x]; var r := Kit.row(9); r.add_child(GuildBits.face(m, 32.0)); var n := RaidBits.short(Kit.text(m.name, 15, GuildBits.YOU if x == page.me() else Pal.CREAM)); r.add_child(GuildBits.middle(GuildBits.wide(n))); v.add_child(r)
+	for x: String in here: var m: Dictionary = g.members[x]; var r := Kit.row(9); r.add_child(GuildBits.face_of(guild, x, 32.0)); var n := RaidBits.short(Kit.text(m.name, 15, GuildBits.YOU if x == page.me() else Pal.CREAM)); r.add_child(GuildBits.middle(GuildBits.wide(n))); v.add_child(r)
 	if guild.muted.is_empty(): return
 	v.add_child(Kit.gap(0, 4)); v.add_child(Kit.text(u.chat_muted, 15, Pal.MUTED, "bold")); for x: String in guild.muted: var r := Kit.row(8); r.add_child(GuildBits.middle(GuildBits.wide(RaidBits.short(Kit.text(guild.muted[x], 14, Pal.MUTED))))); var b := Kit.button(u.chat_unmute, "soft", 14); b.custom_minimum_size.y = 28; b.pressed.connect(_mute.bind(x, false)); r.add_child(b); v.add_child(r)
 func _mute(x: String, on: bool) -> void: guild.mute(x, on); version = -1; refresh()
@@ -49,7 +49,7 @@ class Row extends PanelContainer:
 		if e.what != GuildState.SAY:
 			var h := Kit.row(10); h.alignment = BoxContainer.ALIGNMENT_CENTER; add_child(h); var l := Kit.text(GuildLog.line(of.page, e), 14, Pal.GOOD if e.what in ["won", "level", "chest"] else Pal.MUTED); h.add_child(l); h.add_child(when); return
 		var h := Kit.row(10); add_child(h); var m: Dictionary = g.members.get(e.who, {}); if joined: h.add_child(Kit.gap(36)); when.visible = false
-		else: var f := GuildBits.face(m, 36.0); f.size_flags_vertical = SIZE_SHRINK_BEGIN; h.add_child(f)
+		else: var f := GuildBits.face_of(of.guild, e.who, 36.0); f.size_flags_vertical = SIZE_SHRINK_BEGIN; h.add_child(f)
 		var v := Kit.col(0); h.add_child(GuildBits.middle(GuildBits.wide(v)))
 		if not joined:
 			var a := Kit.row(8); v.add_child(a); a.add_child(Kit.text(e.name, 15, GuildBits.YOU if e.who == of.page.me() else GuildBits.COIN, "bold")); var t := GuildBits.tag(e.rank); if t: a.add_child(t)

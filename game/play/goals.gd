@@ -11,7 +11,7 @@ var num: Dictionary = data.numbers
 var ui: Dictionary = data.ui
 var tracks: Array = data.tracks
 var had := {}                        # track: the highest step you have collected
-var top := {}                        # track: the most it has ever been, and "rate", the best income there has been
+var top := {}                        # track: the most it has ever been, "rate", the best income there has been, and "from", all the gold there was at the last prestige
 var serial := 0                      # goes up when something is collected
 var _income := 0                     # percent, from all the collected steps
 var _next_look := 0.0
@@ -19,13 +19,13 @@ var _next_look := 0.0
 
 func id() -> String: return "goals"
 func reset() -> void:
-	had.clear(); top.clear(); top.rate = 0.0; _income = 0; _next_look = 0.0; serial += 1
+	had.clear(); top.clear(); top.rate = 0.0; top.from = 0.0; _income = 0; _next_look = 0.0; serial += 1
 	for t: Dictionary in tracks: had[t.id] = 0.0; top[t.id] = 0.0
 func to_dict() -> Dictionary: return {had = had, top = top}
 func from_dict(d: Dictionary) -> void:
 	reset(); var a: Dictionary = d.top if d.get("top") is Dictionary else {}; var b: Dictionary = d.had if d.get("had") is Dictionary else {}
 	for t: Dictionary in tracks: top[t.id] = clampf(Game._n(a, t.id, 0.0), 0.0, Rules.MAX_VALUE if t.has("cash") else MOST)
-	top.rate = clampf(Game._n(a, "rate", 0.0), 0.0, game.rules.life); look()
+	top.rate = clampf(Game._n(a, "rate", 0.0), 0.0, game.rules.life); top.from = clampf(Game._n(a, "from", 0.0), 0.0, game.rules.life); look()
 	for t: Dictionary in tracks: had[t.id] = clampf(Game._n(b, t.id, 0.0), 0.0, top[t.id])        # nobody has collected what they have not reached
 	_count()
 
@@ -38,7 +38,7 @@ func passed(s: float, _here: bool) -> void:
 func bought(_k: int, n: int) -> void: top.upgrades += n; look()
 func trained(_b: int, _n: int) -> void: look()
 func raided(_e: Dictionary) -> void: look()
-func rebuilt() -> void: look()
+func rebuilt() -> void: top.from = game.rules.life; look()
 func shifts(_n: int) -> void: look()
 
 
@@ -141,40 +141,45 @@ func eta(g: Dictionary) -> float:
 			var least := INF
 			for k in Rules.STATIONS: if r.lv[k] > 0: least = minf(least, r.price_n(k, maxi(1, int(g.goal) - r.lv[k])))
 			return _wait(least)
-		"upgrades": return left * float(num.upgrade_seconds)
+		"upgrades": return maxf(r.levels_wait(int(left)), left * float(num.upgrade_seconds))
 		"jobs": return maxf(0.0, left - floorf(r.charges)) * Rules.JOB_HERE
 		"clicks": return left * float(num.click_seconds)
 		"crowbar", "luck": return _wait((game.feature("clicks") as Clicks).price(g.id, maxi(1, int(left))))
 		"cash": return left / _rate
 		"guns", "tools", "horses": return _wait(raid.cost(BARS[g.id], maxi(1, int(left))))
-		"wins", "bosses": return _raid_eta() * left
-		"bags": return _raid_eta() * ceilf(left / Raid.BAGS)
+		"wins", "bosses": return _raid_eta() * left + maxf(0.0, left - 1.0) * WEEK
+		"bags": return _raid_eta() * ceilf(left / Raid.BAGS) + maxf(0.0, ceilf(left / Raid.BAGS) - 1.0) * WEEK
 		"moves": return float(num.move_seconds) * left if not game.can_prestige() else 30.0
 	return INF
 func _wait(cost: float) -> float: return maxf(0.0, cost - game.rules.bank) / _rate
+const WEEK := 604800.0
 func _raid_eta() -> float:
-	var raid: Raid = game.feature("raid"); if raid.phase() != "fight": return float(num.raid_seconds) * 20.0
+	var raid: Raid = game.feature("raid"); if raid.phase() != "fight": return raid.next_start() + float(num.raid_seconds) * (20.0 if raid.wins_none() else 960.0) * (1.0 - (raid.share() if raid.phase() == "prepare" else 0.0) * 0.9)        # after the first one, gathering the supplies takes days
 	return float(num.raid_seconds) + maxf(0.0, ceilf(raid.state().raid.hp / maxf(1.0, raid.damage())) - raid.hits()) * float(GuildState.num.hit_every)
 
 
 # ---- what they pay
 
-func _lasts(t: Dictionary, i: int) -> bool: return (i + 1) % int(t.every) == 0
+## Whether step i pays something for good. A track with ever so many small steps stops doing that after a while.
+func _lasts(t: Dictionary, i: int) -> bool: return (i + 1) % int(t.every) == 0 and i < int(t.get("lasts", 1 << 40))
+func _lasting(t: Dictionary, steps: int) -> int: return mini(steps, int(t.get("lasts", 1 << 40))) / int(t.every)
 func _minutes(t: Dictionary, i: int) -> float: return minf(t.minutes[2], float(t.minutes[0]) + float(t.minutes[1]) * i)
 ## What a minute counts for: your income, but right after moving the hideout a share of the best it has been.
 func _minute() -> float: return maxf(game.rules.rate(), top.rate * float(num.after_move)) * 60.0
 
 
+## The gold you have earned since the last prestige. A goal pays no more than a small share of it: a rebuilt town is small, and would otherwise be bought back with goals in half a minute.
+func _since() -> float: return maxf(0.0, game.rules.life - float(top.from))
 ## What the steps from a to just before b pay together: {cash, income in percent, train}.
 func pays(t: Dictionary, a: int, b: int) -> Dictionary:
-	var out := {cash = 0.0, income = 0, train = [0, 0, 0], steps = maxi(0, b - a)}; var lasting := b / int(t.every) - a / int(t.every); var m := 0.0; var most := 0.0; var least := 0.0
+	var out := {cash = 0.0, income = 0, train = [0, 0, 0], steps = maxi(0, b - a)}; var lasting := _lasting(t, b) - _lasting(t, a); var m := 0.0; var most := 0.0; var least := 0.0
 	if t.gift.has("income"): out.income = int(t.gift.income) * lasting
 	else: for i in 3: out.train[i] = int(t.gift.train[i]) * lasting
 	for i in range(a, b):
 		if _lasts(t, i): continue
 		var x := _minutes(t, i); m += x; least += x * float(num.least); most += clampf(x / 3.0, 0.5, 2.0) * float(num.most_of_all)
 		if m >= float(num.most_at_once): m = num.most_at_once; break        # an old save has many done at once
-	if m > 0.0: out.cash = minf(Rules.MAX_VALUE, maxf(minf(m * _minute(), game.rules.life * most), least))        # while the hideout is young a minute of income is a lot
+	if m > 0.0: out.cash = minf(Rules.MAX_VALUE, maxf(minf(m * _minute(), _since() * most), least))        # while the hideout is young a minute of income is a lot
 	return out
 ## What the goal shown for a track pays when you collect it, or will pay.
 func reward(t: Dictionary) -> Dictionary: var w := waiting(t); return pays(t, w.x, maxi(w.y, w.x + 1))
@@ -198,7 +203,7 @@ func all_pay(of := ready()) -> Dictionary: return of.reduce(func(a: Dictionary, 
 
 func _count() -> void:
 	_income = 0
-	for t: Dictionary in tracks: if t.gift.has("income"): _income += int(t.gift.income) * (passed_steps(t, had[t.id]) / int(t.every))
+	for t: Dictionary in tracks: if t.gift.has("income"): _income += int(t.gift.income) * _lasting(t, passed_steps(t, had[t.id]))
 func income() -> int: return _income
 func rate_factor(_k: int) -> float: return 1.0 + _income / 100.0
 

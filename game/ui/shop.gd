@@ -164,7 +164,7 @@ func _rolled(_v: float) -> void:
 func _notes() -> void:
 	for b: Dictionary in bands: for h: Dictionary in b.heads:
 		if h.kind != "perks": continue
-		var p := goods.perks; var s: String = words.spend % p.left() if p.can_spend() else words.spend_none % [p.left(), int(p.data.experience)]; if s != h.note: h.note = s; sheet.queue_redraw(); head.queue_redraw()
+		var p := goods.perks; var s: String = words.spend % p.left() if p.can_spend() else words.spend_none % [p.left(), int(p.data.points)]; if s != h.note: h.note = s; sheet.queue_redraw(); head.queue_redraw()
 
 
 func _process(d: float) -> void:

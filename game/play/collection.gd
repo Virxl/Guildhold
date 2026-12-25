@@ -63,7 +63,7 @@ func sets() -> Array:
 		var of := items.filter(func(i: Dictionary) -> bool: return not _drops(i) and int(i.tier) == t); if not of.is_empty(): _page("tier%d" % t, "gear", w.tier % t, say.tier_boss if t >= int(num.boss_tier) else say.tier, of.map(_item))
 	var rare := items.filter(_drops); if not rare.is_empty(): _page("jewelry", "gear", w.jewelry, say.jewelry, rare.map(_item))
 	for kind: String in data.finds: _page(kind, "other", w[kind], say[kind], data.finds[kind].map(func(f: Dictionary) -> Dictionary: var e := _entry(kind, f.id, f.name, 0, int(f.one_in)); e.find = f; return e))
-	for l: float in num.levels: _page("open%d" % int(l), "other", w.open % int(l), say.open % int(l), range(Rules.STATIONS).map(func(k: int) -> Dictionary: return _entry("open", "%d@%d" % [k, int(l)], game.content.stations[k].name, k, int(l))))
+	for q: Array in num.levels: var l := int(q[0]); _page("open%d" % l, "other", w.open % l, say.open % l if int(q[1]) == Rules.STATIONS else say.open_first % [int(q[1]), l], range(int(q[1])).map(func(k: int) -> Dictionary: return _entry("open", "%d@%d" % [k, int(l)], game.content.stations[k].name, k, int(l))))
 	var h := []; for l: float in num.hall_levels: for k in GuildState.buildings(): h.append(_entry("hall", "%s@%d" % [GuildState.data.buildings[k].id, int(l)], w.hall_at % [Hall.name_(k), int(l)], k, int(l)))
 	_page("hall", "other", w.hall, say.hall, h)
 	_page("guild", "other", w.guild, say.guild, num.guild_levels.map(func(l: float) -> Dictionary: return _entry("level", str(int(l)), w.level % int(l), 0, int(l))) + num.wins.map(func(l: float) -> Dictionary: return _entry("wins", str(int(l)), w.wins % int(l), 0, int(l))))

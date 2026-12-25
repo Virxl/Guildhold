@@ -1,5 +1,6 @@
 class_name GearPage extends VBoxContainer
 ## The page Equipment: you with what you wear on the left, what there is for one place on the right, and your materials below.
+## With the mouse over an item you see it on you before you craft or wear it.
 ## It is built once. After that only what has changed is drawn again.
 
 const LOSS := Color("ee9a8c")
@@ -25,7 +26,7 @@ var wide := 0.0
 
 
 func setup(a: Armory, p: Panels) -> void:
-	arm = a; game = a.game; panels = p; room = p.page - Vector2(0, 16.0 if p.fixed != Vector2.ZERO else 0.0); if p.fixed == Vector2.ZERO: room.y = clampf(p.get_window().size.y / p.get_window().content_scale_factor - 170.0, 440.0, room.y)
+	arm = a; game = a.game; Armory.suit(game.me.role); panels = p; room = p.page - Vector2(0, 16.0 if p.fixed != Vector2.ZERO else 0.0); if p.fixed == Vector2.ZERO: room.y = clampf(p.get_window().size.y / p.get_window().content_scale_factor - 170.0, 440.0, room.y)
 	custom_minimum_size = room; add_theme_constant_override("separation", int(GAP)); size_flags_horizontal = SIZE_EXPAND_FILL
 	var top := Control.new(); top.custom_minimum_size = Vector2(room.x, room.y - STOCK - GAP); top.mouse_filter = MOUSE_FILTER_IGNORE; add_child(top); var l := clampf(roundf(room.x * 0.30), 290.0, 400.0); wide = room.x - l - 14.0
 	doll = Doll.new(self, Vector2(l, top.custom_minimum_size.y)); top.add_child(doll)
@@ -48,7 +49,7 @@ func _stock() -> Control:
 func look_at_place(s: String, clicked := false) -> void:
 	if clicked: panels.wants.emit("sound", "tick")
 	if clicked and s == slot: return
-	slot = s; for c in cards: sheet.remove_child(c); c.queue_free()
+	slot = s; doll.try_on({}); for c in cards: sheet.remove_child(c); c.queue_free()
 	cards.clear(); var list := Armory.in_place(s); list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tier < b.tier if a.tier != b.tier else a.kind < b.kind)
 	var rows := ceili(list.size() / 4.0); var h := roll.size.y - 6.0; var tall := floorf((h - GAP) / 2.0) if rows <= 2 else clampf(floorf((h - GAP * 2.0) / (2.12 if h < 460.0 else 3.0)), 168.0, 230.0); tall = minf(tall, 420.0); var w := (wide - GAP * 3) / 4.0
 	for i in list.size():
@@ -107,22 +108,35 @@ static func full(x: Dictionary) -> Array[String]:
 
 # ---- the parts
 
-## You, and the six places around you.
+## You, and the six places beside you.
 class Doll extends Control:
-	var page: GearPage; var spots := {}; var sums: Array[int] = [-1, -1, -1]; var bonus := ""; var raid: Button; var gold: Button; var box := Rect2(); var foot := 0.0
+	var page: GearPage; var spots := {}; var sums: Array[int] = [-1, -1, -1]; var bonus := ""; var raid: Button; var gold: Button; var box := Rect2(); var foot := 0.0; var pic: Person.Portrait; var niche := Rect2(); var trying := {}; var tick: Tick
 	func _init(p: GearPage, z: Vector2) -> void:
-		page = p; size = z; custom_minimum_size = z; mouse_filter = MOUSE_FILTER_IGNORE; box = Rect2(0, 42 + GearPage.GAP, z.x, z.y - 42 - GearPage.GAP); var low := 142.0; var s := clampf(floorf((box.size.y - low - 14.0 - 16.0) / 3.0), 56.0, clampf((z.x - 28.0) * 0.285, 74.0, 96.0)); foot = box.end.y - low + 2.0
-		var from := box.position.y + 14.0; var gap := minf(26.0, (foot - 8.0 - from - s * 3) / 2.0)
-		for q: Array in [[GearPage.LEFT, 14.0], [GearPage.RIGHT, z.x - 14.0 - s]]: for i in 3: var b := Spot.new(p, q[0][i]); add_child(b); b.position = Vector2(q[1], from + i * (s + gap)).round(); b.size = Vector2(s, s); b.pressed.connect(p.look_at_place.bind(b.slot_, true)); spots[b.slot_] = b
+		page = p; size = z; custom_minimum_size = z; mouse_filter = MOUSE_FILTER_IGNORE; box = Rect2(0, 42 + GearPage.GAP, z.x, z.y - 42 - GearPage.GAP); foot = box.end.y - 140.0; var from := box.position.y + 14.0; var room_ := foot - 8.0 - from
+		# all six in one column leave you the most room. In a low window there are three on each side
+		var s := minf(floorf((room_ - 5 * 6.0) / 6.0), 74.0); var one := s >= 42.0; if not one: s = clampf(floorf((room_ - 16.0) / 3.0), 48.0, 74.0)
+		var step := s + minf(26.0, (room_ - s * (6 if one else 3)) / (5.0 if one else 2.0)); var list: Array = Armory.places if one else GearPage.LEFT + GearPage.RIGHT
+		for i in 6: var b := Spot.new(p, list[i]); add_child(b); b.position = Vector2(14.0 if one or i < 3 else z.x - 14.0 - s, from + (i if one else i % 3) * step).round(); b.size = Vector2(s, s); b.pressed.connect(p.look_at_place.bind(b.slot_, true)); spots[b.slot_] = b
+		var x := 14.0 + s + 12.0; niche = Rect2(x, box.position.y + 60.0, z.x - x - (12.0 if one else x), foot - box.position.y - 68.0)
 		var y := box.end.y - 44.0; var l := Kit.text(p.ui.best, 14, Pal.MUTED); add_child(l); l.position = Vector2(14, y + 6); var half := floorf((z.x - 28.0 - 74.0 - 6.0) / 2.0)
-		raid = _best(p.ui.best_raid, p.ui.best_raid_tip, Armory.RAID, Vector2(14 + 74.0, y), half); gold = _best(p.ui.best_town, p.ui.best_town_tip, Armory.TOWN, Vector2(14 + 80.0 + half, y), half)
+		raid = _best(p.ui.best_raid, p.ui.best_raid_tip, Armory.RAID, Vector2(14 + 74.0, y), half); gold = _best(p.ui.best_town, p.ui.best_town_tip, Armory.TOWN, Vector2(14 + 80.0 + half, y), half); tick = Tick.new(p); add_child(tick); tick.position = Vector2(z.x - tick.size.x, 7)
 	## You, once this is on the screen: a picture made before that has hard edges.
 	func _ready() -> void:
-		var from := box.position.y + 58.0; var h := foot - from - 4.0; var mid: float = size.x - 2.0 * (spots.helmet.size.x + 14.0); var k := minf(h / 42.0, mid / 20.0); var m: Dictionary = page.game.members()[0]; var w: float = mid + 190.0
-		var pic := Person.Portrait.new(Vector2(w, h), k, Vector2(w / 2.0, h - 15.0)); add_child(pic); move_child(pic, 0); pic.show_person(Person.new().setup(m.name, m.cloak, m.flame, 0, m.get("look", {})).armed()); pic.who.lamp.visible = false; pic.size = Vector2(w, h); pic.position = Vector2((size.x - w) / 2.0, from).round()
+		var h := niche.size.y + 4.0; var m: Dictionary = page.game.members()[0]; var arms: bool = m.role == 2; var k := minf((h - 12.0) / (38.0 if m.role == 1 else 35.0), niche.size.x / (26.5 if arms else 23.0)); var w := niche.size.x + 80.0        # a sword reaches further than a staff or a bow
+		pic = Person.Portrait.new(Vector2(w, h), k, Vector2(40.0 + niche.size.x * (0.38 if arms else 0.45), h - 9.0)); add_child(pic); move_child(pic, 0); pic.show_person(Person.new().setup(m.name, m.cloak, m.flame, 0, m.get("look", {})).armed()); pic.who.lamp.visible = false; if arms: pic.who.arm.rotation -= 0.36        # the whole blade is in the picture
+		pic.size = Vector2(w, h); pic.position = Vector2(niche.position.x - 40.0, niche.end.y - h).round()
+	## Show what an item looks like on you, or with {} only what you wear.
+	func try_on(x: Dictionary) -> void:
+		if x == trying: return
+		trying = x; _dress(); queue_redraw()
+	func _dress() -> void:
+		if pic == null: return
+		var g := page.arm.gear(); if not trying.is_empty(): g[trying.slot] = int(trying.tier)
+		if g != pic.who.gear(): pic.who.dress(g)
 	func _best(word: String, tip_: String, kind: String, at: Vector2, w: float) -> Button: var b := Kit.button(word, "soft", 14); b.tooltip_text = tip_; add_child(b); b.position = at; b.size = Vector2(w, 32); b.pressed.connect(page.wear_best.bind(kind)); return b
 	func refresh() -> void:
 		for s: String in spots: spots[s].refresh()
+		_dress(); tick.refresh()
 		var a := page.arm; for q: Array in [[raid, Armory.RAID], [gold, Armory.TOWN]]: var off := a.is_best(q[1]); if q[0].disabled != off: q[0].disabled = off; q[0].mouse_default_cursor_shape = CURSOR_ARROW if off else CURSOR_POINTING_HAND
 		var b := []; var all := {income = 0, quests = 0, clicks = 0}; for s: String in Armory.places: if a.worn[s] != "": for k in Armory.BONUS: all[k] += int(Armory.by_id[a.worn[s]][k])
 		for k in Armory.BONUS: if all[k] > 0: b.append(page.ui[k] % ("+%d%%" % all[k]))
@@ -130,16 +144,31 @@ class Doll extends Control:
 		sums = now_; bonus = t; queue_redraw()
 	func flash(s: String) -> void: if page.game.settings.motion: spots[s].lit = 1.0; spots[s].set_process(true)
 	func _draw() -> void:
-		var z := box.size; draw_string(Kit.serif(), Vector2(1, 31), page.ui.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Pal.CREAM); draw_style_box(PageBits.lit(0, 0), box); var m := Vector2(z.x / 2.0, (box.position.y + foot) / 2.0); var r := (foot - box.position.y) * 0.62
-		draw_texture_rect(Pal.glow_tex(), Rect2(m - Vector2(r, r), Vector2(r, r) * 2.0).intersection(box.grow(-2)), false, Color(0.45, 0.62, 1.0, 0.30)); _oval(Vector2(m.x, foot - 15.0), Vector2(56, 10), Color("0c1226", 0.85)); _oval(Vector2(m.x, foot - 17.0), Vector2(52, 8.6), Color("38477a"))
-		var me: Dictionary = page.game.members()[0]; var side: float = spots.helmet.size.x + 18.0; var wide_ := z.x - side * 2.0; draw_string(Kit.serif(), Vector2(side, box.position.y + 32.0), me.name, HORIZONTAL_ALIGNMENT_CENTER, wide_, 18, Pal.CREAM); draw_string(Kit.sans(), Vector2(side, box.position.y + 52.0), me.trade, HORIZONTAL_ALIGNMENT_CENTER, wide_, 14, Pal.MUTED)
+		var z := box.size; draw_string(Kit.serif(), Vector2(1, 31), page.ui.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Pal.CREAM); draw_style_box(PageBits.lit(0, 0), box)
+		draw_style_box(Kit.flat(Color("3f5a96"), 9, Color("6d86c4", 0.7)), niche); draw_texture_rect(Pal.glow_tex(), niche.grow(-1), false, Color(1.0, 0.96, 0.84, 0.75)); _oval(Vector2(niche.position.x + niche.size.x * (0.38 if page.game.me.role == 2 else 0.45), niche.end.y - 9.0), Vector2(minf(niche.size.x * 0.32, 70.0), 7), Color("22325f", 0.8))
+		var me: Dictionary = page.game.members()[0]; var side := niche.position.x; var wide_ := niche.size.x; var above: Array = [] if trying.is_empty() else Card._split(trying.name, 14, wide_); var c := Pal.MUTED if trying.is_empty() else Armory.tier_color(trying.tier).lerp(Pal.CREAM, 0.25)
+		if above.size() < 2: draw_string(Kit.serif(), Vector2(side, box.position.y + 32.0), me.name, HORIZONTAL_ALIGNMENT_CENTER, wide_, 18, Pal.CREAM); above = ["", me.trade if trying.is_empty() else trying.name]
+		for i in 2: draw_string(Kit.sans(), Vector2(side, box.position.y + 32.0 + 18.0 * i), above[i], HORIZONTAL_ALIGNMENT_CENTER, wide_, 14, c)
 		draw_line(Vector2(14, foot), Vector2(z.x - 14, foot), Pal.LINE, 1.0); var w := (z.x - 20.0) / 3.0; var names: Array = page.ui.bars
 		for i in 3:
 			var x := 10.0 + w * (i + 0.5); var s := "+%d" % maxi(0, sums[i]); var tw := Kit.sans(true).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; Kit.emblem(self, ["sword", "staff", "shield"][i], Vector2(x - tw / 2.0 - 4.0, foot + 22.0), 0.74, PageBits.GOLD); draw_string(Kit.sans(true), Vector2(x - tw / 2.0 + 13.0, foot + 30.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Pal.CREAM); draw_string(Kit.sans(), Vector2(x - w / 2.0, foot + 50.0), names[i], HORIZONTAL_ALIGNMENT_CENTER, w, 14, Pal.MUTED)
-		if bonus != "": draw_string(Kit.sans(true), Vector2(4, foot + 78.0), bonus, HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 14, ShopCard.GAIN)
+		if bonus != "": draw_string(Kit.sans(true), Vector2(4, foot + 78.0), bonus if Kit.sans(true).get_string_size(bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x < z.x - 8 else bonus.replace("  ·  ", "  "), HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 14, ShopCard.GAIN)
 	func _oval(m: Vector2, r: Vector2, c: Color) -> void:
 		var v := PackedVector2Array(); for i in 32: v.append(m + Vector2.from_angle(i * TAU / 32) * r)
 		draw_colored_polygon(v, c)
+
+
+## Whether your figure shows its helmet. It is only here while you wear one.
+class Tick extends Button:
+	var page: GearPage; var on := true
+	func _init(p: GearPage) -> void:
+		page = p; mouse_default_cursor_shape = CURSOR_POINTING_HAND; tooltip_text = p.ui.helmet_tip; size = Vector2(Kit.sans().get_string_size(p.ui.helmet, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 32.0, 28); visible = false; for n in ["normal", "hover", "pressed", "focus"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
+		for q: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: q.connect(queue_redraw)
+		pressed.connect(func() -> void: page.panels.wants.emit("sound", "tick"); page.arm.show_helmet(not page.arm.helmet); page.doll.refresh())
+	func refresh() -> void: visible = page.arm.worn_id("helmet") != ""; if on != page.arm.helmet: on = page.arm.helmet; queue_redraw()
+	func _draw() -> void:
+		var hot := is_hovered() or has_focus(true); draw_style_box(Kit.flat(Color("0d1427"), 4, Pal.CREAM if hot else Pal.MUTED), Rect2(4, 6, 16, 16)); if on: draw_polyline(PackedVector2Array([Vector2(7.5, 14), Vector2(11, 17.5), Vector2(17, 10)]), Pal.GOLD_L, 2.2, true)
+		draw_string(Kit.sans(), Vector2(26, 19), page.ui.helmet, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.CREAM if hot else Pal.MUTED)
 
 
 ## One place on you.
@@ -194,6 +223,8 @@ class Card extends Button:
 	func _init(p: GearPage, x: Dictionary) -> void:
 		page = p; item = x; name = "gear_" + str(x.id); set_process(false); for n in ["normal", "hover", "pressed", "focus"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
 		for q: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: q.connect(queue_redraw)
+		for q: Signal in [mouse_entered, focus_entered]: q.connect(func() -> void: page.doll.try_on(item))
+		for q: Signal in [mouse_exited, focus_exited]: q.connect(func() -> void: if page.doll.trying == item: page.doll.try_on({}))
 	func refresh() -> void:
 		var a := page.arm; var id: String = item.id; var w := a.worn_id(item.slot); up = a.better(id) or (a.owned(id) and w != "" and int(Armory.by_id[w].tier) < int(item.tier))
 		state = "worn" if w == id else "wear" if a.owned(id) else "drop" if int(item.boss) >= 0 else "need" if not a.has_materials(id) else "craft" if a.can_craft(id) else "wait"

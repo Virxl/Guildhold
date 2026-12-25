@@ -23,7 +23,27 @@ func fresh(many := 5) -> void:
 
 
 func _init() -> void:
-	basics(); raid_week(); tasks(); chest(); chat(); words_(); people_(); shop(); twice(); old_save(); broken(); link(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
+	basics(); raid_week(); tasks(); sizes(); chest(); chat(); words_(); people_(); shop(); twice(); old_save(); broken(); link(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
+
+
+## A clan task fits those who play: their own pace, nobody who is away, and no silly numbers.
+func sizes() -> void:
+	fresh(2); ask("p0", "profile", who_(0).merged({pace = {upgrade = 7, quest = 9}})); ask("p1", "profile", who_(1)); ok(server._goal_need("upgrade") == 17 and server._goal_need("quest") == 17, "seven, and the usual ten of an older game: %d" % server._goal_need("upgrade"))
+	ask("p1", "profile", who_(1).merged({pace = {upgrade = 1000000, quest = -5, click = "x", rubbish = 3}})); ok(server.members.p1.pace.upgrade == 40 and server.members.p1.pace.quest == 6 and server.members.p1.pace.click == 1000 and not server.members.p1.pace.has("rubbish"), "no silly numbers")
+	task(0, "upgrade", 160, "income"); ask("p0", "take"); ok(int(server.goals[0].need) == 45, "160 upgrades become what two can do: %s" % server.goals[0].need); ask("p1", "progress", {kind = "upgrade", n = 20}); ok(int(server.goals[0].need) == 45, "and stay that")
+	t += 7300.0; ask("p0", "take"); ok(server.here() == ["p0"] and int(server.goals[0].need) == 25 and server.goals[0].done == 0.0, "one has gone: seven are left of %s" % server.goals[0].need); ask("p1", "take"); ok(int(server.goals[0].need) == 25, "it does not grow again")
+	t += 90000.0; server.tick(t); ok(server.here().size() == 1 and server.goals.all(func(g: Dictionary) -> bool: return int(g.need) > GuildState.total(g.by) or g.done > 0.0), "nobody there: never finished by itself")
+	ok(GuildState._even(7) == 7 and GuildState._even(33) == 35 and GuildState._even(148) == 150 and GuildState._even(1740) == 1700, "easy to read"); ask("p0", "profile", who_(0)); ok(server.members.p0.pace.is_empty(), "an older game")
+	ask("p0", "profile", who_(0).merged({pace = {upgrade = 0}})); ask("p1", "profile", who_(1).merged({idle = true, pace = {upgrade = 30}})); ok(server.here() == ["p0"] and server.able("upgrade") == 0 and not server._fits("upgrade"), "nobody is asked for what they cannot do, and an open game without a player does not count")
+	ask("p1", "profile", who_(1)); ok(server.here().size() == 2, "back at it")
+	# a raid counts who plays, a class holds for the whole raid, and nobody comes back with new attacks
+	fresh(4); server.won["0"] = 1; t += 400000.0; for x in ["p0", "p1", "p2"]: ask(x, "profile", who_(int(x[1])))
+	ok(server.recent(t) == 3 and ask("p0", "start", {n = 0}).ok and server.raid.size == 3, "one of four has stopped playing: %s" % server.raid.get("size"))
+	ok(ask("p0", "supply", {b = 0}).n == 2, "two of your own"); ask("p0", "profile", who_(0).merged({role = 1}, true)); ok(server.members.p0.role == 1 and ask("p0", "supply", {b = 1}).n == 1 and ask("p0", "supply", {b = 0}).n == 2, "changing class does not double another supply")
+	server.raid.need = 1; server._gathered(t); for b in 3: server.raid.parts[b]["p1"] = 1
+	server._gathered(t); for i in 10: ask("p2", "hit", {gear = [1, 1, 1]})
+	ok(server.hits("p2", t) < 1.0, "ten attacks"); ask("p2", "leave"); ask("p2", "join", who_(2)); ok(server.hits("p2", t) < 1.0, "no new ones for leaving and joining: %s" % server.hits("p2", t)); t += 1300.0; ok(int(server.hits("p2", t)) == 2, "they come back in time")
+	ask("p0", "stop"); ok(not server.raid_won(), "called off is not won")
 
 
 func basics() -> void:
@@ -93,7 +113,8 @@ func tasks() -> void:
 	ok(server.bonus_income(t) == 0.0, "none"); task(0, "quest", 1, "income"); ask("p3", "progress", {kind = "quest", n = 1}); ok(is_equal_approx(server.bonus_income(t), 0.1) and is_equal_approx(server.bonus_income(t + 3599.0), 0.1) and server.bonus_income(t + 3601.0) == 0.0, "10% for an hour"); for i in 9: task(0, "quest", 1, "income"); ask("p3", "progress", {kind = "quest", n = 1})
 	ok(server.bonus_income(t + 4 * 3600.0 - 1.0) > 0.0 and server.bonus_income(t + 4 * 3600.0 + 1.0) == 0.0, "four hours at most")
 	# an old one does not stand in the way for ever, and nobody waits for those who have left
-	task(1, "upgrade", 100, "income"); ask("p1", "progress", {kind = "upgrade", n = 50}); server.goals[1].at = t - 172801.0; ask("p1", "take"); ok(server.goals[1].kind != "upgrade" and int(server.goals[1].by.p1) > 0, "after two days another takes its place"); task(1, "quest", 40, "income"); ask("p4", "leave"); ask("p3", "leave"); ok(int(server.goals[1].need) == 24, "three have less to do: %s" % server.goals[1].need)
+	for x: String in server.members: server.members[x].seen = t
+	task(1, "upgrade", 45, "income"); ask("p1", "progress", {kind = "upgrade", n = 20}); server.goals[1].at = t - 172801.0; ask("p1", "take"); ok(server.goals[1].kind != "upgrade" and int(server.goals[1].by.p1) > 0, "after two days another takes its place"); task(1, "quest", 40, "income"); ask("p4", "leave"); ask("p3", "leave"); ok(int(server.goals[1].need) == 25, "three have less to do: %s" % server.goals[1].need)
 
 
 func chest() -> void:

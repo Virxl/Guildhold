@@ -27,7 +27,7 @@ func raid_points(_bar: int) -> int: return 0
 # ---- what happens. All are called after the fact.
 ## Time has passed, up to a week at once. here is false for time spent away.
 func passed(_seconds: float, _here: bool) -> void: pass
-func bought(_k: int, _n: int) -> void: pass
+func bought(_k: int, _n: int) -> void: pass        # _k is the business, or -1 for the Lockpick and Lucky clicks
 func shifts(_count: int) -> void: pass
 func rebuilt() -> void: pass
 ## Training for the raids was bought: many levels of bar 0 guns, 1 tools or 2 horses.

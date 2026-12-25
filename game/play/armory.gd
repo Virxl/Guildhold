@@ -25,6 +25,7 @@ var worn := {}                           # place: id
 var have := {}                           # material: how many
 var found := {}                          # material: true, once you have had one
 var wins: Array[int] = []                # how often you had a part in beating each boss since there is equipment
+var helmet := true                       # whether your figure shows its helmet
 var dry: Array[int] = []                 # and how often in a row it dropped neither ring nor amulet
 var far := 0                             # the furthest business there has been. It decides what quests bring
 var rng := RandomNumberGenerator.new()
@@ -48,6 +49,11 @@ static func _make() -> Array:
 			out.append(x)
 	return out
 static func tier_color(tier: int) -> Color: return Color(str(data.tiers[clampi(tier, 1, data.tiers.size()) - 1].color))
+## Everybody has the same eight weapons, but a Ranger is given them as bows and a Mage as staves: in name and in the pictures.
+static func suit(role: int) -> void:
+	if role == GearIcon.role: return
+	GearIcon.role = role; for l: Dictionary in data.lines:
+		if l.has("by_class"): for x: Dictionary in all: if x.slot == l.slot: var t: String = data.tiers[int(x.tier) - 1].name; x.name = l.names.get(str(int(x.tier)), str(l.name) % t) if role == 2 else l.by_class[role][1] if int(x.tier) == 1 else str(l.by_class[role][0]) % t
 ## The name of an item or a material.
 static func name_of(id_: String) -> String: return by_id[id_].name if by_id.has(id_) else mats[id_].name if mats.has(id_) else ""
 static func bosses() -> int: return GuildState.bosses()
@@ -59,11 +65,11 @@ static func in_place(slot: String, kind := "") -> Array: return all.filter(func(
 func id() -> String: return "armory"
 func _init() -> void: rng.randomize()
 func reset() -> void:
-	own.clear(); worn.clear(); have.clear(); found.clear(); far = 0; wins.resize(bosses()); wins.fill(0); dry.resize(bosses()); dry.fill(0)
+	own.clear(); worn.clear(); have.clear(); found.clear(); far = 0; wins.resize(bosses()); wins.fill(0); dry.resize(bosses()); dry.fill(0); helmet = true
 	for s: String in places: worn[s] = ""
 	for m: String in mats: have[m] = 0
 	_add_up()
-func to_dict() -> Dictionary: return {own = own.keys(), worn = worn, have = have, found = found.keys(), wins = wins, dry = dry, far = far}
+func to_dict() -> Dictionary: return {own = own.keys(), worn = worn, have = have, found = found.keys(), wins = wins, dry = dry, far = far, helmet = helmet}
 func from_dict(d: Dictionary) -> void:
 	reset(); far = clampi(int(Game._n(d, "far", 0.0)), 0, Rules.STATIONS - 1)
 	if d.get("own") is Array: for x: Variant in d.own: if x is String and by_id.has(x): own[x] = true
@@ -71,7 +77,7 @@ func from_dict(d: Dictionary) -> void:
 	if d.get("have") is Dictionary: for m: String in mats: have[m] = int(clampf(Game._n(d.have, m, 0.0), 0.0, float(MOST))); if have[m] > 0: found[m] = true
 	if d.get("worn") is Dictionary: for s: String in places: var x: Variant = d.worn.get(s); if x is String and own.has(x) and by_id[x].slot == s: worn[s] = x
 	for q: Array in [["wins", wins], ["dry", dry]]: if d.get(q[0]) is Array: for i in mini(bosses(), d[q[0]].size()): q[1][i] = int(clampf(Raid._num(d[q[0]][i]), 0.0, float(MOST)))
-	_reach(); _add_up()
+	helmet = d.helmet if d.get("helmet") is bool else true; _reach(); _add_up()
 
 
 # ---- for the other parts of the game
@@ -101,7 +107,7 @@ func _add_up() -> void:
 
 func wear(id_: String) -> bool:
 	if not own.has(id_) or worn[by_id[id_].slot] == id_: return false
-	worn[by_id[id_].slot] = id_; _add_up(); game.boosts(); return true
+	worn[by_id[id_].slot] = id_; _add_up(); game.boosts(); Outfit.tell(gear()); return true
 ## Whether it would replace what you wear without a doubt: the place is empty, or it is the same kind and a higher tier.
 func better(id_: String) -> bool: var x: Dictionary = by_id[id_]; var w: String = worn[x.slot]; return w == "" or (by_id[w].kind == x.kind and by_id[w].tier < x.tier)
 ## The best you own for each place. kind says what the ring and the amulet are for; without one of that kind the other has to do.
@@ -114,7 +120,13 @@ func best(kind: String) -> Dictionary:
 func is_best(kind: String) -> bool: return best(kind) == worn
 func wear_best(kind := RAID) -> bool:
 	if is_best(kind): return false
-	worn = best(kind); _add_up(); game.boosts(); return true
+	worn = best(kind); _add_up(); game.boosts(); Outfit.tell(gear()); return true
+## What your own figure wears: {place: tier}, 0 for nothing. A helmet you do not want to see is left out. This is only for drawing and is never sent to the clan.
+func gear() -> Dictionary:
+	suit(clampi(int(game.me.role), 0, 2)); var out := {}; for s: String in places: out[s] = int(by_id[worn[s]].tier) if worn[s] != "" else 0
+	if not helmet: out.helmet = 0
+	return out
+func show_helmet(on: bool) -> void: helmet = on; Outfit.tell(gear())
 ## What changes if you wear it now: {points = [attack, magic, defense], income, quests, clicks}, each more or less than with what you wear.
 func change(id_: String) -> Dictionary:
 	var x: Dictionary = by_id[id_]; var w: String = worn[x.slot]; var y: Dictionary = by_id.get(w, {}); var out := {points = [0, 0, 0]}

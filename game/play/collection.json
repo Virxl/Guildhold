@@ -1,6 +1,6 @@
 {
 	"about": "The collection log. one_in: how rare a find is, for one quest or one click on the chest. sure: a find that has not turned up after this many times one_in comes for certain. levels, hall_levels, guild_levels, wins: what the town and guild pages ask for. Rewards: title is shown under your name; income, quests, clicks, learn and price are percent, raid is points for each of the three raid strengths. All income together is +100%. milestones: share is the part of the whole log, from 0 to 1.",
-	"numbers": {"sure": 2, "boss_tier": 3, "levels": [25, 100], "hall_levels": [5, 10], "guild_levels": [5, 10, 15, 20, 25], "wins": [10, 25, 50, 100]},
+	"numbers": {"sure": 2, "boss_tier": 3, "levels": [[10, 20], [25, 12], [60, 5]], "hall_levels": [5, 8], "guild_levels": [5, 10, 15, 20, 25], "wins": [5, 10, 20, 30]},
 	"groups": [{"id": "bosses", "name": "Bosses"}, {"id": "gear", "name": "Gear"}, {"id": "other", "name": "Other"}],
 	"finds": {
 		"quest": [
@@ -52,8 +52,9 @@
 		"jewelry": {"title": "Jeweler", "income": 10},
 		"quest": {"title": "Explorer", "quests": 25},
 		"chest": {"title": "Treasure hunter", "clicks": 30},
+		"open10": {"title": "Shopkeeper", "income": 5},
 		"open25": {"title": "Merchant", "income": 5},
-		"open100": {"title": "Master merchant", "price": 10},
+		"open60": {"title": "Master merchant", "price": 10},
 		"hall": {"title": "Builder", "income": 10},
 		"guild": {"title": "Clan hero", "learn": 25, "income": 5}
 	},
@@ -72,7 +73,7 @@
 	},
 	"about_set": {
 		"boss": "Beat this boss in raids to get everything it drops.", "tier": "Craft every piece on the Equipment page.", "tier_boss": "Craft every piece on the Equipment page. You need materials from raid bosses.", "jewelry": "Rare drops from raid bosses.",
-		"quest": "Every quest you do can bring one of these.", "chest": "Every click on the treasure chest can bring one of these.", "open": "Get every business to level %d. Prestige does not undo this.", "hall": "Donate to the clan hall to raise its buildings.", "guild": "Win raids and raise your clan's level."
+		"quest": "Every quest you do can bring one of these.", "chest": "Every click on the treasure chest can bring one of these.", "open": "Get every business to level %d. Prestige does not undo this.", "open_first": "Get the first %d businesses to level %d. Prestige does not undo this.", "hall": "Donate to the clan hall to raise its buildings.", "guild": "Win raids and raise your clan's level."
 	},
 	"short": {
 		"beat": "Not beaten yet", "beat_one": "Beaten once", "beat_many": "Beaten %d times", "mat": "Raid drop", "craft": "Craft it", "drop": "Rare raid drop", "quest": "1 in %s quests", "chest": "1 in %s clicks", "at": "Level %d of %d", "wins": "%d of %d", "found": "Found", "reached": "Reached", "owned": "Collected", "times": "Found %d times"

@@ -35,7 +35,7 @@ func _top(title: String, sub := "") -> void:
 	var h := Kit.row(16); h.custom_minimum_size.y = HEAD; add_child(h); var t := Kit.text(title, 26, Pal.CREAM, "serif"); t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t)
 	if sub != "": var s := RaidBits.grow(RaidBits.short(Kit.text(sub, 15, Pal.MUTED))); s.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(s)
 	else: h.add_child(Kit.push())
-	if raid.phase() in ["prepare", "fight"] and raid.state().officer(raid.guild().link.me): h.add_child(Off.new(func() -> void: panels.wants.emit("guild", ["stop", {}]); panels.refresh()))
+	if raid.phase() in ["prepare", "fight"] and raid.state().officer(raid.guild().link.me): h.add_child(Off.new(raid, func() -> void: panels.wants.emit("guild", ["stop", {}]); panels.refresh()))
 	if panels.fixed == Vector2.ZERO: var x := Kit.Icon.new("close", "Close"); x.pressed.connect(panels.shut); h.add_child(x)
 
 
@@ -50,10 +50,11 @@ func _none(left: Vector2) -> void:
 
 ## Ends the raid, but only when you say so twice.
 class Off extends HBoxContainer:
-	var act: Callable
-	func _init(f: Callable) -> void: act = f; add_theme_constant_override("separation", 8); _ask(false)
+	var act: Callable; var raid: Raid
+	func _init(r: Raid, f: Callable) -> void: act = f; raid = r; add_theme_constant_override("separation", 8); _ask(false)
 	func _ask(sure: bool) -> void:
 		var u: Dictionary = GuildState.data.raid; for c in get_children(): remove_child(c); c.queue_free()
 		if not sure: var b := _one(u.stop, "quiet"); b.tooltip_text = u.stop_tip; b.pressed.connect(_ask.bind(true)); return
-		var l := Kit.text(u.stop_sure, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.tooltip_text = u.stop_tip; add_child(l); _one(u.stop, "soft").pressed.connect(act); _one(u.stop_keep, "soft").pressed.connect(_ask.bind(false))
+		var g := raid.state(); var now := raid.guild().now(); var after: String = u.stop_again if int(g.raid.quarters) == 0 else u.stop_wait % Perks.about(GuildState.week_start(maxi(GuildState.week_of(now), g.raid_week) + 1) - now)
+		var l := Kit.text(u.stop_sure + "  " + after, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.tooltip_text = u.stop_tip; add_child(l); _one(u.stop, "soft").pressed.connect(act); _one(u.stop_keep, "soft").pressed.connect(_ask.bind(false))
 	func _one(s: String, kind: String) -> Button: var b := Kit.button(s, kind, 14); b.size_flags_vertical = SIZE_SHRINK_CENTER; add_child(b); return b

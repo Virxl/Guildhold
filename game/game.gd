@@ -29,11 +29,11 @@ var me := {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat 
 var made := false                   # you have made yourself
 var shifts_worked := 0
 var met: Array[String] = []         # the steps of the first hours you have done
-var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, folded = false, strip = false, full = false, win_fps = 60, win_w = 0, win_h = 0, maxed = false, volume = 100, music_vol = 100, sound_vol = 100, mute = false, click_sound = true, hush = true, ui = 1, shake = true, floats = true, notes = true, short = true}
+var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, folded = false, strip = false, full = false, win_fps = 60, win_w = 0, win_h = 0, maxed = false, volume = 100, music_vol = 100, sound_vol = 100, mute = false, click_sound = true, hush = true, ui = 1, shake = true, floats = true, notes = true, short = true, daytime = true, weather = true}
 
 
 # what sits on top of the yard: see play/feature.gd
-const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks", "hall", "guild", "armory", "collection"]
+const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks", "hall", "guild", "armory", "collection", "pets"]
 var features: Array[Feature] = []
 
 
@@ -80,6 +80,7 @@ func prestige_gain() -> Dictionary:
 	return {times = pow(Rules.PRESTIGE_TIMES, steps), points = steps * int(p.data.points), rank = to, unlock = str(p.data.ranks[to - 1].unlock)}
 func prestige() -> bool:
 	if not can_prestige(): return false
+	(feature("guild") as Guild).collect()        # what waits is paid at the income it was earned with
 	var to: int = prestige_gain().rank; (feature("perks") as Perks).apply(rules, to); rules.prestige(to)
 	for f in features: f.rebuilt()
 	boosts(); return true
@@ -130,7 +131,7 @@ func start() -> void:
 
 ## You, and then the others of your clan, ready for Kit.Face and Person. Real players only.
 func members() -> Array:
-	var out: Array = [{name = me.name if me.name != "" else "You", id = "", trade = role_name(me.role) if made else "", role = me.role, you = true, cloak = Pal.CLOAKS[me.cloak], flame = Pal.FLAMES[me.flame], look = {skin = me.skin, hair = me.hair, tint = me.tint, hat = me.hat, beard = me.beard, role = me.role}}]
+	var out: Array = [{name = me.name if me.name != "" else "You", id = "", trade = role_name(me.role) if made else "", role = me.role, you = true, cloak = Pal.CLOAKS[me.cloak], flame = Pal.FLAMES[me.flame], look = {skin = me.skin, hair = me.hair, tint = me.tint, hat = me.hat, beard = me.beard, role = me.role, gear = (feature("armory") as Armory).gear()}}]        # gear is for drawing you, and stays here
 	var guild := feature("guild") as Guild; if guild == null or not guild.has(): return out
 	var all: Dictionary = guild.state().members
 	for id: String in all: if id != guild.link.me: out.append(person(id, all[id]))
@@ -200,12 +201,13 @@ func levels() -> int:
 
 
 ## Quests come once the town has begun to grow, and a clan a little later.
-const QUESTS_FROM := 5
-const CLAN_FROM := 11
+const QUESTS_FROM := 8
+const CLAN_FROM := 15
+var greeting := false                # the window that says what happened while you were away is open: nothing is collected behind it
 func grown(n: int) -> bool: return upgrades() >= n or "grown" in met or road.size() > 0 or rules.begun_again() or rules.best >= 4
 func quests_open() -> bool: return grown(QUESTS_FROM)
-## Levels bought.
-func upgrades() -> int: return levels() - (Rules.STATIONS - Array(rules.lv).count(0))
+## Everything you have bought on the page Upgrades: new businesses, their levels, the Lockpick and Lucky clicks.
+func upgrades() -> int: return levels() - 1 + _crowbar() + (feature("clicks") as Clicks).level("luck")
 
 
 func _crowbar() -> int: return (feature("clicks") as Clicks).level("crowbar")
@@ -234,16 +236,20 @@ func goal_done(id: String) -> bool:
 func goal_open(id: String) -> bool:
 	match id:
 		"shift": return rules.charges >= 1.0 and quests_open()
-		"guild", "raid", "supply", "fight": return feature("raid").open()
+		"guild": return feature("raid").open()
+		"raid": var raid: Raid = feature("raid"); return raid.due() and raid.state().officer(raid.guild().link.me)        # nobody is told to start what they may not start
+		"supply": return (feature("raid") as Raid).phase() == "prepare"
+		"fight": return (feature("raid") as Raid).phase() == "fight"
 	return true
 
 
 ## What to do about it, in words that follow what you have done so far.
+func goal_title(g: Dictionary) -> String: return str(g.title).replace("{boss}", week_info((feature("raid") as Raid).target()).tower)
 func goal_help(g: Dictionary) -> String:
 	match g.id:
 		"stone": return Hud.words.goals.stone % mini(clicks, 10)
 		"pick": var c: Clicks = feature("clicks"); if not c.can_buy("crowbar"): return Hud.words.goals.pick % Kit.cost(c.price("crowbar"))
-	return g.help
+	return str(g.help).replace("{boss}", week_info((feature("raid") as Raid).target()).tower)
 
 
 ## Today, counted in local days.
@@ -371,7 +377,7 @@ func load_save() -> bool:
 		var play: Dictionary = d.play if d.get("play") is Dictionary else {}
 		for f in features: f.from_dict(play[f.id()] if play.get(f.id()) is Dictionary else {})
 		(feature("crew") as Crew).adopt(play.crew if play.get("crew") is Dictionary else {}, clampi(int(_n(d, "crew", 0.0 if play.has("crew") else 11.0)), 0, 11))
-		(feature("guild") as Guild).adopt((feature("hall") as Hall).old, (feature("raid") as Raid).old_stars)
+		if not play.get("guild") is Dictionary: (feature("guild") as Guild).adopt((feature("hall") as Hall).old, (feature("raid") as Raid).old_stars)
 		boosts(); loaded = true; return true
 	return false
 

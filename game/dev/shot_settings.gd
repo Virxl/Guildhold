@@ -5,4 +5,4 @@ func snap(n: String) -> void: await wait(0.8); await RenderingServer.frame_post_
 func _ready() -> void:
 	(load("res://main.gd") as GDScript).set("inside", true); var main: Node = load("res://main.tscn").instantiate(); add_child(main); await wait(1.0); main.game.made = true; main.game.me.name = "Wren"
 	main._toggle("settings"); for k: String in Panels.PARTS: main.panels.part = k; main.panels.open("settings"); await snap("settings_" + k)
-	 main.panels.open("credits"); await snap("credits"); get_tree().quit()
+	main.panels.open("credits"); await snap("credits"); get_tree().quit()

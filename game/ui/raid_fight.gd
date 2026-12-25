@@ -1,13 +1,13 @@
 class_name RaidFight extends VBoxContainer
 ## The fight: the boss with the health everybody attacks, the big button, what your damage is made of, and who did how much.
 
-var raid: Raid; var panels: Panels; var hero: RaidBits.Hero; var health: RaidBits.Health; var hit: RaidBits.Hit; var pips: RaidBits.Pips; var left: Label; var next: Label; var go_on: Label; var sum: Label; var parts: Array = []; var links: Array[Button] = []; var ranks: Array = []; var none: Label; var u: Dictionary = GuildState.data.raid; var small := false; var waits := 0.0
+var raid: Raid; var panels: Panels; var hero: RaidBits.Hero; var health: RaidBits.Health; var hit: RaidBits.Hit; var pips: RaidBits.Pips; var left: Label; var next: Label; var go_on: Label; var sum: Label; var parts: Array = []; var links: Array[Button] = []; var ranks: Array = []; var none: Label; var u: Dictionary = GuildState.data.raid; var small := false; var waits := 0.0; var shown_ := 0
 const NOISE: Array[String] = ["arrow", "spell", "strike"]
 
 
 func _init(r: Raid, p: Panels, room: Vector2, less: bool, fresh: bool) -> void:
 	raid = r; panels = p; small = less; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); var n := raid.target(); var low := clampf(floorf(room.y * 0.34), 168.0 if small else 214.0, 270.0); var bar := 28.0 if not small else 24.0
-	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, room.y - low - gap), 0.0, bar + 40.0, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); hero.plate(); hero.pic.wild = true; hero.pic.put(1.0); hero.mouse_filter = MOUSE_FILTER_STOP; hero.gui_input.connect(_on_boss)
+	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, room.y - low - gap), 0.0, bar + 40.0, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); hero.plate(); hero.pic.wild = true; hero.pic.steady = not raid.game.settings.shake; hero.pic.put(1.0); hero.mouse_filter = MOUSE_FILTER_STOP; hero.gui_input.connect(_on_boss)
 	health = RaidBits.Health.new(bar); health.moves = raid.game.settings.motion; hero.band.add_child(health); health.set_anchors_and_offsets_preset(PRESET_TOP_WIDE); health.offset_top = 6; health.offset_bottom = 6 + health.custom_minimum_size.y
 	var h := Kit.row(gap); h.custom_minimum_size.y = low; add_child(h); _attack(h); _damage(h, n); if raid.state().members.size() > 1: _ranks(h, low)
 	_live(true); panels.live.append(_live); if fresh: _begin()
@@ -30,7 +30,9 @@ func _strike() -> void:
 	var lucky := dealt > usual * 1.5; panels.wants.emit("sound", NOISE[raid.game.me.role]); if lucky: panels.wants.emit("sound", "roar")
 	hero.pic.weaken(1.0 - g.raid.hp / most); hero.pic.strike(lucky, _shown.bind(dealt, lucky)); panels.refresh()
 	for i in range(quarters, int(g.raid.quarters)): panels.wants.emit("sound", "coin"); hero.pop(u.quarter % [75 - 25 * i, Kit.cash(raid.pay(int(g.raid.n)) * float(GuildState.num.quarter))], Vector2(hero.size.x * (0.75 - 0.25 * i), hero.size.y - 120.0), 24, RaidBits.GOLD)
-func _shown(dealt: float, lucky: bool) -> void: var at := hero.pic.heart() + Vector2(randf_range(-46, 46), randf_range(-54, -24)); hero.pop(Kit.num(dealt), at, 52 if lucky else 32, Pal.EMBER if lucky else Pal.CREAM, "bold", u.critical if lucky else "")
+## The number rises before its face, each one a little beside the last, so that quick attacks can still be read.
+func _shown(dealt: float, lucky: bool) -> void:
+	shown_ += 1; if raid.game.settings.floats: hero.pop(Kit.num(dealt), hero.pic.beside() + Vector2([0, -52, -20][shown_ % 3], [0, 14, 34][shown_ % 3]) * (1.0 if not small else 0.7), (62 if lucky else 42) - (10 if small else 0), Pal.EMBER if lucky else Pal.CREAM, "bold", u.critical if lucky else "")
 
 
 # ---- what your damage is made of
