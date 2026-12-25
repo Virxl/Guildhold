@@ -113,6 +113,7 @@ func _ready() -> void:
 	game.start(); if fresh and "--strip" in args: game.settings.strip = true
 	if not inside and game.loaded and not game.made: game.settings.strip = false        # somebody from before: ask who they are first
 	sound = Sound.new(); add_child(sound); sound.setup(game, "--offscreen" in args); big = not game.settings.strip; _window(); _build(); _apply(); arrived = _due(); if big: get_window().size_changed.connect(_sized); vista.set_road(game.road.size())
+	Updater.begin(get_tree(), game.settings.updates); if Updater.one and not Updater.one.changed.is_connected(_update): Updater.one.changed.connect(_update)
 	if big and not inside: _front(); return
 	inside = true; if big: _layout(); _icons()
 	_people(); world.set_yard(_owned(), true, game.rules.lv); _week()
@@ -120,6 +121,11 @@ func _ready() -> void:
 
 
 func _hear(k: String) -> void: sound.cue(k)
+
+
+## A new version is here while somebody plays: it waits until the game is closed.
+func _update() -> void:
+	if inside and Updater.one.state == Updater.READY: note("level", Hud.words.update.note % Updater.one.version, Hud.words.update.note_line)
 
 
 ## You, and whoever else is in your clan.
@@ -140,7 +146,7 @@ func _front() -> void:
 	hud.visible = false; var n := game.week_n if game.made else 0; var w := game.week_info(n); world.set_week(w, n, 1.0, 10); vista.show_lit(true, w, n, 10); vista.set_road(maxi(game.road.size(), 7) if game.made else 9)
 	if game.made: _people(); world.set_yard(_owned(), true, game.rules.lv)
 	else: world.set_yard(9, true); world.set_people([])
-	front = Start.new(); add_child(front); front.size = size; front.setup(game, Game.characters(base, game.content)); front.chosen.connect(_chosen); front.darkness.connect(func() -> void: vista.go_dark(); sound.title(false); sound.rest += 60.0; sound.say("dark")); front.open("title"); _apply(); sound.title(true)
+	front = Start.new(); add_child(front); front.size = size; front.setup(game, Game.characters(base, game.content)); front.chosen.connect(_chosen); front.darkness.connect(func() -> void: vista.go_dark(); sound.title(false); sound.rest += 60.0; sound.say("dark")); front.open("title"); _apply(); sound.title(true); if Updater.one: var up := UpdateCard.new(); front.add_child(up); up.setup(front)
 
 
 func _chosen(what: String, who: Dictionary) -> void:
@@ -879,6 +885,7 @@ func _do(what: String, arg: Variant) -> void:
 			if arg[0] in ["size", "strip"]:
 				if arg[1] != had and not _resize(): game.settings[arg[0]] = had
 				return
+			if arg[0] == "updates" and arg[1] and Updater.one: Updater.one.look()
 			sound.levels(); sound.say("tick"); if big and arg[0] == "ui": _measure()
 			if big and arg[0] != "full": _apply()
 			else: _window(); _apply()
@@ -1006,4 +1013,5 @@ var asked := false
 func _quit() -> void:
 	if game and not front and (inside or not big) and not game.save() and not asked: asked = true; OS.alert(game.first.ui.not_saved, NAME); return        # a second try closes all the same
 	if game and not front: (game.feature("guild") as Guild).link.close()
+	if Updater.one and game and game.settings.updates: Updater.one.swap()
 	get_tree().quit()

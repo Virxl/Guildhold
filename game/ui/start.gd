@@ -65,7 +65,7 @@ func _title() -> void:
 	var n := here.size() + int(here.size() < cast.size()); var left := (1280.0 - n * CARD.x - (n - 1) * 24.0) / 2; var first_: Button
 	if here.size() < cast.size(): first_ = _new_card(left); left += CARD.x + 24
 	for k in here.size(): var b := _card(here[k], left); left += CARD.x + 24; if k == 0: first_ = b
-	var q := Kit.button(words.title.quit, "soft", 15); q.pressed.connect(func() -> void: chosen.emit("quit", {})); _at(q, 590, 632, 100, 38); first_.grab_focus.call_deferred()
+	var q := Kit.button(words.title.quit, "soft", 15); q.pressed.connect(func() -> void: chosen.emit("quit", {})); _at(q, 590, 632, 100, 38); var ver := Kit.text((Hud.words.update.done if Updater.just_done() else Hud.words.update.here) % Updater.now_(), 14, Pal.GOOD if Updater.just_done() else Pal.MUTED); ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(ver, 440, 682, 400, 22); first_.grab_focus.call_deferred()
 
 
 ## A panel that can be clicked anywhere; the button on it does the same.

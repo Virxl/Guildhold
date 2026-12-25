@@ -192,12 +192,18 @@ func _set_game(a: Control, b: Control, w: Dictionary) -> void:
 	if link is OnlineGuild and OnlineGuild.address != "":
 		var on := Kit.text("", 15); v.add_child(on); var put := func() -> void: GuildBits.say(on, w.linked if link.online() else str(GuildState.data.why.get((link as OnlineGuild).why, w.unlinked))); on.add_theme_color_override("font_color", Pal.GOOD if link.online() else GuildBits.BAD)
 		put.call(); live.append(put)
+	_yes(v, Hud.words.update.auto, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var tell := func() -> void: GuildBits.say(up, _update_line())
+	tell.call(); live.append(tell)
 	if not OS.is_debug_build(): return
 	var grid := GridContainer.new(); grid.columns = 2; _group(b, w.tools).add_child(grid)
 	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Raid: next step", "ready", null]]: var o := _do_it(q[0], q[1], q[2]); o.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(o)
 
 
 func _side(row: Control) -> VBoxContainer: var v := Kit.col(14); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.custom_minimum_size.x = 380; row.add_child(v); return v
+func _update_line() -> String:
+	var u: Dictionary = Hud.words.update; var o := Updater.one; if not game.settings.updates: return u.off
+	if o == null or o.state == Updater.OFF: return ""
+	return [u.off, u.looking, u.newest, u.getting % o.version, u.ready % o.version, u.can_not % o.version, u.failed][o.state]
 func _do_it(word: String, what: String, arg: Variant) -> Button: var b := Kit.button(word, "soft", 14); b.custom_minimum_size.y = 38; b.pressed.connect(func() -> void: wants.emit(what, arg)); return b
 func _group(col: Control, name_: String) -> VBoxContainer: var v := Kit.col(10); v.add_child(Kit.text(name_, 19, Pal.CREAM, "serif")); col.add_child(PageBits.box(v, 18, 14)); return v
 func _yes(box: Control, name_: String, key: String) -> void: _pick(box, name_, ["Off", "On"], int(game.settings[key]), key, [false, true])

@@ -14,7 +14,9 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 
 It needs 64-bit Windows 10 or 11.
 
-## What is in version 0.12
+From version 0.13 on, the game updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game.
+
+## What is in version 0.13
 
 - **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan.
 - **A town that grows.** Twenty businesses, each with four looks that you reach by levelling it. Day turns to night, and sometimes it rains or snows.

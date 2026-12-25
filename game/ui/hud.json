@@ -106,6 +106,7 @@
 		"income": "income for good",
 		"exp": "prestige points"
 	},
+	"update": {"title": "Updating Guildhold", "version": "Version %s", "loading": "Version %s: %d of %d MB", "how": "The game restarts by itself when it is done. If you play now, the update will be installed when you close the game.", "play": "Play now", "restart": "Restarting...", "out": "A new version is out", "stuck": "Guildhold can't update itself in this folder. Download the new version, or move the game to a folder of your own, such as Documents.", "not_now": "Not now", "get": "Download", "note": "Version %s is ready", "note_line": "It will be installed when you close the game.", "done": "Updated to version %s", "here": "Version %s", "auto": "Update automatically", "off": "Updates are off", "looking": "Looking for updates...", "newest": "You have the latest version", "getting": "Downloading version %s", "ready": "Version %s will be installed when you close the game", "failed": "Couldn't check for updates", "can_not": "Version %s is out, but can't be installed in this folder"},
 	"settings": {
 		"sound": "Sound",
 		"display": "Display",
