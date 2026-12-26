@@ -32,6 +32,6 @@ func _init() -> void:
 	# the first boss does not pay a whole rank, however late it is beaten
 	g = play("active", "no", 60).g; var raid: Raid = g.feature("raid"); g.rules.lv[0] = 200; g.rules.lv[1] = 200; g.boosts(); g.rules.rate(); ok(g.rules.rate() > 1e5 and raid.pay(0) * 1.75 < Rules.RANK_GOLD[0] * 0.05, "the first boss pays %s at %s a second" % [Game.fmt(raid.pay(0)), Game.fmt(g.rules.rate())])
 	# feedback says the version and the system, and nothing about whoever sends it
-	var url := Panels.feedback_url().uri_decode(); ok(url.begins_with("https://github.com/Virxl/Guildhold/issues/new?title=") and url.contains(str(ProjectSettings.get_setting("application/config/version"))) and url.contains(OS.get_name()), "feedback: " + url)
+	var url := Panels.feedback_url().uri_decode(); ok(url.begins_with("https://github.com/Virxl/Guildmoor/issues/new?title=") and url.contains(str(ProjectSettings.get_setting("application/config/version"))) and url.contains(OS.get_name()), "feedback: " + url)
 	for x: String in [OS.get_environment("USERNAME"), OS.get_environment("COMPUTERNAME"), OS.get_user_data_dir(), "Wren"]: ok(x == "" or not url.contains(x), "nothing personal in it")
 	print("RESULT %d checks, %d failed" % [n, bad]); quit()

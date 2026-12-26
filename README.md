@@ -1,6 +1,6 @@
-# Guildhold
+# Guildmoor
 
-A fantasy idle game built around guilds. Rebuild a town, join or create a guild, and work together toward a big raid boss every week.
+A fantasy idle game built around guilds. Rebuild a town, join or create a guild, and work together toward a big raid boss every week. Until version 0.19 the game was called Guildhold.
 
 ![The town and the upgrades](docs/hideout.png)
 
@@ -14,13 +14,13 @@ A fantasy idle game built around guilds. Rebuild a town, join or create a guild,
 
 It needs 64-bit Windows 10 or 11, or 64-bit Linux.
 
-**On Linux:** download the zip with "linux" in its name, unzip it into a folder of your own and start `Guildhold.x86_64`. If it doesn't start, allow it to run as a program first: right-click it, Properties, or `chmod +x Guildhold.x86_64`.
+**On Linux:** download the zip with "linux" in its name, unzip it into a folder of your own and start `Guildmoor.x86_64`. If it doesn't start, allow it to run as a program first: right-click it, Properties, or `chmod +x Guildhold.x86_64`.
 
 **On Android (test):** open the latest release on your phone and download the file that ends in `.apk`. Android asks whether your browser may install apps: allow it for this one. It needs Android 7 or newer on a 64-bit phone, and you hold the phone sideways. It is still a test version, tried on few phones so far. If you have a version older than 0.19, install the new one over it by hand once. After that it updates itself.
 
 From version 0.13 on, the game for Windows and Linux updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game. The Android app does the same from version 0.19 on: it downloads the new version on Wi-Fi, and Android asks you to confirm it.
 
-## What is in version 0.19
+## What is in version 0.20
 
 - **One login for every device.** Create an account with a login name and a password, and play the same characters on your PC and your phone. You can also play without one.
 - **Guilds.** Create a guild with a banner, a message, ranks, a member list with weekly contributions, chat and a guild shop. Every member is a real player, so you can find a guild, ask to join, or invite somebody by name. You don't need an account for it. The guild server keeps your character's name, look and power, and what you do in your guild. You can report messages and block players, and leaders and officers can mute somebody for a day.
@@ -69,12 +69,12 @@ Use **Send feedback** in Settings, Game, or open an [issue](../../issues), and s
 
 To play the same characters on several devices, press "Log in" on the title screen and create an account: a login name and a password, no email. Keep the recovery code you are shown, it is the only way back if you forget the password. You can also play without an account.
 
-Your characters are saved in `%APPDATA%\Guildhold`. Characters from version 0.7 and earlier are copied there from `%APPDATA%\Godot\app_userdata\Twelve Fires` on the first start. To start over completely, delete both folders.
+Your characters are saved in `%APPDATA%\Guildhold`, which still has the old name of the game. Characters from version 0.7 and earlier are copied there from `%APPDATA%\Godot\app_userdata\Twelve Fires` on the first start. To start over completely, delete both folders.
 
 ## Run it from the source
 
 Made with [Godot 4.8](https://godotengine.org). Open `game/project.godot`, or run `godot --path game`. How the game is built, its rules and its checks are in [game/README.md](game/README.md); names and terms are in [GUILD.md](GUILD.md).
 
-To build the Windows program, install the export templates in Godot and run `godot --headless --path game --export-release Windows Guildhold.exe`.
+To build the Windows program, install the export templates in Godot and run `godot --headless --path game --export-release Windows Guildmoor.exe`.
 
 The source is here to read and to test. It has no open source license, so all rights are reserved.

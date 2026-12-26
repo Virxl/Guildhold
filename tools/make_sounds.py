@@ -1,5 +1,5 @@
 """
-Guildhold
+Guildmoor
 Original procedural sound effects and ambience, and the instruments that make_music.py plays.
 
 Usage:

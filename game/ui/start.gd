@@ -75,7 +75,7 @@ func _at(c: Control, x: float, y: float, w := 0.0, h := 0.0) -> Control:
 func _title() -> void:
 	var mid := stage.size.x / 2; var big := 76 if not low else 40
 	var back := Shade.new(); back.mouse_filter = MOUSE_FILTER_IGNORE; _at(back, -700, -20, 2680, 210 if not low else 130)
-	var t := Kit.text("Guildhold", big, Color("fff3d6"), "serif"); var wide := Kit.serif().get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x; var x := mid - wide / 2; t.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.12, 0.75)); t.add_theme_constant_override("shadow_outline_size", 3); t.add_theme_constant_override("shadow_offset_y", 3); t.add_theme_constant_override("shadow_offset_x", 0); _at(t, x, 14 if not low else 5)
+	var t := Kit.text("Guildmoor", big, Color("fff3d6"), "serif"); var wide := Kit.serif().get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x; var x := mid - wide / 2; t.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.12, 0.75)); t.add_theme_constant_override("shadow_outline_size", 3); t.add_theme_constant_override("shadow_offset_y", 3); t.add_theme_constant_override("shadow_offset_x", 0); _at(t, x, 14 if not low else 5)
 	_at(Rule.new(), mid - 200, 114 if not low else 52, 400, 16)
 	var here := range(cast.size()).filter(func(i: int) -> bool: return cast[i] != null); here.sort_custom(func(a: int, b: int) -> bool: return cast[a].last_seen > cast[b].last_seen)        # played last comes first
 	var sub := Kit.text("%s  ·  %s" % [words.title.choose, words.title.count % [here.size(), cast.size()]] if not here.is_empty() else words.title.none, 19 if not low else 16, Pal.CREAM); if _broken(): sub.text = words.title.broken; sub.add_theme_color_override("font_color", Pal.EMBER)
@@ -188,7 +188,7 @@ func _sure(i: int) -> void:
 		if Account.owns(cast[i].path):
 			yes.disabled = true; var r := await Account.one.drop(i, (cast[i].feature("guild") as Guild).link.me); if not r.ok: no.pressed.emit(); _tell(r.why); return
 		if cast[i].remove(): page = "gone"; chosen.emit("deleted", {})
-		else: OS.alert(words.title.stuck, "Guildhold"))
+		else: OS.alert(words.title.stuck, "Guildmoor"))
 	h.add_child(yes); _at(p, at.x, at.y, 440, 0); (func() -> void: p.size = Vector2(440, 0)).call_deferred(); no.grab_focus.call_deferred()
 
 

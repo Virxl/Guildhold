@@ -1,8 +1,9 @@
 class_name Updater extends Node
-## Keeps the game up to date. When the program starts it asks the download page for update.json, and if that names a newer version
+## Keeps the game up to date. When the program starts it asks the download page for a list, and if that names a newer version
 ## it downloads it, checks it and puts it in the place of the program. Nothing about the player or this PC is sent.
 ## Only an update signed with our key is ever used: whoever could change the download page could still not change the game.
-## server/release.sh makes update.json, update-linux.json for Linux and update-android.json; all have to be on every release.
+## server/release.sh makes guildmoor-windows.json, guildmoor-linux.json and guildmoor-android.json; all have to be on every release.
+## Until 0.19 the game was called Guildhold and asks for update.json and so on. Those have to stay on every release too, see server/release.sh.
 ## The program is swapped by renaming, which both systems allow while it runs.
 ## An Android app cannot replace itself. There the new one is downloaded and checked in the same way and then given to Android, which asks the player and installs it.
 ## The download starts by itself where it costs nothing; on mobile data the player is asked first.
@@ -10,7 +11,7 @@ class_name Updater extends Node
 signal changed                       # the state is another one
 
 enum {OFF, LOOKING, NEWEST, LOADING, READY, STUCK, FAILED}
-const HOME := "https://github.com/Virxl/Guildhold/releases"
+const HOME := "https://github.com/Virxl/Guildmoor/releases"
 const MOST := 400 * 1048576          # no version is ever this large
 const KEY := """-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAjnQfL3TKmUwdbOB16YGK
@@ -40,13 +41,13 @@ static func now_() -> String: return str(ProjectSettings.get_setting("applicatio
 static func os_() -> String: return {"Windows": "windows", "Linux": "linux", "Android": "android"}.get(OS.get_name(), "")
 static var phone := OS.get_name() == "Android"
 static var opens: Callable = OS.shell_open            # what gives a file or a page to the system
-static func apk(v: String) -> String: return "%s/download/v%s/Guildhold-%s-android-test.apk" % [HOME, v, v]
+static func apk(v: String) -> String: return "%s/download/v%s/Guildmoor-%s-android-test.apk" % [HOME, v, v]
 ## Where to get the new version by hand.
 func page() -> String: return apk(version) if phone else HOME + "/latest"
 ## The program in the zip.
-static func inside(os: String) -> String: return "Guildhold.x86_64" if os == "linux" else "Guildhold.exe"
-static func list(os: String) -> String: return {"linux": "update-linux.json", "android": "update-android.json"}.get(os, "update.json")
-static func named(v: String, os: String) -> String: return "Guildhold-%s-%s" % [v, "android-test.apk" if os == "android" else os + ".zip"]
+static func inside(os: String) -> String: return "Guildmoor.x86_64" if os == "linux" else "Guildmoor.exe"
+static func list(os: String) -> String: return "guildmoor-%s.json" % os
+static func named(v: String, os: String) -> String: return "Guildmoor-%s-%s" % [v, "android-test.apk" if os == "android" else os + ".zip"]
 ## On Steam the game is updated by Steam. The build for it has the feature "steam" (export_presets.cfg): there nothing here ever runs, nothing is asked of the download page, and the setting is not shown.
 static var steam := OS.has_feature("steam") or OS.has_feature("play")        # Google Play does the same
 static func just_done() -> bool: return "--updated" in OS.get_cmdline_user_args()
@@ -66,7 +67,7 @@ func _ready() -> void: get_tree().create_timer(8.0).timeout.connect(tidy)
 func tidy() -> void:
 	if not phone: _drop(_beside("old")); return
 	for f in DirAccess.get_files_at(_folder()):
-		if f.ends_with(".apk") and not newer(f.trim_prefix("Guildhold-").trim_suffix("-android-test.apk"), now_()): _drop(_folder() + "/" + f)
+		if f.ends_with(".apk") and not newer(f.get_slice("-", 1), now_()): _drop(_folder() + "/" + f)
 
 
 func _beside(what: String) -> String: return "%s.%s.%s" % [exe.get_basename(), what, exe.get_extension()]
@@ -84,7 +85,7 @@ func _ask(url: String, file: String, seconds: float, most: int, then: Callable) 
 	if net: net.queue_free()
 	net = HTTPRequest.new(); net.use_threads = true; net.timeout = seconds; net.body_size_limit = most; net.download_file = file; net.set_tls_options(Roots.trust()); add_child(net)
 	net.request_completed.connect(func(how: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void: then.call(how == HTTPRequest.RESULT_SUCCESS and code == 200, body))
-	if net.request(url, ["User-Agent: Guildhold"]) != OK: then.call(false, PackedByteArray())
+	if net.request(url, ["User-Agent: Guildmoor"]) != OK: then.call(false, PackedByteArray())
 
 
 func _heard(ok: bool, body: PackedByteArray) -> void:
@@ -192,7 +193,7 @@ static var costs := func() -> bool: var c: Variant = _system("connectivity"); re
 static var allowed := func() -> bool: var p: Variant = _system(""); return p != null and p.call("canRequestPackageInstalls") == true
 
 
-# ---- what is in update.json
+# ---- what is in the list
 
 ## Empty unless it is complete and signed by us.
 static func read(text: String) -> Dictionary:
@@ -203,6 +204,7 @@ static func read(text: String) -> Dictionary:
 	var key := CryptoKey.new(); if key.load_from_string(KEY, true) != OK: return {}
 	var sig := Marshalls.base64_to_raw(d.sig); if sig.size() != 384: return {}
 	return d if Crypto.new().verify(HashingContext.HASH_SHA256, words(d).sha256_buffer(), sig, key) else {}
+## The old name stays in here, or versions before 0.20 would refuse everything.
 static func words(d: Dictionary) -> String: return "guildhold update\n%s\n%s\n%d\n%s\n%s\n" % [d.version, d.file, int(d.size), d.zip, d.exe]
 static func _plain(s: String, of: String) -> bool:
 	for c in s: if not of.contains(c): return false

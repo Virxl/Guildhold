@@ -1,5 +1,5 @@
 """
-Guildhold
+Guildmoor
 The music, and the sounds that have notes in them. The basic instruments are in make_sounds.py.
 
 Usage:
@@ -461,7 +461,7 @@ LAMPLIGHT = [
 
 
 # ------------------------------------------------------------
-# THE TITLE: "Guildhold"   D major, 3/4, 46 bars, 138 seconds
+# THE TITLE: "Guildmoor"   D major, 3/4, 46 bars, 138 seconds
 # The same few notes come back when a raid is won.
 # ------------------------------------------------------------
 
@@ -471,7 +471,7 @@ G1c = 'D | G | A | Bm | G | D/F# | A | G | D | Em | A | Bm | G | A | D'
 G2 = '''B4/2 D5/2 F#5/2 | E5/4 C#5/2 | D5/3 C#5/1 B4/2 | A4/5 r/1 | G4/2 B4/2 E5/2 | F#5/3 E5/1 D5/2 | E5/4 B4/2 | C#5/6'''
 G2c = 'Bm | A | G | D/F# | Em | D | Em | A'
 
-GUILDHOLD = [
+GUILDMOOR = [
     dict(bars='D | D | G | A', hands='airy', pad=.045, gain=.85),
     dict(bars=G1c, tune=G1, hands='waltz', lead='flute', pad=.05),
     dict(bars=G2c, tune=G2, hands='flow', lead='viol', pad=.06),
@@ -805,7 +805,7 @@ PIECES = {        # sections, eighths in a bar, seconds for one, how much room
     'music_yard_3':  (MARKET,    6, .300, .28),
     'music_evening': (HEARTH,    6, .400, .36),
     'music_yard_2':  (LAMPLIGHT, 8, .487, .44),
-    'music_title':   (GUILDHOLD, 6, .500, .42)
+    'music_title':   (GUILDMOOR, 6, .500, .42)
 }
 
 

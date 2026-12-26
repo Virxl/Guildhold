@@ -1,4 +1,4 @@
-# Guildhold
+# Guildmoor
 
 A fantasy idle game built around guilds. You rebuild a town, join or create a guild, and work together toward a big raid boss every week. After twelve bosses they come round again.
 

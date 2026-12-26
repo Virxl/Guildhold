@@ -197,7 +197,7 @@ func _set_game(a: Control, b: Control, w: Dictionary) -> void:
 
 ## The page where anybody can write to us. It says which version and which system, and nothing about the player.
 static func feedback_url() -> String:
-	var body: String = Hud.words.settings.feedback_body % [ProjectSettings.get_setting("application/config/version"), OS.get_name()]; return "https://github.com/Virxl/Guildhold/issues/new?title=%s&body=%s" % [str(Hud.words.settings.feedback_title).uri_encode(), body.uri_encode()]
+	var body: String = Hud.words.settings.feedback_body % [ProjectSettings.get_setting("application/config/version"), OS.get_name()]; return "https://github.com/Virxl/Guildmoor/issues/new?title=%s&body=%s" % [str(Hud.words.settings.feedback_title).uri_encode(), body.uri_encode()]
 func _side(row: Control) -> VBoxContainer: var v := Kit.col(14); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.custom_minimum_size.x = 380; row.add_child(v); return v
 func _update_line() -> String:
 	var u: Dictionary = Hud.words.update; var o := Updater.one; if not game.settings.updates: return u.off

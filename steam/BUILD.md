@@ -27,7 +27,7 @@ If it doesn't connect, the log in the save folder has a line that starts with `s
 
 The owner does this, signed in as themselves.
 
-1. In Steamworks, make a depot for Windows and one for Linux, and set the start program: `Guildhold.exe`, `Guildhold.x86_64`.
+1. In Steamworks, make a depot for Windows and one for Linux, and set the start program: `Guildmoor.exe`, `Guildmoor.x86_64`.
 2. Use SteamPipe: the upload page in the browser for a small game, or `steamcmd` with an app build script [check].
 3. Set the build live on a private branch first, and try it from Steam.
 4. Then on the default branch, and send it for review.

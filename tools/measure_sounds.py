@@ -1,5 +1,5 @@
 """
-Guildhold
+Guildmoor
 Measures every sound, since nobody can listen while it is being made.
 
 Usage:

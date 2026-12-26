@@ -8,7 +8,7 @@ Text for Steamworks, and what the owner has to do. Everything here was written w
 
 ## Long description
 
-**Guildhold is an idle game about a small town and a guild.** You earn gold, open businesses and make your character stronger. With your guild you take on one large raid a week. Every guild member is a real player. There are no computer players in guilds.
+**Guildmoor is an idle game about a small town and a guild.** You earn gold, open businesses and make your character stronger. With your guild you take on one large raid a week. Every guild member is a real player. There are no computer players in guilds.
 
 **Your town**
 - Open twenty businesses, from a farm and a bakery to a gold mine and a royal mint, and level them up. Each one changes its look as it grows.
@@ -96,7 +96,7 @@ Suggested text for the AI question: "The game's code, texts, music and sound eff
 
 Nobody else can do these for you: they need your identity, your bank details or your signature.
 
-1. **Name check.** Search for "Guildhold" on Steam, in a search engine, and in the trademark registers of the EU and the USA. Do this first, as a change of name later touches every picture.
+1. **Name check.** Search for "Guildmoor" on Steam, in a search engine, and in the trademark registers of the EU and the USA. Do this first, as a change of name later touches every picture.
 2. **Create the Steamworks account** at partner.steamgames.com, as a person or a company. The name you enter must be your legal name, the same as on the bank account.
 3. **Sign the agreements** and pay the app fee. It was 100 US dollars per game, and paid back only after a certain amount of sales, which a free game without purchases will not reach [check].
 4. **Tax and bank forms.** They are asked for even if the game is free [check]. Verification can take from days to weeks.

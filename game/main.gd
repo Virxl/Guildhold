@@ -2,7 +2,7 @@ extends Control
 ## Everything on screen. By default a normal window that the town fills: a bar on top, a dock of icons at the left, the upgrades beside the town, and every other page as a window over it.
 ## As an option, a strip along the bottom of the desktop with the same pages in one panel.
 
-const NAME := "Guildhold"        # the window says this; config/name in project.godot stays, because it decides the save folder
+const NAME := "Guildmoor"        # the window says this
 const BAR := 46.0
 const TALL := 760.0
 const HEAD := 64.0            # room above the scene for the blast

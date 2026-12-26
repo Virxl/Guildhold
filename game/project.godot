@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 
-config/name="Guildhold"
-config/version="0.19"
+config/name="Guildmoor"
+config/version="0.20"
 config/icon="res://icon.png"
 config/windows_native_icon="res://icon.ico"
 config/use_custom_user_dir=true

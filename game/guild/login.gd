@@ -15,6 +15,7 @@ static func name_wrong(n: String) -> String:
 	return ""
 static func pass_wrong(n: String, p: String) -> String: return "pass_short" if p.length() < LEAST else "pass_long" if p.length() > 200 else "pass_name" if p.to_lower() == n.to_lower() else ""
 ## What goes to the server instead of the password. Takes about half a second on purpose: do it in a thread.
+## The old name of the game stays in here: with another word no password would fit any more.
 static func sealed(n: String, p: String) -> String: return stretch(p.to_utf8_buffer(), ("guildhold:" + n.to_lower()).to_utf8_buffer(), ROUNDS)
 
 
