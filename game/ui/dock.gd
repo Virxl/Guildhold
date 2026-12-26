@@ -2,8 +2,8 @@ class_name Dock extends Control
 ## The menu: one icon for each page down the left edge, in the order of the number keys. An icon appears when its page means something, and shines a little the first time.
 
 const WIDE := 88.0
-const TALL := 80.0
-const TOP := 8.0
+static var TALL := 79.0 if Phone.on else 80.0
+static var TOP := 1.0 if Phone.on else 8.0
 signal chosen(k: String)
 var items := {}
 var motion := true
@@ -12,17 +12,19 @@ var settled := false                 # from now on a new icon is news
 
 func setup(motion_: bool) -> void:
 	motion = motion_; mouse_filter = MOUSE_FILTER_STOP; var n := 1
-	for q: Array in Hud.words.dock: var b := Item.new(q[0], q[1], "%s  (%d)" % [q[2], n]); b.dock = self; b.visible = false; b.pressed.connect(func() -> void: b.fresh = 0.0; chosen.emit(q[0])); items[q[0]] = b; add_child(b); n += 1
+	for q: Array in Hud.words.dock: var b := Item.new(q[0], q[1], Phone.word("%s  (%d)" % [q[2], n])); b.dock = self; b.visible = false; b.pressed.connect(func() -> void: b.fresh = 0.0; chosen.emit(q[0])); items[q[0]] = b; add_child(b); n += 1
 
 
 ## Puts the icon there or takes it away. True if it is there for the first time.
 func offer(k: String, yes: bool) -> bool:
 	var b: Item = items[k]; if b.visible == yes: return false
 	b.visible = yes; var y := TOP
-	for x: Item in items.values(): if x.visible: x.position.y = y; y += TALL
+	for x: Item in items.values(): if x.visible: x.position = Vector2(Phone.edge.x, y); y += TALL
 	if not yes or not settled: return false
-	b.shine(); if motion: b.position.x = -WIDE; b.create_tween().tween_property(b, "position:x", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	b.shine(); if motion: b.position.x = -WIDE; b.create_tween().tween_property(b, "position:x", Phone.edge.x, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return true
+## On a phone that is turned round the camera hole is on the other side.
+func place() -> void: for x: Item in items.values(): x.position.x = Phone.edge.x
 func any() -> bool: return items.values().any(func(b: Item) -> bool: return b.visible)
 
 

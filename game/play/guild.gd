@@ -28,6 +28,7 @@ var _unread := [-1, 0]
 
 
 func id() -> String: return "guild"
+func let_go() -> void: super(); if link: link.close(); link = null
 func reset() -> void:
 	link = LocalGuild.new() if OnlineGuild.address == "" else OnlineGuild.new(); link.me = _new_id(); if link is OnlineGuild: link.keep = func() -> bool: return game.path == "" or game.save()
 	if link is OnlineGuild: link.refused.connect(func(_op: String, cost: float) -> void: game.rules.bank += cost); link.told.connect(func(what: String, why: String) -> void: news.emit("told", {what = what, why = why}))

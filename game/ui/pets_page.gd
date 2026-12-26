@@ -1,7 +1,7 @@
 class_name PetsPage extends VBoxContainer
 ## The pets, a tab of the page Goals. A card for each: its picture, its level, what it gives, and one button to take it along. One you do not have is a dark shape, with how to get it.
 
-const HEAD := 50.0
+static var HEAD := 50.0 if not Phone.on else 38.0
 const LEAST := 150.0                 # how tall a card is, at the least and at the most
 const MOST := 214.0
 const WIDE := 290.0                  # and about how wide
@@ -41,7 +41,7 @@ class Card extends Control:
 		page = of; p = pet; mouse_filter = MOUSE_FILTER_PASS; pic = Pet.Portrait.new(p.id, Vector2(100, tall - SIDE * 2.0)); add_child(pic); add_child(meter); meter.motion = page.pets.game.settings.motion; add_child(button); button.pressed.connect(func() -> void: page.take(p.id)); resized.connect(_fit)
 	func _left() -> float: return pic.size.x + SIDE * 2.0
 	func _fit() -> void:
-		pic.position = Vector2(SIDE, SIDE); pic.size = Vector2(minf(size.y - SIDE * 2.0, roundf(size.x * 0.385)), size.y - SIDE * 2.0); var x := _left(); var w := size.x - x - SIDE; button.size = Vector2(w, 34); button.position = Vector2(x, size.y - 34.0 - SIDE); meter.size = Vector2(w, 8); meter.position = Vector2(x, 62.0 if has else size.y - 42.0); lines = _broken(page.pets.how(p), w); queue_redraw()
+		pic.position = Vector2(SIDE, SIDE); pic.size = Vector2(minf(size.y - SIDE * 2.0, roundf(size.x * 0.385)), size.y - SIDE * 2.0); var x := _left(); var w := size.x - x - SIDE; var tall := Phone.tall(34.0, 40.0); button.size = Vector2(w, tall); button.position = Vector2(x, size.y - tall - SIDE); meter.size = Vector2(w, 8); meter.position = Vector2(x, 62.0 if has else size.y - 42.0); lines = _broken(page.pets.how(p), w); queue_redraw()
 	static func _broken(s: String, w: float) -> PackedStringArray:
 		var out: PackedStringArray = []; var now_ := ""
 		for q in s.split(" "):

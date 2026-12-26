@@ -10,7 +10,7 @@ const MOST := 1000000000
 const ROLLS := 5000                  # no more clicks than this are looked at in one go
 const KEPT := 4000                   # and no save has more entries than this
 
-static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/collection.json"))
+static var data: Dictionary = Phone.read("res://play/collection.json")
 static var num: Dictionary = data.numbers
 static var ui: Dictionary = data.ui
 var have := {}                       # entry: how often it was found, at least 1

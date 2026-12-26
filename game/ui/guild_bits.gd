@@ -24,7 +24,7 @@ static func seen(m: Dictionary, me: bool, now: float) -> String: return words().
 
 ## A field for one line of text.
 static func field(most: int, hint := "", z := 16, tall := 40.0) -> LineEdit:
-	var f := LineEdit.new(); f.max_length = most; f.placeholder_text = hint; f.custom_minimum_size.y = tall; f.context_menu_enabled = false; f.add_theme_font_override("font", Kit.sans()); f.add_theme_font_size_override("font_size", z); f.add_theme_color_override("font_color", Pal.CREAM); f.add_theme_color_override("font_placeholder_color", Pal.FAINT); f.add_theme_color_override("caret_color", Pal.EMBER)
+	var f := LineEdit.new(); f.max_length = most; f.placeholder_text = hint; f.custom_minimum_size.y = Phone.tall(tall); f.context_menu_enabled = false; f.add_theme_font_override("font", Kit.sans()); f.add_theme_font_size_override("font_size", z); f.add_theme_color_override("font_color", Pal.CREAM); f.add_theme_color_override("font_placeholder_color", Pal.FAINT); f.add_theme_color_override("caret_color", Pal.EMBER)
 	f.add_theme_stylebox_override("normal", Kit.flat(Pal.DEEP, 7, Color("6f7fa8"), 12, 4)); var ring := Kit.flat(Color(0, 0, 0, 0), 7, Pal.EMBER, 12, 4); ring.draw_center = false; f.add_theme_stylebox_override("focus", ring); return wide(f)
 
 
@@ -89,12 +89,12 @@ class Shares extends Control:
 class Tab extends Button:
 	var on := false; var mark := false
 	func _init(s: String, active: bool) -> void:
-		on = active; text = s; mouse_default_cursor_shape = CURSOR_POINTING_HAND; add_theme_font_override("font", Kit.serif()); add_theme_font_size_override("font_size", 21); size_flags_vertical = SIZE_SHRINK_CENTER
+		on = active; text = s; mouse_default_cursor_shape = CURSOR_POINTING_HAND; add_theme_font_override("font", Kit.serif()); add_theme_font_size_override("font_size", 21); size_flags_vertical = SIZE_SHRINK_CENTER; if Phone.on: custom_minimum_size.y = 44.0
 		for n in ["normal", "hover", "pressed", "focus"]: add_theme_stylebox_override(n, Kit.flat(Color(0, 0, 0, 0), 0, Color.TRANSPARENT, 0, 3))
 		for n in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: add_theme_color_override(n, Pal.CREAM if on or n == "font_hover_color" else Pal.FAINT)
 	func put(m: bool) -> void: if m != mark: mark = m; queue_redraw()
 	func _draw() -> void:
-		if on: draw_rect(Rect2(0, size.y - 2, size.x, 2), Pal.GOLD)
+		if on: draw_rect(Rect2(0, size.y - (2 if not Phone.on else 5), size.x, 2), Pal.GOLD)
 		elif has_focus(true): draw_rect(Rect2(0, size.y - 2, size.x, 2), Pal.CREAM)
 		if mark: draw_circle(Vector2(size.x + 8, 10), 4, Pal.EMBER, true, -1, true)
 

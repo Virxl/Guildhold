@@ -12,7 +12,7 @@ const SAVE_EVERY := 5.0
 const TICK_EVERY := 3.0
 const SEND_EVERY := 0.5                    # a clan sends its news at most this often
 const FROM_OUTSIDE: Array[String] = ["donate", "start", "stop", "supply", "hit", "progress", "take", "say", "unsay", "mute", "unmute", "buy", "title", "chest", "edit", "profile", "leave", "remove", "promote", "demote", "hand_over", "accept", "decline"]
-const CAN: Array[String] = ["owed", "mute", "report"]        # what games from before 0.15 do not know of. They get nothing they would not understand
+const CAN: Array[String] = ["owed", "mute", "report", "account"]        # what games from before 0.15 do not know of. They get nothing they would not understand
 const QUIET_CLAN := 1209600.0              # a clan nobody has played in for two weeks is not offered to anybody
 const REASONS: Array[String] = ["hate", "spam", "name", "other"]
 const REPORT_LINES := 20
@@ -20,18 +20,20 @@ const HAD := 200                           # so many rewards are remembered for 
 const MOST_MOVED := 100000                 # letters in a clan that somebody brings
 const FILTER := preload("res://server/word_filter.gd")
 const ADMIN := preload("res://server/clan_admin.gd")
+const ACCOUNTS := preload("res://server/accounts.gd")
 
 var folder := ""; var tcp := TCPServer.new(); var conns: Array[Conn] = []; var here := {}        # player id: their connection
 var players := {}                          # id: {key, name, clan, moved, seen}, and only if there is any: level (of their game), silent (until when), given (a name the owner gave them), mail (what a clan they left still owed them), had (the last rewards their game has said it keeps), told (reports today). For a game from before 0.15 also shown (the rewards sent to it) and again (those it may get once more)
 var clans := {}                            # id: Clan
 var names := {}                            # name in small letters: {id: true}
 var asked := {}; var called := {}          # player id: {clan id: true}, whom they have asked and who has invited them
-var banned := {}; var filter := FILTER.new(); var words_are := ""; var admin := ADMIN.new(); var asked_at := 0.0; var owing := false; var most := 1000; var fresh_most := 600        # connections, and new players a minute
+var banned := {}; var filter := FILTER.new(); var words_are := ""; var admin := ADMIN.new(); var accounts := ACCOUNTS.new(); var asked_at := 0.0; var owing := false; var most := 1000; var fresh_most := 600        # connections, and new players a minute
 var players_dirty := false; var saved_at := 0.0; var ticked := 0.0; var sent_at := 0.0; var lists_at := -1e9; var fresh_n := 0; var fresh_at := 0.0; var skew := 0.0        # skew: for the tests
 
 
 class Conn:
 	var ws := WebSocketPeer.new(); var who := ""; var since := 0.0; var heard := 0.0; var room := 60.0; var filled := 0.0; var clan := ""; var sent := 0; var mail := ""; var ack := 0; var owes := false; var finds := 0.0; var level := 1; var said := ""
+	var user := ""; var token := ""         # the account, and the hash of the token of this device
 class Clan:
 	var g: GuildState; var dirty := false; var version := -1; var stamp := 0; var texts := {}; var at := {}        # key: its text when it was last looked at, and the stamp of that
 	var last := 0.0; var cut := []         # when somebody was last there, and the last messages that were deleted, for reports
@@ -42,6 +44,7 @@ func now() -> float: return Time.get_unix_time_from_system() + skew
 func start(port: int, folder_: String, host := "127.0.0.1") -> bool:
 	folder = folder_.trim_suffix("/"); DirAccess.make_dir_recursive_absolute(folder + "/clans"); var d: Variant = _read(folder + "/players.json"); if d is Dictionary: players = d
 	elif FileAccess.file_exists(folder + "/players.json") or FileAccess.file_exists(folder + "/players.json.bak"): push_error("players.json cannot be read. Not starting, so that nothing is lost."); return false
+	if not accounts.start(self): return false
 	for x: String in players: players[x].clan = ""; _named(x, players[x].name)
 	var files := {}; for f in DirAccess.get_files_at(folder + "/clans"): if f.ends_with(".json") or f.ends_with(".json.bak"): files[f.trim_suffix(".bak")] = true        # if only the copy is there, that one
 	for f: String in files:
@@ -50,7 +53,7 @@ func start(port: int, folder_: String, host := "127.0.0.1") -> bool:
 	_lists(); var e := tcp.listen(port, host); admin.start(self); if e != OK: push_error("Port %d: %s" % [port, error_string(e)])
 	saved_at = now(); return e == OK
 func stop() -> void: save(); for c in conns: c.ws.close(1001, "restart"); c.ws.poll()
-func stats() -> Dictionary: return {online = here.size(), players = players.size(), clans = clans.size()}
+func stats() -> Dictionary: return {online = here.size(), players = players.size(), clans = clans.size(), accounts = accounts.all.size()}
 
 
 # ---- on disk: one file for each clan, one for the players. A file is written beside the old one and then takes its place
@@ -67,7 +70,7 @@ static func _write(path: String, d: Dictionary) -> bool:
 	return DirAccess.rename_absolute(path + ".tmp", path) == OK
 ## The players first: what a clan owed somebody who has left is there before it is gone from the clan. If that goes wrong in between it stands in both, and _mail() counts it once.
 func save() -> void:
-	saved_at = now(); if not _save_players(): return
+	saved_at = now(); accounts.save(); if not _save_players(): return
 	for id: String in clans: var c: Clan = clans[id]; if c.dirty and _write("%s/clans/%s.json" % [folder, id], c.g.to_dict()): c.dirty = false
 func _save_players() -> bool:
 	if players_dirty: players_dirty = not _write(folder + "/players.json", players)
@@ -90,10 +93,11 @@ func poll() -> void:
 		var c := Conn.new(); c.ws.inbound_buffer_size = MOST_IN; c.ws.outbound_buffer_size = MOST_TEXT; c.ws.max_queued_packets = 256; c.since = t; c.heard = t; c.filled = t; s.set_no_delay(true); if c.ws.accept_stream(s) == OK: conns.append(c)
 	for c: Conn in conns.duplicate():
 		c.ws.poll(); var st := c.ws.get_ready_state()
-		if st == WebSocketPeer.STATE_CLOSED or t - c.heard > SILENT or (c.who == "" and t - c.since > HELLO_WITHIN): _bye(c); continue
+		if st == WebSocketPeer.STATE_CLOSED or t - c.heard > SILENT or (c.who == "" and c.user == "" and t - c.since > HELLO_WITHIN): _bye(c); continue
 		var n := 0
 		while st == WebSocketPeer.STATE_OPEN and c.ws.get_available_packet_count() > 0 and n < 20: n += 1; _packet(c, t); if c.ws.get_ready_state() != WebSocketPeer.STATE_OPEN: break
 	if t - ticked >= TICK_EVERY or t < ticked: ticked = t; _tick(t)
+	accounts.tick(t)
 	if t - sent_at >= SEND_EVERY or t < sent_at: sent_at = t; for c in conns: if c.who != "": _news(c)
 	if t - saved_at >= SAVE_EVERY or t < saved_at: save()
 	if t - lists_at >= 10.0 or t < lists_at: _lists()
@@ -103,6 +107,7 @@ func _tick(t: float) -> void:
 	var seen := {}
 	for c in conns: if clans.has(c.clan) and not seen.has(c.clan): seen[c.clan] = true; var k: Clan = clans[c.clan]; k.g.tick(t); _touched(k)
 func _bye(c: Conn) -> void:
+	accounts.gone(c)
 	if here.get(c.who) == c: here.erase(c.who); players[c.who].seen = now(); players_dirty = true
 	conns.erase(c); c.ws.close(-1)
 ## The reason goes with the end of the connection.
@@ -117,6 +122,8 @@ func _packet(c: Conn, t: float) -> void:
 	var j := JSON.new(); if text == "" or j.parse(text) != OK or not j.data is Dictionary: _drop(c, "unknown"); return
 	var m: Dictionary = j.data; var what := str(m.get("t", ""))
 	if what == "hello": _hello(c, m, t); return
+	if what == "acc": accounts.hear(c, m, t); return
+	if what == "ping" and c.user != "": _say(c, {t = "pong", now = now()}); return
 	if c.who == "": _drop(c, "unknown"); return
 	match what:
 		"ping":
@@ -137,21 +144,28 @@ func _say(c: Conn, d: Dictionary) -> void:
 
 func _hello(c: Conn, m: Dictionary, t: float) -> void:
 	var id := str(m.get("id", "")); var key := str(m.get("key", ""))
-	if c.who != "": return
+	if c.who != "" or c.user != "": return
 	if int(GuildState._n(m.get("v"))) != PROTOCOL: _drop(c, "version"); return
 	if not id_ok(id) or key.length() < 32 or key.length() > 128: _drop(c, "unknown"); return
 	if banned.has(id): _drop(c, "banned"); return
 	if not players.has(id):
-		if t - fresh_at > 60.0 or t < fresh_at: fresh_at = t; fresh_n = 0
-		fresh_n += 1; if fresh_n > fresh_most: _drop(c, "busy"); return
-		players[id] = {key = key.sha256_text(), name = "", clan = "", moved = 0.0, seen = t}; players_dirty = true
+		if not fresh(t): _drop(c, "busy"); return
+		players[id] = somebody(t, key); players_dirty = true
+	elif players[id].get("account", "") != "":
+		var no: String = accounts.may(id, key)
+		if no != "": _drop(c, no); return
 	elif players[id].key != key.sha256_text(): _drop(c, "key"); return
 	if here.has(id): _drop(here[id], "elsewhere")        # the same character on another PC
-	c.level = clampi(int(GuildState._n(m.get("level"), 1.0)), 1, 99); if int(players[id].get("level", 1)) != c.level: players[id].level = c.level; players_dirty = true
+	c.token = key.sha256_text(); c.level = clampi(int(GuildState._n(m.get("level"), 1.0)), 1, 99); if int(players[id].get("level", 1)) != c.level: players[id].level = c.level; players_dirty = true
 	if c.level > 1: players[id].erase("shown")
 	here[id] = c; c.who = id; players[id].seen = t; _name(id, m.get("profile")); c.clan = players[id].clan
 	if c.clan != "": var k: Clan = clans[c.clan]; k.g.tick(t); k.g.there_(id, t); k.g.version += 1; _touched(k)
 	_say(c, {t = "hi", now = now(), clan = c.clan, can = CAN}); _you(id); _news(c, true); _mine(id)
+func somebody(t: float, key := "") -> Dictionary: return {key = key.sha256_text(), name = "", clan = "", moved = 0.0, seen = t}
+## Whether one more new player or account fits into this minute.
+func fresh(t: float) -> bool:
+	if t - fresh_at > 60.0 or t < fresh_at: fresh_at = t; fresh_n = 0
+	fresh_n += 1; return fresh_n <= fresh_most
 ## Letters, digits, _ and -. Every game so far has made 16 letters and digits.
 static func id_ok(id: String) -> bool:
 	if id.length() < 8 or id.length() > 64: return false

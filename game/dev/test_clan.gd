@@ -6,7 +6,7 @@ func fresh(p := "user://test_clan.json") -> Game:
 	for f in [p, p + ".bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 	var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = p; g.start(); g.made = true; g.me.name = "Rowan"; for k in 4: g.rules.lv[k] = 30
 	g.rules.best = 8; g.rules.life = 1e9; g.met.append("grown"); g.boosts(); return g
-func _init() -> void: kept(); bonus(); blocked(); key_(); counted(); print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+func _init() -> void: kept(); bonus(); blocked(); key_(); counted(); gone(); late(); print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 
 ## However many rewards wait, all of them are there after a new start.
@@ -48,3 +48,15 @@ func counted() -> void:
 	go.call(5); ok(all.call() == [100, 20, 5], "also after a new start: %s" % [all.call()]); go.call(590); go.call(10); ok(all.call() == [100, 20, 595, 10], "never more at once than the server counts: %s" % [all.call()])
 	for i in 100: go.call(600)
 	ok(m.waiting.size() <= OnlineGuild.KEEP, "and never endlessly many: %d" % m.waiting.size())
+
+
+## A character that is put away leaves the memory, with its clan connection.
+func gone() -> void:
+	var was := OnlineGuild.address; OnlineGuild.address = "ws://127.0.0.1:9"; var g := fresh("user://test_gone.json"); g.save(); var l: OnlineGuild = g.feature("guild").link; l.poll(func() -> Dictionary: return {}); var w: WeakRef = weakref(g); var wl: WeakRef = weakref(l); l = null
+	g.let_go(); g = null; ok(w.get_ref() == null and wl.get_ref() == null, "nothing holds it any more"); var all := Game.characters("user://test_gone.json", JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); ok(all[0] != null and all[1] == null and all[2] == null, "one character"); w = weakref(all[0]); all[0].let_go(); all.clear(); ok(w.get_ref() == null, "the title lets go too"); OnlineGuild.address = was
+
+
+## A request without an answer, and one that could not even be sent, are sent again after a new connection. Joining does not wait for ever.
+func late() -> void:
+	var l := OnlineGuild.new(); l.me = "me"; l.remote = true; l.there = true; var said := []; l.told.connect(func(a: String, b: String) -> void: said.append([a, b])); l._put("say", {text = "x"}); l.joining = true; l.joined_by = "join"
+	l.waiting[0].sent = true; l._lost(1.0); ok(not l.there and not l.waiting[0].sent and l.waiting.size() == 1, "it goes out once more"); ok(said == [["join", "no_connection"]] and not l.joining, "and joining says what happened: %s" % [said]); l._lost(2.0); ok(said.size() == 1, "once")

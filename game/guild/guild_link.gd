@@ -24,12 +24,13 @@ func report(_kind: String, _id: String, _why: String) -> Dictionary: return Guil
 ## Called every frame while you play. p gives your profile.
 func poll(_p: Callable) -> void: pass
 func close() -> void: pass
+func unsaid() -> Array: return []        # rewards this game has, which the server does not know of yet
 func now(t: float) -> float: return t        # the time of whoever keeps the clan, for the time on this PC
 func tick(t: float) -> void: if guild: guild.tick(t)
 func can_move() -> bool: return false
 func move(_profile: Dictionary) -> Dictionary: return GuildState._no("offline")
 func paid(_cost: float) -> void: pass         # what the last request has cost
-func saved() -> void: pass                    # the game is saved
+func saved(_only: Variant = null) -> void: pass                    # the game is saved
 func extra() -> Dictionary: return {}
 func from_extra(_d: Variant) -> void: pass
 func has() -> bool: return guild != null and guild.members.has(me)

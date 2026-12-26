@@ -22,6 +22,8 @@ Quota: 20 MB and 10 files is plenty. A save is well under 1 MB.
 
 **The backups have to be in the list.** The game loads the backup when a save is missing. If only `save_2.json` went away on the second PC after the character was deleted on the first, its old backup there would bring the character back.
 
+**With an account** (the game's own login) the characters are in `account_<login name>\` and the clan server carries them. Do not add that folder or `account.json`: it says which device is logged in.
+
 **Never add these:** `save.json.lock` (says that the game is open on this PC), `*.tmp`, `*.deleted`, `save_before_*.json` (old journeys kept in case of a mistake), `logs`, `shader_cache`, `update`. So do not use `*` or `save*`.
 
 ## One save on two PCs, one after the other

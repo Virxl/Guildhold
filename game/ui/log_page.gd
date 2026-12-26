@@ -1,7 +1,7 @@
 class_name LogPage extends VBoxContainer
 ## The collection log. On top how much has been found and the next milestone. At the left the pages, by group; at the right the chosen one: what is on it, and the reward for finding it all.
 
-const HEAD := 62.0
+static var HEAD := 62.0 if not Phone.on else 48.0
 const LEFT := 268.0
 const FOOT := 60.0
 static var at := ""                  # the page you looked at last
@@ -22,12 +22,12 @@ var foot: Foot
 
 
 func setup(c: Collection, p: Panels, z: Vector2) -> void:
-	log_ = c; panels = p; room = z; add_theme_constant_override("separation", 10); head = Top.new(); head.setup(self); add_child(head)
+	log_ = c; panels = p; room = z; add_theme_constant_override("separation", 10 if not Phone.on else 8); head = Top.new(); head.setup(self); add_child(head)
 	var h := Kit.row(14); add_child(h); var left := Kit.col(8); left.custom_minimum_size.x = LEFT; h.add_child(left); var tabs := Kit.row(4); left.add_child(tabs); var tall := room.y - HEAD - 10.0
 	for g: Dictionary in c.data.groups:
 		if not c.sets().any(func(s: Dictionary) -> bool: return s.group == g.id): continue
 		var b := Group.new(g.id, g.name); b.pressed.connect(func() -> void: _first(b.id)); tabs.add_child(b); groups.append(b)
-	list = Kit.col(2); var bar := p._scroll(list, tall - 42.0); bar.get_v_scroll_bar().custom_minimum_size.x = 5; edge = bar.get_child(0); left.add_child(bar)
+	list = Kit.col(2); var bar := p._scroll(list, tall - (42.0 if not Phone.on else 48.0)); bar.get_v_scroll_bar().custom_minimum_size.x = 5; edge = bar.get_child(0); left.add_child(bar)
 	var right := PageBits.box(Kit.col(10), 16, 12); right.size_flags_horizontal = SIZE_EXPAND_FILL; right.custom_minimum_size.y = tall; h.add_child(right); board = right.get_child(0); _first("", true)
 
 
@@ -44,7 +44,7 @@ func show_set(s: Dictionary) -> void:
 	on = s; at = s.id; new_ = log_.seen(s)
 	if s.group != group:
 		group = s.group; rows.clear(); for c in list.get_children(): list.remove_child(c); c.queue_free()
-		var of := log_.sets().filter(func(x: Dictionary) -> bool: return x.group == group); var tall := clampf(floorf((room.y - HEAD - 52.0 + 2.0) / of.size()) - 2.0, 24.0, 38.0); edge.add_theme_constant_override("margin_right", 9 if of.size() * (tall + 2.0) - 2.0 > room.y - HEAD - 52.0 else 0)
+		var of := log_.sets().filter(func(x: Dictionary) -> bool: return x.group == group); var tall := clampf(floorf((room.y - HEAD - 52.0 + 2.0) / of.size()) - 2.0, 24.0 if not Phone.on else 44.0, 38.0 if not Phone.on else 46.0); edge.add_theme_constant_override("margin_right", 9 if of.size() * (tall + 2.0) - 2.0 > room.y - HEAD - 52.0 else 0)
 		for x: Dictionary in of: var r := Row.new(); r.setup(x, tall); r.pressed.connect(func() -> void: show_set(x); panels.wants.emit("sound", "tick")); list.add_child(r); rows.append(r)
 	_board(); refresh()
 
@@ -88,7 +88,7 @@ func collect(id_: String) -> void:
 ## A group of pages.
 class Group extends Button:
 	var id := ""; var on := false; var mark := false
-	func _init(k: String, s: String) -> void: id = k; text = s; custom_minimum_size = Vector2(0, 34); size_flags_horizontal = SIZE_EXPAND_FILL; mouse_default_cursor_shape = CURSOR_POINTING_HAND; add_theme_font_override("font", Kit.sans(true)); add_theme_font_size_override("font_size", 14); _look()
+	func _init(k: String, s: String) -> void: id = k; text = s; custom_minimum_size = Vector2(0, Phone.tall(34.0, 40.0)); size_flags_horizontal = SIZE_EXPAND_FILL; mouse_default_cursor_shape = CURSOR_POINTING_HAND; add_theme_font_override("font", Kit.sans(true)); add_theme_font_size_override("font_size", 14); _look()
 	func _look() -> void:
 		for n in ["normal", "hover", "pressed"]: add_theme_stylebox_override(n, Kit.flat(Pal.HOVER if on else Color(0.75, 0.84, 1.0, 0.12 if n == "hover" else 0.05), 7, Pal.GOLD if on else Pal.LINE, 4, 4))
 		for n in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: add_theme_color_override(n, Pal.CREAM if on or n == "font_hover_color" else Pal.MUTED)
@@ -163,7 +163,7 @@ class Foot extends PanelContainer:
 	var page: LogPage; var gives := Kit.text("", 16, Pal.GOLD_L, "bold"); var state := Kit.text("", 14, Pal.MUTED); var tick := Kit.Tick.new(); var go := Kit.button(Collection.ui.collect, "go", 16); var use := Kit.button("", "soft", 14); var was := []
 	func setup(p: LogPage) -> void:
 		page = p; custom_minimum_size.y = LogPage.FOOT; var h := Kit.row(10); add_child(h); var v := Kit.col(-1); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_child(Kit.text(Collection.ui.reward, 14, Pal.MUTED)); RaidBits.short(gives); v.add_child(gives); h.add_child(v)
-		tick.modulate = Pal.GOOD; h.add_child(tick); state.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(state); use.custom_minimum_size = Vector2(130, 36); go.custom_minimum_size = Vector2(130, 38)
+		tick.modulate = Pal.GOOD; h.add_child(tick); state.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(state); use.custom_minimum_size = Vector2(130, Phone.tall(36.0, 42.0)); go.custom_minimum_size = Vector2(130, Phone.tall(38.0, 42.0))
 		for b: Button in [use, go]: b.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(b)
 		go.pressed.connect(func() -> void: page.collect(page.on.id)); use.pressed.connect(func() -> void: page.log_.wear("" if page.log_.worn == page.on.id else page.on.id); page.panels.wants.emit("sound", "tick"); page.refresh())
 	func show_() -> void:
@@ -177,8 +177,8 @@ class Foot extends PanelContainer:
 class Top extends HBoxContainer:
 	var page: LogPage; var sum := Kit.text("", 20, Pal.CREAM, "serif"); var bar := Bar.new(); var when := Kit.text("", 14, Pal.MUTED); var gives := Kit.text("", 14, Pal.GOLD_L, "bold"); var go := Kit.button(Collection.ui.collect, "go", 15); var pick := Kit.col(0); var title := PageBits.centred(Kit.text("", 15, Pal.CREAM, "bold")); var was := []
 	func setup(p: LogPage) -> void:
-		page = p; add_theme_constant_override("separation", 18); custom_minimum_size.y = LogPage.HEAD; var a := Kit.col(6); a.alignment = ALIGNMENT_CENTER; a.size_flags_horizontal = SIZE_EXPAND_FILL; sum.mouse_filter = MOUSE_FILTER_PASS; a.add_child(sum); bar.page = p; a.add_child(bar); add_child(a)
-		var b := Kit.col(0); b.alignment = ALIGNMENT_CENTER; b.custom_minimum_size.x = 210; b.add_child(when); b.add_child(gives); add_child(b); go.custom_minimum_size = Vector2(104, 36); go.size_flags_vertical = SIZE_SHRINK_CENTER; go.pressed.connect(func() -> void: page.collect("m%d" % page.log_.milestone())); add_child(go)
+		page = p; add_theme_constant_override("separation", 18); custom_minimum_size.y = LogPage.HEAD; var a := Kit.col(6 if not Phone.on else 0); a.alignment = ALIGNMENT_CENTER; a.size_flags_horizontal = SIZE_EXPAND_FILL; sum.mouse_filter = MOUSE_FILTER_PASS; a.add_child(sum); bar.page = p; a.add_child(bar); add_child(a)
+		var b := Kit.col(0); b.alignment = ALIGNMENT_CENTER; b.custom_minimum_size.x = 210; b.add_child(when); b.add_child(gives); add_child(b); go.custom_minimum_size = Vector2(104, Phone.tall(36.0, 40.0)); go.size_flags_vertical = SIZE_SHRINK_CENTER; go.pressed.connect(func() -> void: page.collect("m%d" % page.log_.milestone())); add_child(go)
 		pick.alignment = ALIGNMENT_CENTER; pick.add_child(PageBits.centred(Kit.text(Collection.ui.pick, 14, Pal.MUTED))); var h := Kit.row(4); title.custom_minimum_size.x = 158; title.size_flags_vertical = SIZE_SHRINK_CENTER; title.tooltip_text = Collection.ui.shown; title.mouse_filter = MOUSE_FILTER_PASS
 		for way in [-1, 1]: var x := Kit.Arrow.new(way); x.pressed.connect(func() -> void: page.log_.turn(way); page.panels.wants.emit("sound", "tick"); page.refresh()); h.add_child(x)
 		h.add_child(title); h.move_child(title, 1); pick.add_child(h); add_child(pick)

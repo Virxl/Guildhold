@@ -72,7 +72,7 @@ class Choice extends PanelContainer:
 	func _init(names: Array, on: int, act: Callable) -> void:
 		add_theme_stylebox_override("panel", Kit.flat(PageBits.DEEP, 8, Pal.LINE, 3, 3)); size_flags_vertical = SIZE_SHRINK_CENTER; var h := Kit.row(2); add_child(h)
 		for i in names.size():
-			var b := Kit.button(names[i], "soft" if i == on else "quiet", 14); b.custom_minimum_size = Vector2(58, 32); h.add_child(b); b.pressed.connect(func() -> void: act.call(i))
+			var b := Kit.button(names[i], "soft" if i == on else "quiet", 14); b.custom_minimum_size = Vector2(58, Phone.tall(32.0, 38.0)); h.add_child(b); b.pressed.connect(func() -> void: act.call(i))
 			for s in ["normal", "hover", "pressed"]: var z := Kit.flat(Pal.HOVER if i == on else Color(0.75, 0.84, 1.0, 0.10 if s == "hover" else 0.0), 6, Pal.GOLD if i == on else Color.TRANSPARENT, 12, 4); b.add_theme_stylebox_override(s, z)
 
 
@@ -80,7 +80,7 @@ class Choice extends PanelContainer:
 class Slide extends HSlider:
 	var held := false
 	func _init(x: int) -> void:
-		max_value = 100; step = 1; page = 0; value = x; custom_minimum_size = Vector2(120, 30); size_flags_horizontal = SIZE_EXPAND_FILL; size_flags_vertical = SIZE_SHRINK_CENTER; scrollable = false; mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		max_value = 100; step = 1; page = 0; value = x; custom_minimum_size = Vector2(120, Phone.tall(30.0)); size_flags_horizontal = SIZE_EXPAND_FILL; size_flags_vertical = SIZE_SHRINK_CENTER; scrollable = false; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		var im := Image.create_empty(20, 20, false, Image.FORMAT_RGBA8); var none := ImageTexture.create_from_image(im); for k in ["grabber", "grabber_highlight", "grabber_disabled"]: add_theme_icon_override(k, none)
 		for k in ["slider", "grabber_area", "grabber_area_highlight", "focus"]: add_theme_stylebox_override(k, StyleBoxEmpty.new())
 		value_changed.connect(func(_x: float) -> void: queue_redraw()); for e: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: e.connect(queue_redraw)

@@ -15,7 +15,9 @@ The game connects to the address in `guild/guild.json`, `"server"`. If that is e
 
 ## What it keeps
 
-In the data folder: `clans/<id>.json`, one for each clan, and `players.json` with each player's id, name, clan and a hash of their key. No email, no password, no address. Changes are written every five seconds.
+In the data folder: `clans/<id>.json`, one for each clan, and `players.json` with each player's id, name, clan and a hash of their key. Changes are written every five seconds.
+- `accounts.json`: the accounts. The login name, when it was made and last used, which characters are in it, and hashes of the password, of the recovery code and of the devices that are logged in. No email and no address, and nothing a password could be read from.
+- `saves/<login name>_<0 to 2>.json`: the last save of each character in an account, as text. `.bak` is the one before, `.gone` one that was deleted, until the next one in its place is. Written at once.
 - `reports.jsonl`: what players have reported, one on each line, with the last 20 messages of that chat. `reports_done.txt`: the numbers of the closed ones. At 20 MB the file is put aside as `reports_1.jsonl` and so on, and the open ones go on in a new one. At most 300 new reports an hour are taken.
 - `banned.txt`: one player id on each line. They are sent away.
 - `filter.txt`: your own words for the word filter, besides those in `server/words.txt`. Numbers like 45s or 15hits are never taken for letters. One on each line: `word` is a word of its own, `word*` the beginning of one, `*word*` anywhere in one, `+word` is always allowed. It is read again every ten seconds. Spaces, dots, digits for letters, accents and repeated letters do not get around it. In messages, descriptions and notices the word becomes stars. A clan with such a name is refused, and a player with one is shown to others as "Player" and a number.
@@ -45,7 +47,14 @@ Whoever is silenced sees for how long. Whoever is reported is never told.
 
 ## Who is who
 
-There is no sign-up. A game makes up an id and a secret key for each character and keeps them in its save. The first to show an id owns it. Whoever loses the save loses the character, and its place in the clan.
+Without an account a game makes up an id and a secret key for each character and keeps them in its save. The first to show an id owns it. Whoever loses the save loses the character, and its place in the clan.
+
+With an account the login takes the place of the key: `server/accounts.gd`. The game turns the password into something else before it sends it, and the server does so once more with a salt of its own. After five wrong tries a login name has to wait 30 seconds between tries.
+- A character is on one device at a time. When another one opens it, the server asks the first to save and let go. If it does not answer within four seconds it loses the character, and what it sends after that is refused.
+- Each save has a number, and a save is only taken on top of the one the device has seen. If a character was played on two devices without a connection, the game asks which one to keep, and puts the other one aside as a file.
+- A forgotten password: only the recovery code helps. There is no email address to send anything to. Do not reset a password because somebody asks for it: you cannot know who they are.
+- With less than 2 GB left on the disk nobody can make an account or add a character. Everybody else goes on.
+- Deleting an account, in the game under Settings, Game, Account, deletes its characters and takes them out of their clans at once. Backups of the server keep them until they are replaced.
 
 ## Rewards are paid once
 

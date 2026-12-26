@@ -140,7 +140,7 @@ func _fade(k: String, to: float, s: float) -> Tween:
 
 
 func _process(_d: float) -> void:
-	var gone: bool = game.settings.hush and not DisplayServer.window_is_focused()
+	var gone: bool = (game.settings.hush or Phone.real) and not DisplayServer.window_is_focused()        # on a phone somebody is calling, and there is no setting for it
 	if gone != away:
 		if hush: hush.kill()
 		away = gone; hush = create_tween(); hush.tween_method(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))), db_to_linear(AudioServer.get_bus_volume_db(0)), 0.0 if gone else 1.0, 0.8)

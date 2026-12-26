@@ -5,7 +5,7 @@ class_name Clicks extends Feature
 const MOST_AHEAD := 1.0e60           # no head start is ever believed above this. With more the prices would run over, and a price that runs over reads as 0
 const OLD_CLICK := 0.1               # until version 0.3 a click paid this many seconds of income
 
-static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/clicks.json"))
+static var data: Dictionary = Phone.read("res://play/clicks.json")
 var levels := {}
 var ahead := 1.0                     # somebody from before there were these upgrades keeps what a click paid them, and their level 1 costs more to match. 1 for everybody new
 var rng := RandomNumberGenerator.new()

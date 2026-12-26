@@ -11,7 +11,7 @@ func setup(p: GuildPage, z: Vector2) -> void:
 	var box := GuildBits.pane(hold, 12, 8); box.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(box); hold.get_v_scroll_bar().changed.connect(func() -> void: if follow: hold.scroll_vertical = int(hold.get_v_scroll_bar().max_value))
 	hold.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: var b := hold.get_v_scroll_bar(); follow = x >= b.max_value - b.page - 30.0)
 	hush_says = PageBits.centred(Kit.wrap("", 15, GuildBits.BAD)); hush = GuildBits.pane(hush_says, 12, 9); hush.visible = false; v.add_child(hush)
-	var h := Kit.row(8); bar = h; v.add_child(h); field = GuildBits.field(int(GuildState.num.text), u.chat_hint, 16, 42.0); field.keep_editing_on_text_submit = true; field.text_submitted.connect(func(_s: String) -> void: _send()); h.add_child(field); send_ = Kit.button(u.chat_send, "wait", 16); send_.custom_minimum_size = Vector2(110, 42); send_.pressed.connect(_send); h.add_child(send_); field.text_changed.connect(func(_s: String) -> void: _paint())
+	var h := Kit.row(8); bar = h; v.add_child(h); field = GuildBits.field(int(GuildState.num.text), u.chat_hint, 16, 42.0); field.keep_editing_on_text_submit = true; field.text_submitted.connect(func(_s: String) -> void: _send()); h.add_child(field); send_ = Kit.button(u.chat_send, "wait", 16); send_.custom_minimum_size = Vector2(110, Phone.tall(42.0)); send_.pressed.connect(_send); h.add_child(send_); field.text_changed.connect(func(_s: String) -> void: _paint())
 	side = Kit.col(8); var q := GuildBits.pane(side, 14, 10); q.custom_minimum_size.x = w; q.clip_contents = true; add_child(q)
 
 
@@ -39,7 +39,7 @@ func _side(g: GuildState, here: Array) -> void:
 	var h := Kit.row(8); side.add_child(h); h.add_child(Kit.text(u.chat_here, 16, Pal.CREAM, "bold")); h.add_child(Kit.push()); h.add_child(Kit.text("%d" % here.size(), 16, Pal.GOOD, "bold")); var v := Kit.col(8); side.add_child(GuildBits.scroll(page.panels, v))
 	for x: String in here: var m: Dictionary = g.members[x]; var r := Kit.row(9); r.add_child(GuildBits.face_of(guild, x, 32.0)); var n := RaidBits.short(Kit.text(m.name, 15, GuildBits.YOU if x == page.me() else Pal.CREAM)); r.add_child(GuildBits.middle(GuildBits.wide(n))); v.add_child(r)
 	if guild.muted.is_empty(): return
-	v.add_child(Kit.gap(0, 4)); v.add_child(Kit.text(u.blocked, 15, Pal.MUTED, "bold")); for x: String in guild.muted: var r := Kit.row(8); r.add_child(GuildBits.middle(GuildBits.wide(RaidBits.short(Kit.text(guild.muted[x], 14, Pal.MUTED))))); var b := Kit.button(u.unblock, "soft", 14); b.custom_minimum_size.y = 28; b.pressed.connect(_mute.bind(x, false)); r.add_child(b); v.add_child(r)
+	v.add_child(Kit.gap(0, 4)); v.add_child(Kit.text(u.blocked, 15, Pal.MUTED, "bold")); for x: String in guild.muted: var r := Kit.row(8); r.add_child(GuildBits.middle(GuildBits.wide(RaidBits.short(Kit.text(guild.muted[x], 14, Pal.MUTED))))); var b := Kit.button(u.unblock, "soft", 14); b.custom_minimum_size.y = Phone.tall(28.0); b.pressed.connect(_mute.bind(x, false)); r.add_child(b); v.add_child(r)
 func _mute(x: String, on: bool) -> void: guild.mute(x, on); version = -1; refresh()
 
 
@@ -57,9 +57,9 @@ class Row extends PanelContainer:
 			var a := Kit.row(8); v.add_child(a); a.add_child(Kit.text(e.name, 15, GuildBits.YOU if e.who == of.page.me() else GuildBits.COIN, "bold")); var t := GuildBits.tag(e.rank); if t: a.add_child(t)
 			var s := GuildBits.title(m); if s != "": a.add_child(GuildBits.middle(Kit.text(s, 14, Pal.MUTED)))
 			a.add_child(GuildBits.middle(when))
-		var says := Kit.wrap(e.text, 15, Pal.CREAM); says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(says); does = Kit.row(4); does.size_flags_vertical = SIZE_SHRINK_BEGIN; does.modulate.a = 0.0; h.add_child(does); var mine: bool = e.who == of.page.me()
-		under = v; if mine: _delete(does, "quiet", 24.0)
-		else: var b := Kit.button(u.chat_more, "quiet", 14); b.custom_minimum_size.y = 24; b.pressed.connect(_turn); does.add_child(b)
+		var says := Kit.wrap(e.text, 15, Pal.CREAM); says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(says); does = Kit.row(4); does.size_flags_vertical = SIZE_SHRINK_BEGIN; does.modulate.a = 0.0 if not Phone.on else 0.8; h.add_child(does); var mine: bool = e.who == of.page.me()
+		under = v; if mine: _delete(does, "quiet", Phone.tall(24.0, 42.0))
+		else: var b := Kit.button(u.chat_more, "quiet", 14); b.custom_minimum_size.y = Phone.tall(24.0, 42.0); b.pressed.connect(_turn); does.add_child(b)
 	func _delete(to: Control, kind: String, tall: float) -> void: var b := GuildBits.Sure.new(tab.u.chat_delete, tab.u.chat_delete + "?", kind); b.custom_minimum_size.y = tall; to.add_child(b); b.yes.connect(func() -> void: tab.page.ask("unsay", {id = id}); tab.version = -1; tab.refresh())
 	func _turn() -> void:
 		if more: _less()
@@ -67,14 +67,14 @@ class Row extends PanelContainer:
 	func _less() -> void: if more: under.remove_child(more); more.queue_free(); more = null
 	func _below(c: Control) -> void: _less(); more = c; under.add_child(c); tab.hold.ensure_control_visible.call_deferred(self)
 	func _more() -> void:
-		var u := tab.u; var guild := tab.guild; var g := guild.state(); var me := tab.page.me(); var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 6); h.add_theme_constant_override("v_separation", 6); var add := func(s: String, tip: String, does_: Callable) -> void: var b := Kit.button(s, "soft", 14); b.custom_minimum_size.y = 28; b.tooltip_text = tip; b.pressed.connect(does_); h.add_child(b)
+		var u := tab.u; var guild := tab.guild; var g := guild.state(); var me := tab.page.me(); var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 6); h.add_theme_constant_override("v_separation", 6); var add := func(s: String, tip: String, does_: Callable) -> void: var b := Kit.button(s, "soft", 14); b.custom_minimum_size.y = Phone.tall(28.0); b.tooltip_text = tip; b.pressed.connect(does_); h.add_child(b)
 		if guild.link.can("report"): add.call(u.report, "", func() -> void: var r := GuildReport.new(tab.page, "line", str(id)); r.closed.connect(_less); _below(r))
 		add.call(u.block, u.block_tip % name_, func() -> void: tab._mute(who, true))
 		if guild.link.can("mute") and g.may_mute(me, who): var off := g.quiet_left(who, guild.now()) > 0.0; add.call(u.unmute if off else u.mute, "" if off else u.mute_tip % name_, func() -> void: _less(); tab.page.ask("unmute" if off else "mute", {who = who}))
-		if g.officer(me): _delete(h, "soft", 28.0)
+		if g.officer(me): _delete(h, "soft", Phone.tall(28.0))
 		add.call(u.chat_less, "", _less); _below(h)
 	func put(e: Dictionary) -> void: GuildBits.say(when, GuildBits.ago(e.at, tab.page.guild.now()))
 	func _process(_d: float) -> void:
-		if does == null: return
+		if does == null or Phone.on: return        # without a mouse the button is always there
 		var on := is_visible_in_tree() and get_global_rect().has_point(get_global_mouse_position()) and tab.hold.get_global_rect().has_point(get_global_mouse_position()); if on == over: return
 		over = on; does.modulate.a = 1.0 if on else 0.0; add_theme_stylebox_override("panel", Kit.flat(Color(0.75, 0.84, 1.0, 0.06 if on else 0.0), 6, Color.TRANSPARENT, 8, get_theme_stylebox("panel").content_margin_top))

@@ -9,5 +9,5 @@ func _init(page: GuildPage, kind: String, id: String) -> void:
 	var u := page.u; add_theme_constant_override("h_separation", 6); add_theme_constant_override("v_separation", 6); size_flags_horizontal = SIZE_EXPAND_FILL; add_child(GuildBits.middle(Kit.text(u.report_ask, 14, Pal.MUTED)))
 	for k: String in u.report_why:
 		if k == "name" and kind == "line": continue        # that is about a player, not a message
-		var b := Kit.button(u.report_why[k], "soft", 14); b.custom_minimum_size.y = 28; b.pressed.connect(func() -> void: page.ask("report", {kind = kind, id = id, why = k}); closed.emit()); add_child(b)
-	var no := Kit.button(u.cancel, "quiet", 14); no.custom_minimum_size.y = 28; no.pressed.connect(closed.emit); add_child(no)
+		var b := Kit.button(u.report_why[k], "soft", 14); b.custom_minimum_size.y = Phone.tall(28.0); b.pressed.connect(func() -> void: page.ask("report", {kind = kind, id = id, why = k}); closed.emit()); add_child(b)
+	var no := Kit.button(u.cancel, "quiet", 14); no.custom_minimum_size.y = Phone.tall(28.0); no.pressed.connect(closed.emit); add_child(no)

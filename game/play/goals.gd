@@ -6,7 +6,7 @@ class_name Goals extends Feature
 const MOST := 1.0e15                 # no count is ever believed above this. Cash is
 const BARS := {guns = 0, tools = 1, horses = 2}
 
-var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/goals.json"))
+var data: Dictionary = Phone.read("res://play/goals.json")
 var num: Dictionary = data.numbers
 var ui: Dictionary = data.ui
 var tracks: Array = data.tracks

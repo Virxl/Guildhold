@@ -12,7 +12,7 @@ const TOWN := "town"
 const SET := "set"                       # everything else
 const BONUS: Array[String] = ["income", "quests", "clicks"]
 
-static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/armory.json"))
+static var data: Dictionary = Phone.read("res://play/armory.json")
 static var num: Dictionary = data.numbers
 static var ui: Dictionary = data.ui
 static var places: Array = data.slots.map(func(s: Dictionary) -> String: return s.id)
@@ -204,7 +204,7 @@ func sure(n: int) -> Dictionary: var l := drops_of(n); var r: Dictionary = data.
 static func boss_name(n: int, in_line := false) -> String: var s: String = _towers()[posmod(n, 12)]; return "the " + s if in_line else s
 static var _names := []
 static func _towers() -> Array:
-	if _names.is_empty(): _names = JSON.parse_string(FileAccess.get_file_as_string("res://content.json")).weeks.map(func(w: Dictionary) -> String: return w.tower)
+	if _names.is_empty(): _names = Phone.read("res://content.json").weeks.map(func(w: Dictionary) -> String: return w.tower)
 	return _names
 ## Where a material comes from.
 func source(m: String, short := false) -> String:

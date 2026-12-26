@@ -4,13 +4,13 @@ class_name Shop extends Control
 
 const GAP := 10.0
 const LEAST := 170.0             # a card is at least this wide
-const HEAD := 32.0               # the line on top that stays
+static var HEAD := 48.0 if Phone.on else 32.0        # the line on top that stays
 const SECTION := 39.0            # a heading between the cards
 const TOP := 14.0
 const SIDE := 10.0               # room at the left and right for the light around a card
-const FOOT := 54.0               # and at the foot for the button that buys the best
+static var FOOT := 56.0 if Phone.on else 54.0        # and at the foot for the button that buys the best
 
-static var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/shop.json"))
+static var words: Dictionary = Phone.read("res://ui/shop.json")
 static var left_at := 0.0        # how far down you were when you last left this page
 
 var game: Game
@@ -44,15 +44,15 @@ var line_ := HEAD                # where the grid begins
 
 func setup(g: Game, p: Panels) -> void:
 	game = g; panels = p; goods = ShopGoods.new(g); room = p.page; if p.fixed == Vector2.ZERO: room.y = clampf(p.get_window().size.y / p.get_window().content_scale_factor - 170.0, 240.0, room.y)
-	var beside := p.slim; custom_minimum_size = room; size = room; cols = int((room.x + GAP) / (LEAST + GAP)); cols = clampi(cols, 2, 3) if beside else maxi(4, cols); wide = (room.x - GAP * (cols - 1)) / cols; ShopCard.brief = false; ShopCard.across = wide - ShopCard.PAD * 2.0
+	var beside := p.slim; custom_minimum_size = room; size = room; cols = int((room.x + GAP) / (LEAST + GAP)); cols = clampi(cols, 3 if Phone.on else 2, 3) if beside else maxi(4, cols); wide = (room.x - GAP * (cols - 1)) / cols; ShopCard.brief = false; ShopCard.across = wide - ShopCard.PAD * 2.0
 	head.size = Vector2(room.x, HEAD); head.mouse_filter = MOUSE_FILTER_IGNORE; head.draw.connect(_draw_head); roll.position = Vector2(-SIDE, HEAD); roll.size = Vector2(room.x + SIDE + 18.0, room.y - HEAD); roll.add_child(sheet); p._thin_bar(roll.get_v_scroll_bar()); sheet.mouse_filter = MOUSE_FILTER_PASS; sheet.draw.connect(_draw_sheet)
 	over.size = room; over.mouse_filter = MOUSE_FILTER_IGNORE; over.draw.connect(_draw_edges); sky.size = room
 	for c: Control in [roll, over, head, sky]: add_child(c)
 	many.chosen.connect(func() -> void: panels.wants.emit("sound", "tick"); refresh()); add_child(many); var right := room.x
-	if p.fixed == Vector2.ZERO or beside: var x := Kit.Icon.new("close", "Close"); x.name = "Close"; x.pressed.connect(func() -> void: if beside: p.wants.emit("shop", false) else: p.shut()); add_child(x); x.size = x.custom_minimum_size; x.position = Vector2(room.x - 34.0, 0); right -= 46.0
-	many.reset_size(); many.position = Vector2(right - many.size.x, 1.0); many.minimum_size_changed.connect(func() -> void: many.reset_size(); many.position.x = right - many.size.x)
-	if beside: jump = ShopBits.Jump.new(); jump.position = Vector2(0, HEAD + 5.0); jump.chosen.connect(_jump); add_child(jump)
-	if beside: pill = Kit.Pill.new(); pill.name = "Best"; pill.custom_minimum_size = Vector2(0, 38); pill.size_flags_vertical = SIZE_SHRINK_BEGIN; pill.fs = 15; pill.tooltip_text = Hud.words.next_buy.tip; pill.focus_mode = FOCUS_NONE; pill.pressed.connect(buy_next); add_child(pill); key_ = Kit.text(Hud.words.next_buy.key, 14, Pal.MUTED); add_child(key_); many.get_child(0).visible = room.x >= 580.0
+	if p.fixed == Vector2.ZERO or beside: var x := Kit.Icon.new("close", "Close"); x.name = "Close"; x.pressed.connect(func() -> void: if beside: p.wants.emit("shop", false) else: p.shut()); add_child(x); x.size = x.custom_minimum_size; x.position = Vector2(room.x - 34.0, 0); right -= 46.0; if Phone.on: x.size = Vector2(48, 44); x.position = Vector2(room.x - 42.0, 0)
+	many.reset_size(); many.position = Vector2(right - many.size.x, 1.0); many.minimum_size_changed.connect(func() -> void: many.reset_size(); if Phone.on and beside: _low() else: many.position.x = right - many.size.x)
+	if beside: jump = ShopBits.Jump.new(); jump.position = Vector2(0, 1.0 if Phone.on else HEAD + 5.0); jump.chosen.connect(_jump); add_child(jump)
+	if beside: pill = Kit.Pill.new(); pill.name = "Best"; pill.custom_minimum_size = Vector2(0, 38); pill.size_flags_vertical = SIZE_SHRINK_BEGIN; pill.fs = 15; pill.tooltip_text = Hud.words.next_buy.tip; pill.focus_mode = FOCUS_NONE; pill.pressed.connect(buy_next); add_child(pill); key_ = Kit.text(Hud.words.next_buy.key, 14, Pal.MUTED); add_child(key_); many.get_child(0).visible = room.x >= 580.0; if Phone.on: many.get_child(0).visible = false; key_.text = ""; pill.fs = 14; pill.button_down.connect(func() -> void: pill.held = 0.0); pill.button_up.connect(func() -> void: pill.held = -1.0)        # held down it goes on buying, like Space
 	roll.get_v_scroll_bar().value_changed.connect(_rolled); _build(); tall(room.y); refresh()
 	if left_at > 0.0: _back.call_deferred()
 	p.live.append(refresh)
@@ -60,12 +60,16 @@ func setup(g: Game, p: Panels) -> void:
 
 ## Beside the town the page is only as tall as what is on it, up to this.
 func tall(h: float) -> void:
-	line_ = HEAD + (_jumps() if jump else 0.0); if jump: jump.visible = line_ > HEAD
+	line_ = HEAD + (_jumps() if jump else 0.0); if jump: jump.visible = line_ > HEAD if not Phone.on else bands.size() > 1 and _foot(); if Phone.on: head.queue_redraw()
 	room.y = h; custom_minimum_size = room; size = room; roll.position.y = line_; roll.size.y = h - line_ - (FOOT if _foot() else 0.0); over.size = room; sky.size = room; over.queue_redraw()
 	if pill: pill.visible = _foot(); key_.visible = pill.visible; pill.position = Vector2(0, h - FOOT + 6.0); key_.size = key_.get_minimum_size(); pill.size = Vector2(room.x - key_.size.x - 12.0, 38); key_.position = Vector2(room.x - key_.size.x, h - FOOT + 15.0)
+	if Phone.on and pill: _low()
+## On a phone the choice of how many stands beside the button at the foot, and the sections where the title was.
+func _low() -> void:
+	var w := many.size.x + 10.0 if many.visible else 0.0; many.position = Vector2(0, room.y - FOOT + 6.0); pill.position = Vector2(w, room.y - FOOT + 7.0); pill.size = Vector2(room.x - w, 42)
 func _foot() -> bool: return pill != null and (game.rules.best >= 1 or game.rules.begun_again() or game.rules.lv[0] >= 5)
 func need() -> float: return HEAD + _jumps() + full + (FOOT if _foot() else 0.0)
-func _jumps() -> float: return 38.0 if jump and bands.size() > 1 and _foot() else 0.0
+func _jumps() -> float: return 38.0 if jump and not Phone.on and bands.size() > 1 and _foot() else 0.0
 func _jump(kind: String) -> void:
 	for b: Dictionary in bands: if b.heads[0].kind == kind: roll.go(0.0 if b == bands[0] else b.y + 1.0)
 
@@ -76,7 +80,7 @@ func buy_next() -> void: var c: ShopCard = cards.get(best_id()); if c: _buy(c)
 func _pill() -> void:
 	if pill == null or not pill.visible: return
 	var c: ShopCard = cards.get(best_id()); if c == null: return
-	goods.fill(c); var w: Dictionary = Hud.words.next_buy; pill.put((w.open if c.state == ShopCard.NEXT else w.up) % c.title, "" if c.state == ShopCard.NEXT else c.many, c.cost, c.fill, c.can)
+	goods.fill(c); var w: Dictionary = Hud.words.next_buy; pill.put((w.open if c.state == ShopCard.NEXT else w.up if not Phone.on else "%s") % c.title, "" if c.state == ShopCard.NEXT else c.many, c.cost, c.fill, c.can)
 
 
 func _back() -> void:
@@ -119,7 +123,7 @@ func _build() -> void:
 			c.home = to; all[id] = c; order.append(c); at += 1
 	for id: String in cards: if not all.has(id): cards[id].queue_free()
 	cards = all; y += ShopCard.TALL + 14.0; full = y; sheet.custom_minimum_size = Vector2(room.x + SIDE * 2.0, y); sheet.size = sheet.custom_minimum_size; _neighbours(order); sheet.queue_redraw(); head.queue_redraw(); _notes(); if jump: jump.show_these(bands.map(func(b: Dictionary) -> String: return b.heads[0].kind)); jump.at(_top()); if not first: tall(room.y)
-	many.visible = game.rules.best >= 2 or game.rules.begun_again() or (game.feature("raid") as Raid).open()
+	many.visible = game.rules.best >= 2 or game.rules.begun_again() or (game.feature("raid") as Raid).open(); if Phone.on and pill: many.visible = many.visible and _foot(); _low()
 	if not first and from > 4 and stay != 0.0: _stay.call_deferred(from + stay)        # what you were looking at does not move away
 
 
@@ -172,7 +176,7 @@ func _notes() -> void:
 
 
 func _process(d: float) -> void:
-	roll.motion = game.settings.motion
+	roll.motion = game.settings.motion; if pill and pill.held >= 0.0: pill.held += minf(d, 0.05); if pill.held > 0.55: pill.held -= 0.14; buy_next()
 	if held == null: return
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or not held.is_hovered(): held = null; return
 	held_for += minf(d, 0.05)
@@ -181,7 +185,7 @@ func _process(d: float) -> void:
 
 # ---- buying
 
-func _down(c: ShopCard) -> void: if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): held = c; held_for = 0.0
+func _down(c: ShopCard) -> void: if not Phone.on and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): held = c; held_for = 0.0
 func _press(c: ShopCard) -> void: _buy(c)
 func _buy(c: ShopCard, again := false) -> void:
 	last_press = Time.get_ticks_msec(); var got := goods.buy(c, panels.wants)
@@ -233,7 +237,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 ## The headings of the row of sections at the top stay in sight, on the line with the choice of how many to buy.
 func _draw_head() -> void:
 	var on := _top()
-	if on.is_empty() or jump: _title(head, 0.0, 25.0, words.title, "", 22); return
+	if jump and Phone.on and jump.visible: return
+	if on.is_empty() or jump: _title(head, 0.0, 25.0 if not Phone.on else 31.0, words.title, "", 22); return
 	for h: Dictionary in on.heads: _title(head, h.x, 25.0, h.title, h.note if not many.visible or h.x + 110.0 + ShopCard.wide(h.note) < many.position.x else "", 22)
 
 

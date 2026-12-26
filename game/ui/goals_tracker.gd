@@ -2,7 +2,7 @@ class_name GoalsTracker extends Button
 ## The one goal that is nearest, small and quiet beside the quests. When it is done it lights up, and a click collects it.
 
 const TALL := 56.0
-const WIDE := 214.0
+static var WIDE := 214.0             # on a phone what is left of the town beside the quests
 const STAY := 8.0                    # it does not jump to another goal more often than this
 var main: Control
 var game: Game
@@ -52,7 +52,7 @@ func tick() -> void:
 	if on.done and not lit: glow = 0.0
 	if on.done and not lit and t - _rang > 20.0: _rang = t; main.sound.say("goal")
 	lit = on.done; share = on.share
-	a = says(on) if many == 0 else goals.ui.done_many % many
+	a = says(on) if many == 0 else goals.ui.done_many % many; if Phone.on: a = Kit.cut(a, WIDE - 24.0)
 	var pay: String = goals.reward_text(goals.reward(on.t) if many == 0 else goals.all_pay(done)); b = goals.progress(on) if not lit else goals.ui.collect_what % pay
 	if many > 0: b = goals.ui.collect_all
 	elif lit and _wide(b, true, 14) > WIDE - 26.0: b = goals.ui.collect_some        # what it is stands beside the cash a moment later

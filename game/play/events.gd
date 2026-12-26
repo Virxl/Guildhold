@@ -6,7 +6,7 @@ class_name Events extends Feature
 
 const LONG := 60.0                   # time in one piece longer than this was spent with the game shut
 const ASKS: Array[String] = ["trader", "loan"]
-var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/events.json"))
+var data: Dictionary = Phone.read("res://play/events.json")
 var num: Dictionary = data.numbers
 var open := 0.0                      # how long the game has been open, ever
 var next := 0.0                      # seconds until something comes by

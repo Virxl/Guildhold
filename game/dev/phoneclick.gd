@@ -1,0 +1,157 @@
+extends Node
+## The game with fingers only, on the glass of a phone: w8.sh NAME click phoneclick --phone [size=0..4] [part=pages|start|touch] [ui=0..2, the size of the text] (TIME=400 for all of it, in the background)
+## Every page at every size: what can be tapped is on the glass, not under the camera, not under something else and large enough. Then dragging, holding, several fingers and the keyboard.
+const SIZES := [[1600, 720, 320.0, 90], [2400, 1080, 420.0, 0], [2400, 1080, 420.0, 110], [2340, 1080, 391.0, 90], [2560, 1600, 320.0, 0]]        # dots, dpi, and the camera hole at the left
+const LEAST := 46.0                  # 53 units are 44 dp. A little less is still fine where two buttons stand beside each other
+const FILE := "user://phoneclick.json"
+var main: Node; var bad := 0; var n := 0; var tag := ""; var pressed := []; var heard := {}; var glass := Vector2i.ZERO
+func ok(c: bool, what: String) -> void:
+	n += 1; if not c: bad += 1; print("FAIL %s: %s" % [tag, what])
+func wait(s: float) -> void: await get_tree().create_timer(s).timeout
+func frames(k := 2) -> void: for i in k: await get_tree().process_frame
+
+
+# ---- fingers
+
+func touch(at: Vector2, down: bool, i := 0) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.pressed = down; e.position = at * main.K; Input.parse_input_event(e); await get_tree().process_frame
+func slide(from: Vector2, to: Vector2, i := 0) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = to * main.K; e.relative = (to - from) * main.K; e.screen_relative = e.relative; Input.parse_input_event(e); await get_tree().process_frame
+func tap(at: Vector2) -> void: await touch(at, true); await touch(at, false); await frames()
+func drag(from: Vector2, by: Vector2, rest := 0.12) -> void:
+	await touch(from, true); for i in 10: await slide(from + by * i / 10.0, from + by * (i + 1) / 10.0)
+	await wait(rest); await touch(from + by, false); await frames()
+func mid(c: Control) -> Vector2: return Fingers.seen(c).get_center()
+func press(c: Control) -> void: await tap(mid(c))
+func _heard(b: BaseButton) -> void: pressed.append(b)
+func listen() -> void:
+	pressed.clear(); for b: BaseButton in main.find_children("*", "BaseButton", true, false): if not heard.has(b.get_instance_id()): heard[b.get_instance_id()] = true; b.pressed.connect(_heard.bind(b))
+
+
+# ---- a page
+
+func safe() -> Rect2: var e := Phone.edge; return Rect2(e.x, e.y, main.W - e.x - e.z, main._tall() - e.y - e.w)
+func words(c: Control) -> String: return "%s '%s'" % [c.get_script().get_global_name() if c.get_script() and c.get_script().get_global_name() != "" else c.get_class(), str(c.get("text")) if c.get("text") else str(c.name) + " in " + (c.get_parent().get_script().get_global_name() if c.get_parent().get_script() else str(c.get_parent().name))]
+## Notes come and go, and are not what this is about.
+func clear() -> void:
+	for t: Control in main.toasts.all: t.queue_free()
+	main.toasts.all.clear()
+## The page of this kind that is open now.
+func page(kind: Script) -> Node: return main.panels.find_children("*", "", true, false).filter(func(c: Node) -> bool: return is_instance_of(c, kind) and not c.is_queued_for_deletion())[0]
+func guild() -> GuildPage: return page(GuildPage)
+## What is wrong with what is on the glass now. top: only what lies on this, because the rest is covered.
+func look(what: String, top: Node = null) -> void:
+	clear(); await frames(3); var from: Node = top if top else main; var glass_ := safe().grow(1.0); var whole := Rect2(0, 0, main.W, main._tall()).grow(1.0); var all: Array = from.find_children("*", "Control", true, false).filter(Fingers.taps); var seen := {}; var open: Panels = main.panels
+	if open.visible and top == null: all = all.filter(func(c: Control) -> bool: return open.is_ancestor_of(c) or not open.get_global_rect().grow(2.0).encloses(Fingers.seen(c)))        # the page lies over them
+	for c: Control in all: var r := Fingers.seen(c); if r.size.x > 6.0 and r.size.y > 6.0: seen[c] = r
+	ok(seen.size() > 0, what + ": there is something to tap")
+	for c: Control in seen:
+		var r: Rect2 = seen[c]; var full := c.get_global_rect(); ok(glass_.encloses(r), "%s: %s is on the glass %s" % [what, words(c), r]); var list := Fingers.list(c)
+		ok(r.size.x > full.size.x - 1.5 and (list != null or r.size.y > full.size.y - 1.5), "%s: %s is not cut off, %s of %s" % [what, words(c), r.size, full.size])
+		var hit := Fingers.pick(main, r.get_center()); ok(hit != null and (hit == c or c.is_ancestor_of(hit)), "%s: %s is under %s" % [what, words(c), words(hit) if hit else "nothing"])
+		if r.size.y < full.size.y - 1.0: continue        # half scrolled out
+		for x in 2:
+			var grow := maxf(0.0, Fingers.SIZE - r.size[x]) / 2.0; if grow <= 0.0: continue
+			var room := [grow, grow]
+			for q: Control in seen:
+				if q == c: continue
+				var o: Rect2 = seen[q]; var y := 1 - x; if o.end[y] <= r.position[y] + 2.0 or o.position[y] >= r.end[y] - 2.0: continue
+				if o.position[x] >= r.end[x] - 1.0: room[1] = minf(room[1], maxf(0.0, (o.position[x] - r.end[x]) / 2.0))
+				elif o.end[x] <= r.position[x] + 1.0: room[0] = minf(room[0], maxf(0.0, (r.position[x] - o.end[x]) / 2.0))
+			room[0] = minf(room[0], r.position[x]); room[1] = minf(room[1], whole.end[x] - r.end[x]); var z: float = r.size[x] + room[0] + room[1]; ok(z >= LEAST, "%s: %s has room for a finger, %.0f of %.0f units %s" % [what, words(c), z, LEAST, "across" if x == 0 else "high"])
+	var keys := seen.keys()
+	for i in keys.size(): for j in range(i + 1, keys.size()): if not keys[i].is_ancestor_of(keys[j]) and not keys[j].is_ancestor_of(keys[i]): ok(not seen[keys[i]].grow(-1.0).intersects(seen[keys[j]]), "%s: %s and %s are apart" % [what, words(keys[i]), words(keys[j])])
+	for l: Label in from.find_children("*", "Label", true, false):
+		if not l.is_visible_in_tree() or (open.visible and top == null and not open.is_ancestor_of(l)) or l.text.strip_edges() == "" or l.modulate.a < 0.1: continue
+		var r := l.get_global_rect(); var s := Fingers.seen(l); if s.size.x < 1.0 or s.size.y < 1.0: continue
+		ok(s.size.x > r.size.x - 2.0, "%s: the words '%s' are not cut off, %.0f of %.0f" % [what, l.text.left(40), s.size.x, r.size.x]); ok(whole.encloses(s), "%s: the words '%s' are on the glass" % [what, l.text.left(40)])
+		if Fingers.list(l) == null and l.get_line_count() * 8 < r.size.y: ok(s.size.y > r.size.y - 3.0, "%s: the words '%s' are not cut off below, %.0f of %.0f" % [what, l.text.left(40), s.size.y, r.size.y])
+
+
+## A finger on a button in a list pulls the list and presses nothing.
+func pulls(what: String, top: Node = null) -> void:
+	for s: ScrollContainer in (top if top else main).find_children("*", "ScrollContainer", true, false):
+		var bar := s.get_v_scroll_bar(); if not s.is_visible_in_tree() or bar.max_value <= bar.page + 40.0: continue
+		var r := Fingers.seen(s); if r.size.y < 60.0 or r.size.x < 40.0: continue
+		bar.value = 0; await frames(3); listen(); var at := r.get_center(); for b: Control in s.find_children("*", "BaseButton", true, false): if Fingers.taps(b) and Fingers.seen(b).size.y > 20.0 and Fingers.seen(b).size.x > 20.0: at = mid(b); break
+		var was := bar.value; await drag(at, Vector2(0, -minf(110.0, at.y - 4.0))); ok(bar.value > was + 20.0, "%s: a finger pulls the list, %.0f then %.0f" % [what, was, bar.value]); ok(pressed.is_empty(), "%s: and presses nothing: %s" % [what, pressed.map(words)])
+		var there := bar.value; await drag(r.get_center(), Vector2(0, 90)); ok(bar.value < there, what + ": and back again")
+		return
+
+
+## Everything in it, one page after the other, only by tapping.
+func pages() -> void:
+	main._go("yard"); await wait(0.9); await look("town"); await pulls("upgrades"); var shop: Shop = main.side.shop
+	for b: Button in shop.find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text in [Shop.words.heads.gear, Shop.words.heads.clicks]): await press(b); await wait(0.5); await look("upgrades, " + b.text)
+	for k: String in ["company", "raid", "gear", "goals"]:
+		await press(main.icons[k]); await wait(0.7); ok(main.opener == k and main.panels.visible, k + " opens with a tap"); if not main.panels.visible: continue
+		match k:
+			"company":
+				var p := guild()
+				for t: String in GuildPage.TABS: await press(p.words[t]); await wait(0.3); ok(p.tab == t, "the tab %s opens" % t); await look("clan, " + t); await pulls("clan, " + t)
+				p.turn("members"); await frames(); (p.body as GuildMembers)._invite(true); await look("clan, invite"); (p.body as GuildMembers).open_("p1"); await look("clan, somebody else"); p.editing = true; p._build(); await look("clan, edit"); await pulls("clan, edit"); p.editing = false; p._build()
+			"raid": await look("raid"); for o: Node in main.panels.find_children("*", "", true, false).filter(func(c: Node) -> bool: return c is RaidPanel.Off): o._ask(true); await look("raid, call off")
+			"gear": for s: String in ["weapon", "ring"]: (page(GearPage) as GearPage).look_at_place(s); await wait(0.2); await look("equipment, " + s); await pulls("equipment, " + s)
+			"goals":
+				var p: GoalsPanel = (page(GoalsPanel) as GoalsPanel)
+				for i in 5: p.show_tab(i); await wait(0.3); await look("goals, tab %d" % i); await pulls("goals, tab %d" % i)
+	await press(main.icons.settings); await wait(0.5)
+	for k: String in ["sound", "display", "game"]: main.panels.part = k; main.panels.due = "settings"; main.panels.open("settings"); await wait(0.3); await look("settings, " + k); await pulls("settings, " + k)
+	await press(main.closer); await wait(0.3); ok(not main.panels.visible, "the x closes a page")
+	for q: Array in [["rebuild", null], ["class", null], ["perks", null], ["away", {hours = 9.0, supplies = 4.2e18}], ["lit", {n = 2, cash = 3.1e17, bags = 3, first = true, part = 0.42, drops = [{id = "mithril", n = 5}, {id = "iron", n = 8}, {id = "steel", n = 3}]}], ["credits", null]]:
+		main.panels.open(q[0], q[1]); await wait(0.6); await look("window, " + q[0], main.pop); var r: Rect2 = main.pop.get_global_rect(); ok(safe().grow(1.0).encloses(r), "window, %s: all of it is on the glass %s" % [q[0], r]); await pulls("window, " + q[0], main.pop); main.pop.shut(false); await frames(3)
+
+
+func touches() -> void:
+	main._go("yard"); await wait(1.0); var g: Game = main.game; var chest: Vector2 = main._to_ui(main.world.slot(0) + Vector2(-16, -14)); var c := g.clicks; await tap(chest); ok(g.clicks == c + 1, "a tap on the chest counts once, %d" % (g.clicks - c)); await wait(1.1)
+	c = g.clicks; for r in 2: for i in 3: await touch(chest + Vector2(i * 6 - 6, 0), true, i)
+	for i in 3: await touch(chest, false, i)
+	ok(g.clicks - c >= 3 and g.clicks - c <= 6, "three fingers count, each for itself: %d" % (g.clicks - c)); await wait(1.2); c = g.clicks; var t := Time.get_ticks_msec(); for i in 40: await touch(chest, true, i % 4); await touch(chest, false, i % 4)
+	var took := (Time.get_ticks_msec() - t) / 1000.0; ok(g.clicks - c <= int(12.0 * (took + 1.0)) + 1 and g.clicks - c >= 8, "and never more than the game allows: %d in %.1f s" % [g.clicks - c, took]); await wait(0.5)
+	# nothing stays lit
+	await press(main.icons.goals); await wait(0.4); var over := get_viewport().gui_get_hovered_control(); ok(over == null or over == main, "nothing stays lit after a tap: %s" % over); await press(main.closer); await wait(0.5)
+	# a small button takes a finger that comes down beside it
+	var x: Control = main.side.shop.get_node("Close"); var r := Fingers.seen(x); await tap(Vector2(r.get_center().x, r.position.y + r.size.y / 2.0 - minf(24.0, r.size.y / 2.0 + 6.0))); await wait(0.7); ok(not main.side.visible, "a finger just beside a small button still means it"); await press(main.icons.yard); await wait(0.9); ok(main.side.visible, "and the dock brings the upgrades back")
+	# holding shows the tip and presses nothing
+	var card: Control = main.side.shop.cards.s1; main.side.shop.point("s1"); await wait(1.0); listen(); var at := mid(card); await touch(at, true); await wait(0.65); var tip := Fingers.one.tip; ok(is_instance_valid(tip) and tip.visible, "holding a card shows its tip"); if is_instance_valid(tip): var z := tip.get_global_rect(); ok(Rect2(0, 0, main.W, main._tall()).encloses(z) and not z.has_point(at), "the tip is on the glass and not under the finger %s, finger %s" % [z, at])
+	var lv: int = g.rules.lv[1]; await touch(at, false); await frames(); ok(pressed.is_empty() and g.rules.lv[1] == lv and not is_instance_valid(Fingers.one.tip), "letting go presses nothing, and the tip is gone")
+	g.rules.bank = 1e60; await wait(0.6); var before: int = g.rules.lv[1]; await tap(at); await wait(0.2); ok(g.rules.lv[1] > before, "a tap on the card buys, %d then %d" % [before, g.rules.lv[1]])
+	at = mid(main.icons.raid); await touch(at, true); await wait(0.6); ok(is_instance_valid(Fingers.one.tip), "an icon of the dock has a tip as well"); await touch(at, false); ok(main.opener == "yard", "and does not open")
+	# a finger that leaves the button presses nothing
+	listen(); at = mid(main.icons.raid); await drag(at, Vector2(160, 0)); ok(main.opener == "yard", "a finger that slides away from a button presses nothing")
+	# a fling runs on, and a tap stops it
+	main.game.settings.motion = true; await press(main.icons.gear); await wait(0.5); (page(GearPage) as GearPage).look_at_place("ring"); await wait(0.3); var bar: ScrollBar = (page(GearPage) as GearPage).roll.get_v_scroll_bar(); bar.value = 0; at = Fingers.seen(bar.get_parent()).get_center(); await drag(at, Vector2(0, -90), 0.0); var v := bar.value; await wait(0.25); ok(bar.value > v + 3.0 or bar.value >= bar.max_value - bar.page - 1.0, "a quick pull runs on, %.0f then %.0f" % [v, bar.value])
+	# the keyboard
+	await press(main.icons.company); await wait(0.5); var p := guild(); await press(p.words.chat); await wait(0.4); var f: LineEdit = (p.body as GuildChat).field; await press(f); ok(f.has_focus(), "a tap on the line to write in"); Phone.keys = int(get_window().size.y * 0.52); await wait(0.7)
+	var line := get_viewport().global_canvas_transform * f.get_global_rect(); ok(line.end.y <= main._tall() * 0.48 + 1.0 and line.position.y >= 0.0, "the line stays above the keyboard %s" % line); var send: Rect2 = get_viewport().global_canvas_transform * (p.body as GuildChat).send_.get_global_rect(); f.text = "Hello"; f.text_changed.emit("Hello"); await tap(send.get_center()); await wait(0.3); ok(f.text == "", "Send can be tapped while the keyboard is up, left: '%s'" % f.text)
+	Phone.keys = 0; await wait(0.7); ok(get_viewport().global_canvas_transform.origin.length() < 0.5, "and everything comes back when it goes"); f.release_focus()
+	# a second finger on another button
+	main._go("yard"); await wait(0.8); g.rules.bank = 1e60; before = g.rules.lv[1]; await touch(chest, true, 0); await touch(mid(main.side.shop.cards.s1), true, 1); await touch(mid(main.side.shop.cards.s1), false, 1); await touch(chest, false, 0); await wait(0.2); ok(g.rules.lv[1] > before, "a second finger buys while the first is on the chest")
+
+
+func start() -> void:
+	main.queue_free(); await wait(0.3); (load("res://main.gd") as GDScript).set("inside", false); main = load("res://main.tscn").instantiate(); add_child(main); get_window().size = glass; await wait(1.4); if main.front == null: ok(false, "the title"); return
+	await look("title", main.front); main.front._sure(range(3).filter(func(i: int) -> bool: return main.front.cast[i] != null)[0]); await frames(3); var no: Rect2 = main.front.no_.get_global_rect(); ok(safe().encloses(no) and no.size.y >= 38.0, "the question can be answered %s" % no); await tap(no.get_center()); await wait(0.2); ok(main.front.no_ == null, "and Cancel takes it back")
+	main.front._new(); await wait(0.9); ok(main.front.page == "maker", "a new character"); await look("maker", main.front); for l: Control in main.front.littles: await press(l); ok(l.on, "a tap chooses " + l.label.text)
+	await press(main.front.name_edit); ok(main.front.name_edit.has_focus(), "the name can be changed"); Phone.keys = int(get_window().size.y * 0.52); await wait(0.7); var line: Rect2 = get_viewport().global_canvas_transform * main.front.name_edit.get_global_rect(); ok(line.end.y <= main._tall() * 0.48 + 1.0 and line.position.y >= 0.0, "the name stays above the keyboard %s" % line); Phone.keys = 0; main.front.name_edit.release_focus(); await wait(0.7)
+	await press(main.front.go); await wait(1.4); ok(main.front.page == "opening", "Start goes on"); await look("opening", main.front); var s: String = main.front.told.text; await wait(0.6); await tap(Vector2(main.W * 0.5, main._tall() * 0.6)); await wait(1.0); ok(main.front.told.text != s, "a tap goes on")
+
+
+func _ready() -> void:
+	var a := {}; for x in OS.get_cmdline_user_args(): if x.contains("=") and not x.begins_with("--"): a[x.get_slice("=", 0)] = x.get_slice("=", 1)
+	if not Phone.on: print("FAIL run it with --phone"); print("RESULT 1 checks, 1 failed"); get_tree().quit(1); return
+	for i in SIZES.size():
+		if a.has("size") and int(a.size) != i: continue
+		var z: Array = SIZES[i]; Phone.dpi = z[2]; Phone.hole = Vector4(z[3], 0, 0, 0); glass = Vector2i(z[0], z[1]); for stage: String in str(a.get("stage", "fight,prepare,pick,solo" if i == 0 else "fight")).split(","):
+			for q in 3: for e in ["", ".bak", ".deleted"]: var f: String = Game.slot_path(FILE, q) + e; if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+			var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = Game.slot_path(FILE, 0); g.reset(); var by: Node = load("res://dev/shot_menus.gd").new(); by._stand(g, "late", {stage = stage} if stage != "solo" else {solo = "1"}); by.free(); g.save(); (load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); get_window().size = glass; await wait(1.6); if a.has("ui"): main._do("set", ["ui", int(a.ui)]); await wait(0.6)
+			tag = "%dx%d %s" % [main.W, main._tall(), stage]; print("RESULT at ", tag, ", scale %.2f" % main.K)
+			var part: String = a.get("part", "")
+			if stage in ["prepare", "pick", "solo"]:
+				await press(main.icons.raid); await wait(0.6); await look("raid"); if stage == "solo": await press(main.icons.company); await wait(0.6); await look("find a clan"); guild().turn("create"); await wait(0.3); await look("create a clan")
+				if stage == "prepare": var gl: Guild = main.game.feature("guild"); var raid: Raid = main.game.feature("raid"); main.game.rules.bank = 1e60; await wait(0.4); var had := gl.state().part(0); for c: Node in main.panels.find_children("*", "", true, false).filter(func(x: Node) -> bool: return x is RaidBits.Buy): await press(c); break
+				if stage == "prepare": await wait(0.3); ok((main.game.feature("guild") as Guild).state().part(0) + (main.game.feature("guild") as Guild).state().part(1) > 0, "supplies can be brought")
+			else:
+				if part in ["", "pages"]: await pages()
+				if part in ["", "touch"]: await touches()
+				if part in ["", "start"]: await start()
+			main.queue_free(); await wait(0.4)
+	print("RESULT %d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)

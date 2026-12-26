@@ -53,6 +53,7 @@ var top := Control.new()       # all that lies over the picture
 
 func _init(what: String, sort: String, name_: String) -> void:
 	id = what; kind = sort; title = name_; name = "card_" + what; tooltip_text = name_; focus_mode = FOCUS_ALL; mouse_default_cursor_shape = CURSOR_POINTING_HAND; action_mode = ACTION_MODE_BUTTON_PRESS; keep_pressed_outside = false
+	if Phone.on: action_mode = ACTION_MODE_BUTTON_RELEASE        # a finger that comes down may be about to scroll
 	for s in ["normal", "pressed", "hover", "disabled", "focus", "hover_pressed"]: add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	top.mouse_filter = MOUSE_FILTER_IGNORE; top.set_anchors_preset(PRESET_FULL_RECT); top.draw.connect(_over); set_process(false)
 	for s: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: s.connect(_touched)

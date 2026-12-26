@@ -3,7 +3,7 @@ class_name Improve extends Feature
 ## From the fifth prestige on there is also mastery: see further down and ui/mastery_page.gd.
 ## Nothing here can lower what a station makes or raise what it costs. Every number and word is in improve.json.
 
-static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/improve.json"))
+static var data: Dictionary = Phone.read("res://play/improve.json")
 const NONE := -1
 
 var picks: Array = []            # for each station, what was chosen at each level: 0, 1 or NONE

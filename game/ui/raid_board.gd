@@ -8,7 +8,7 @@ static var picked := -1; static var picked_for := -1        # the poster you cli
 
 func _init(r: Raid, p: Panels, room: Vector2, less: bool) -> void:
 	raid = r; panels = p; small = less; best = raid.target(); if picked < 0 or picked_for != best: picked = best; picked_for = best
-	var gap := 10.0 if not small else 7.0; add_theme_constant_override("separation", int(gap) + 2); var wide := floorf((room.x - gap * (COLUMNS - 1)) / COLUMNS); var high := floorf(clampf(room.y * 0.245, 100.0, wide * 1.12)); tall = floorf(room.y - high * 2 - gap * 2 - 2)
+	var gap := 10.0 if not small else 7.0; add_theme_constant_override("separation", int(gap) + 2); var wide := floorf((room.x - gap * (COLUMNS - 1)) / COLUMNS); var high := floorf(clampf(room.y * 0.245, 100.0 if not Phone.on else 84.0, wide * 1.12)); tall = floorf(room.y - high * 2 - gap * 2 - 2)
 	place = Control.new(); place.custom_minimum_size = Vector2(room.x, tall); add_child(place); var grid := GridContainer.new(); grid.columns = COLUMNS; for s in ["h_separation", "v_separation"]: grid.add_theme_constant_override(s, int(gap))
 	add_child(grid)
 	for n in GuildState.bosses(): var c := Poster.new(raid, n, n == best, Vector2(wide, high)); c.pressed.connect(_look.bind(n)); grid.add_child(c); posters.append(c)
@@ -36,7 +36,8 @@ func _show() -> void:
 		var a := RaidBits.each(raid, n, float(b.hp) * many); hero.line(PageBits.Medal.new("bags", 22.0, Pal.MUTED, false), u.needs % [int(b.supplies) * many, Kit.num(float(b.hp) * many)], Pal.CREAM, 16)
 		hero.line(RaidBits.Sign.new("guns", 20.0, Pal.MUTED), u.tries_each % a if many > 1 else u.tries_one if a == 1 else u.tries % a, Pal.CREAM, 16)
 	else: hero.line(null, u.locked_tip % [int(b.level), g.level()]); hero.line(null, u.locked_how, Pal.MUTED, 15)
-	hero.words.add_child(Kit.gap(0, 4 if not hero.small else 0)); hero.words.add_child(row)
+	if Phone.on and hero.small: hero.add_child(row); row.position = Vector2(roundf(hero.custom_minimum_size.x * 0.415), hero.custom_minimum_size.y - 54.0)        # beside the words: below them is no room
+	else: hero.words.add_child(Kit.gap(0, 4 if not hero.small else 0)); hero.words.add_child(row)
 	if not open: var go := Kit.button(u.to_guild, "soft", 16); go.custom_minimum_size = Vector2(180, high - 8); go.pressed.connect(func() -> void: panels.wants.emit("page", "company")); row.add_child(go)
 	elif raid.next_start() > 0.0: wait_ = Kit.button("", "wait", 17); wait_.disabled = true; wait_.custom_minimum_size = Vector2(250, high); row.add_child(wait_); var go := Kit.button(u.tasks, "soft", 16); go.custom_minimum_size = Vector2(150, high); go.pressed.connect(func() -> void: panels.wants.emit("page", "company")); row.add_child(go)
 	elif g.may_start(raid.guild().link.me, raid.guild().now()): var go := Kit.button(u.start, "go", 20 if not hero.small else 17); go.custom_minimum_size = Vector2(250, high); go.pressed.connect(func() -> void: panels.wants.emit("raid_start", n); panels.refresh()); row.add_child(go)

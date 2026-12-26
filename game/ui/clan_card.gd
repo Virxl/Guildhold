@@ -5,6 +5,7 @@ const WIDE := 300.0
 const HEAD := 50.0
 const ROW := 36.0
 signal act(what: String, arg: Variant)
+var slim := false        # on a phone beside the upgrades: only the gold that waits. The tasks are on the page Clan
 var key := ""; var lit := false; var name_ := ""; var level := ""; var cloth := [0, 0]; var rows := []; var pay := ""
 
 
@@ -22,10 +23,14 @@ func put(g: Guild) -> void:
 		else: var have := mini(GuildState.total(q.by), n); all.append([str(GuildState.data.goals[q.kind].icon), w.tasks[q.kind], "%s / %s" % [Kit.num(have), Kit.num(n)], snappedf(have / maxf(1.0, n), 0.004)])
 	for m: Dictionary in g.waiting: gold += g.goal_gold(m.minutes)
 	var p: String = w.collect % Kit.cash(gold) if lit else ""; var k := str([s.name, s.level(), s.colour, s.crest, all, p]); visible = true; if k == key: return
-	key = k; name_ = s.name; level = w.level % s.level(); cloth = [s.colour, s.crest]; rows = all; pay = p; size = Vector2(WIDE, HEAD + ROW * rows.size() + (44.0 if lit else 6.0)); tooltip_text = w.tip_collect if lit else w.tip; queue_redraw()
+	if slim and not lit: visible = false; key = ""; return
+	if slim: size = Vector2(WIDE, 46); all.clear()
+	key = k; name_ = s.name; level = w.level % s.level(); cloth = [s.colour, s.crest]; rows = all; pay = p; if not slim: size = Vector2(WIDE, HEAD + ROW * rows.size() + (44.0 if lit else 6.0))
+	tooltip_text = w.tip_collect if lit else w.tip; queue_redraw()
 
 
 func _draw() -> void:
+	if slim: draw_style_box(Kit.over_town(false, true), Rect2(Vector2.ZERO, size)); GuildCrest.paint(self, Rect2(11, 7, 24, 32), cloth[0], cloth[1]); draw_string(Kit.sans(true), Vector2(46, 29), pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe2a0")); return
 	var over := is_hovered(); draw_style_box(Kit.over_town(over), Rect2(Vector2.ZERO, size)); GuildCrest.paint(self, Rect2(12, 8, 27, 36), cloth[0], cloth[1])
 	var tw := Kit.sans().get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; draw_string(Kit.serif(), Vector2(50, 33), name_, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 72 - tw, 20, Pal.CREAM); draw_string(Kit.sans(), Vector2(WIDE - 14 - tw, 32), level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.MUTED)
 	for i in rows.size():

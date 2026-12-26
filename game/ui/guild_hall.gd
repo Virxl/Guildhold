@@ -41,8 +41,8 @@ func refresh(first := false) -> void:
 ## The button: the word and the price. Held down it goes on, until a level is reached.
 class Give extends Button:
 	signal gave
-	var word := ""; var cost := ""; var can := false; var near := 0.0; var held := -1.0
-	func _init(h: float, w: String) -> void: word = w; custom_minimum_size = Vector2(0, h); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.paint(self, "wait"); button_down.connect(func() -> void: held = 0.0; gave.emit()); button_up.connect(func() -> void: held = -1.0)
+	var word := ""; var cost := ""; var can := false; var near := 0.0; var held := -1.0; var ran := false
+	func _init(h: float, w: String) -> void: word = w; custom_minimum_size = Vector2(0, h); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.paint(self, "wait"); button_down.connect(func() -> void: held = 0.0; ran = false; if not Phone.on: gave.emit()); button_up.connect(func() -> void: held = -1.0); if Phone.on: pressed.connect(func() -> void: if not ran: gave.emit())        # there a tap counts when the finger leaves: it may be about to scroll
 	func put(price: String, ok: bool, share: float) -> void:
 		share = snappedf(clampf(share, 0.0, 1.0), 0.01); if price == cost and ok == can and share == near: return
 		if ok != can: Kit.paint(self, "pay" if ok else "wait")
@@ -50,7 +50,7 @@ class Give extends Button:
 	func _process(d: float) -> void:
 		if held < 0.0: return
 		if not is_visible_in_tree(): held = -1.0; return
-		held += minf(d, 0.1); if held > 0.45: held -= 0.16; gave.emit()
+		held += minf(d, 0.1); if held > 0.45: held -= 0.16; ran = true; gave.emit()
 	func _draw() -> void:
 		var c := Pal.CREAM if can else Pal.MUTED; var y := size.y / 2 + 5.5; draw_string(Kit.sans(true), Vector2(13, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, c); Kit.priced(self, Vector2(size.x - 13, y), cost, 15, c, 1.0 if can else 0.7)
 		if not can: draw_rect(Rect2(5, size.y - 5, size.x - 10, 2), Pal.DEEP); draw_rect(Rect2(5, size.y - 5, (size.x - 10) * near, 2), GuildBits.YOU)
@@ -68,7 +68,7 @@ class Card extends PanelContainer:
 		else: thumb = Thumb.new(pic, Vector2(52, 39)); thumb.radius = 4.0; h.add_child(thumb); h.add_child(GuildBits.wide(GuildBits.pair(t, level))); w.add_child(h); w.add_child(Kit.gap(0, 4 if not low else 2))
 		v.add_child(Kit.pad(w, px, 8 if not low else 7, px, px if not low else 8)); (v.get_child(-1) as Control).size_flags_vertical = SIZE_EXPAND_FILL; w.add_child(now_); w.add_child(next); w.add_child(PageBits.down()); bar = GuildBits.Shares.new(20.0 if not low else 18.0); w.add_child(bar)
 		share = Kit.row(6); share.custom_minimum_size.y = 24; w.add_child(share); you = GuildBits.told(share, GuildBits.YOU); share.add_child(Kit.gap(6)); they = Kit.row(6); share.add_child(they); others = GuildBits.told(they, GuildBits.THEY); w.add_child(Kit.gap(0, 5))
-		var tall := 38.0 if big else 34.0 if not low else 32.0; give = Give.new(tall, u.donate); give.gave.connect(_give); w.add_child(give); full = PageBits.mark(u.full, true); full.custom_minimum_size.y = tall; w.add_child(full); PageBits.through(v); plate = Up.new(self, z); add_child(plate)
+		var tall := 42.0 if Phone.on else 38.0 if big else 34.0 if not low else 32.0; give = Give.new(tall, u.donate); give.gave.connect(_give); w.add_child(give); full = PageBits.mark(u.full, true); full.custom_minimum_size.y = tall; w.add_child(full); PageBits.through(v); plate = Up.new(self, z); add_child(plate)
 	func _look() -> void: var s := PageBits.lit(1, 1, Pal.CARD.lerp(Color("4a5f9c"), glow * 0.6), Pal.LINE.lerp(Color("ffe2a0"), glow)); add_theme_stylebox_override("panel", s)
 	func _give() -> void: if not tab.donate(k): give.held = -1.0
 	func refresh(first := false) -> void:

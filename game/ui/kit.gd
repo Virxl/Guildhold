@@ -18,8 +18,8 @@ static var _sans: Font
 static var _bold: Font
 
 
-## Windows has the fonts the game is drawn for. Linux has not, so two that are just as wide come with the game.
-static func _own() -> bool: return OS.get_name() == "Linux" or "--own-fonts" in OS.get_cmdline_user_args()
+## Windows has the fonts the game is drawn for. Linux and phones have not, so two that are just as wide come with the game.
+static func _own() -> bool: return OS.get_name() == "Linux" or Phone.on or "--own-fonts" in OS.get_cmdline_user_args()
 static func _font(names: Array, file: String, weight := 400) -> Font:
 	var f: Font
 	if _own(): f = load("res://fonts/" + file)
@@ -38,6 +38,13 @@ static func sans(bold := false) -> Font:
 static func text(s: String, size := 14, c := Pal.CREAM, kind := "sans") -> Label:
 	var l := Label.new(); l.text = s; l.add_theme_font_override("font", serif() if kind == "serif" else sans(kind == "bold")); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
+
+
+## The same words, cut short with dots where there is no room for all of them.
+static func cut(s: String, w: float, z := 14, bold := false) -> String:
+	var f := sans(bold); if f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x <= w: return s
+	while s != "" and f.get_string_size(s + "â€¦", HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > w: s = s.left(-1)
+	return s.strip_edges() + "â€¦"
 
 
 static func wrap(s: String, size := 14, c := Pal.CREAM, kind := "sans") -> Label:
@@ -78,6 +85,7 @@ static func amount(s: String, z := 16, c := Pal.CREAM) -> HBoxContainer: var h :
 ## kind: "go" (bright gold, the one main action), "soft" (outlined), "quiet" (text only), "wait" (not yet); "print" and "note" are older names for "go" and "quiet"
 static func button(s: String, kind := "soft", size := 14) -> Button:
 	var b := Button.new(); b.text = s; b.focus_mode = Control.FOCUS_ALL; b.add_theme_font_override("font", sans(true)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if Phone.on: b.custom_minimum_size.y = 40.0        # at least what a finger needs
 	paint(b, kind); give(b); return b
 
 
@@ -190,7 +198,7 @@ static func tips() -> Theme:
 
 ## A plain text button that lines up with the text around it.
 static func link(s: String) -> Button:
-	var b := button(s, "quiet"); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var b := button(s, "quiet"); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.custom_minimum_size.y = 0.0
 	for n in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(n, flat(Color(1, 1, 1, 0), 6, Color.TRANSPARENT, 0, 4))
 	return b
 
@@ -293,7 +301,7 @@ class Icon extends Button:
 
 ## The suggested buy. It fills with gold as you earn, so waiting is visible.
 class Pill extends Button:
-	var v := 0.0; var a := ""; var b := ""; var cost := ""; var ready_ := false; var fs := 14
+	var v := 0.0; var a := ""; var b := ""; var cost := ""; var ready_ := false; var fs := 14; var held := -1.0
 	func _init() -> void:
 		custom_minimum_size = Vector2(376, 32); size_flags_vertical = SIZE_SHRINK_CENTER; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		for s in ["normal", "pressed", "hover"]: add_theme_stylebox_override(s, StyleBoxEmpty.new())
@@ -347,7 +355,7 @@ class Ledge extends Control:
 ## A small arrow to step through choices.
 class Arrow extends Button:
 	var d := 1
-	func _init(way: int) -> void: d = way; custom_minimum_size = Vector2(34, 32); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.card(self, false); tooltip_text = "Next" if way > 0 else "Previous"
+	func _init(way: int) -> void: d = way; custom_minimum_size = Vector2(34, 32) if not Phone.on else Vector2(44, 40); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.card(self, false); tooltip_text = "Next" if way > 0 else "Previous"
 	func _draw() -> void: var m := size / 2; draw_polyline(PackedVector2Array([m + Vector2(-2.5 * d, -5), m + Vector2(3 * d, 0), m + Vector2(-2.5 * d, 5)]), Pal.CREAM if is_hovered() else Pal.MUTED, 1.9, true)
 
 

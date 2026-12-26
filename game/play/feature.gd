@@ -3,6 +3,8 @@ class_name Feature extends RefCounted
 ## Everything here has a harmless default, so a feature overrides only what it needs.
 
 var game: Game
+## The character is put away. The game holds its features and they hold it: without this neither would ever leave the memory.
+func let_go() -> void: game = null
 
 
 func id() -> String: return ""

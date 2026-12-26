@@ -33,7 +33,7 @@ func setup(a: Armory, p: Panels) -> void:
 	var close := 0.0
 	if p.fixed == Vector2.ZERO: var x := Kit.Icon.new("close", "Close"); x.pressed.connect(p.shut); top.add_child(x); x.size = x.custom_minimum_size; x.position = Vector2(room.x - 36.0, 4); close = 42.0
 	var w := (wide - close - 5 * 6.0) / 6.0
-	for i in Armory.places.size(): var t := Tab.new(self, Armory.data.slots[i]); top.add_child(t); t.position = Vector2(l + 14.0 + i * (w + 6.0), 0).round(); t.size = Vector2(floorf(w), 42); t.pressed.connect(look_at_place.bind(t.slot_, true)); tabs.append(t)
+	for i in Armory.places.size(): var t := Tab.new(self, Armory.data.slots[i]); top.add_child(t); t.position = Vector2(l + 14.0 + i * (w + 6.0), 0).round(); t.size = Vector2(floorf(w), Phone.tall(42.0)); t.pressed.connect(look_at_place.bind(t.slot_, true)); tabs.append(t)
 	roll.position = Vector2(l + 14.0 - 6.0, 42 + GAP - 6.0); roll.size = Vector2(wide + 12.0 + 14.0, top.custom_minimum_size.y - 42 - GAP + 6.0); sheet.mouse_filter = MOUSE_FILTER_PASS; roll.add_child(sheet); p._thin_bar(roll.get_v_scroll_bar()); top.add_child(roll); roll.motion = game.settings.motion
 	sky.size = room; top.add_child(sky); add_child(_stock()); look_at_place(slot); refresh(); p.live.append(refresh)
 
@@ -51,11 +51,11 @@ func look_at_place(s: String, clicked := false) -> void:
 	if clicked and s == slot: return
 	slot = s; doll.try_on({}); for c in cards: sheet.remove_child(c); c.queue_free()
 	cards.clear(); var list := Armory.in_place(s); list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tier < b.tier if a.tier != b.tier else a.kind < b.kind)
-	var rows := ceili(list.size() / 4.0); var h := roll.size.y - 6.0; var tall := floorf((h - GAP) / 2.0) if rows <= 2 else floorf((h - GAP - 16.0) / 2.0) if h < 640.0 else floorf((h - GAP * 2.0) / 3.0); tall = clampf(tall, 190.0, 420.0); var w := (wide - GAP * 3) / 4.0
+	var cols := 4 if not Phone.on or wide > 700.0 else 3; var rows := ceili(list.size() / float(cols)); var h := roll.size.y - 6.0; var tall := floorf((h - GAP) / 2.0) if rows <= 2 else floorf((h - GAP - 16.0) / 2.0) if h < 640.0 else floorf((h - GAP * 2.0) / 3.0); tall = clampf(tall, 190.0, 420.0); var w := (wide - GAP * (cols - 1)) / cols
 	for i in list.size(): var c := Card.new(self, list[i]); sheet.add_child(c); c.pressed.connect(press.bind(c)); cards.append(c)
 	if cards.any(func(c: Card) -> bool: return c.stats().size() > 2): tall = maxf(tall, 234.0)        # three lines of what it gives, a name on two lines and a bar
 	for i in list.size():
-		var c := cards[i]; c.position = Vector2(6.0 + (i % 4) * (w + GAP), 6.0 + i / 4 * (tall + GAP)).round(); c.size = Vector2(floorf(w), tall)
+		var c := cards[i]; c.position = Vector2(6.0 + (i % cols) * (w + GAP), 6.0 + i / cols * (tall + GAP)).round(); c.size = Vector2(floorf(w), tall)
 	sheet.custom_minimum_size = Vector2(wide + 12.0, rows * (tall + GAP) - GAP + 8.0); refresh(); _to_next.call_deferred()
 
 
@@ -115,14 +115,16 @@ static func full(x: Dictionary) -> Array[String]:
 class Doll extends Control:
 	var page: GearPage; var spots := {}; var sums: Array[int] = [-1, -1, -1]; var bonus := ""; var raid: Button; var gold: Button; var box := Rect2(); var foot := 0.0; var pic: Person.Portrait; var niche := Rect2(); var trying := {}; var tick: Tick
 	func _init(p: GearPage, z: Vector2) -> void:
-		page = p; size = z; custom_minimum_size = z; mouse_filter = MOUSE_FILTER_IGNORE; box = Rect2(0, 42 + GearPage.GAP, z.x, z.y - 42 - GearPage.GAP); foot = box.end.y - 140.0; var from := box.position.y + 14.0; var room_ := foot - 8.0 - from
+		page = p; size = z; custom_minimum_size = z; mouse_filter = MOUSE_FILTER_IGNORE; box = Rect2(0, 42 + GearPage.GAP, z.x, z.y - 42 - GearPage.GAP); if Phone.on: box = Rect2(Vector2.ZERO, z)        # the page has no title there
+		foot = box.end.y - (140.0 if not Phone.on else 146.0); var from := box.position.y + 14.0; var room_ := foot - 8.0 - from
 		# all six in one column leave you the most room. In a low window there are three on each side
 		var s := minf(floorf((room_ - 5 * 6.0) / 6.0), 74.0); var one := s >= 42.0; if not one: s = clampf(floorf((room_ - 16.0) / 3.0), 48.0, 74.0)
 		var step := s + minf(26.0, (room_ - s * (6 if one else 3)) / (5.0 if one else 2.0)); var list: Array = Armory.places if one else GearPage.LEFT + GearPage.RIGHT
 		for i in 6: var b := Spot.new(p, list[i]); add_child(b); b.position = Vector2(14.0 if one or i < 3 else z.x - 14.0 - s, from + (i if one else i % 3) * step).round(); b.size = Vector2(s, s); b.pressed.connect(p.look_at_place.bind(b.slot_, true)); spots[b.slot_] = b
 		var x := 14.0 + s + 12.0; niche = Rect2(x, box.position.y + 60.0, z.x - x - (12.0 if one else x), foot - box.position.y - 68.0)
-		var y := box.end.y - 44.0; var l := Kit.text(p.ui.best, 14, Pal.MUTED); add_child(l); l.position = Vector2(14, y + 6); var half := floorf((z.x - 28.0 - 74.0 - 6.0) / 2.0)
-		raid = _best(p.ui.best_raid, p.ui.best_raid_tip, Armory.RAID, Vector2(14 + 74.0, y), half); gold = _best(p.ui.best_town, p.ui.best_town_tip, Armory.TOWN, Vector2(14 + 80.0 + half, y), half); tick = Tick.new(p); add_child(tick); tick.position = Vector2(z.x - tick.size.x, 7)
+		if Phone.on: niche.position.y -= 16.0; niche.size.y += 16.0
+		var y := box.end.y - (44.0 if not Phone.on else 50.0); var l := Kit.text(p.ui.best, 14, Pal.MUTED); add_child(l); l.position = Vector2(14, y + (6 if not Phone.on else 10)); var half := floorf((z.x - 28.0 - 74.0 - 6.0) / 2.0)
+		raid = _best(p.ui.best_raid, p.ui.best_raid_tip, Armory.RAID, Vector2(14 + 74.0, y), half); gold = _best(p.ui.best_town, p.ui.best_town_tip, Armory.TOWN, Vector2(14 + 80.0 + half, y), half); tick = Tick.new(p); add_child(tick); tick.position = Vector2(z.x - tick.size.x, 7) if not Phone.on else Vector2((z.x - tick.size.x) / 2.0, 10)
 	## You, once this is on the screen: a picture made before that has hard edges.
 	func _ready() -> void:
 		var h := niche.size.y + 4.0; var m: Dictionary = page.game.members()[0]; var arms: bool = m.role == 2; var k := minf((h - 12.0) / (38.0 if m.role == 1 else 35.0), niche.size.x / (26.5 if arms else 23.0)); var w := niche.size.x + 80.0        # a sword reaches further than a staff or a bow
@@ -136,7 +138,7 @@ class Doll extends Control:
 		if pic == null: return
 		var g := page.arm.gear(); if not trying.is_empty(): g[trying.slot] = int(trying.tier)
 		if g != pic.who.gear(): pic.who.dress(g)
-	func _best(word: String, tip_: String, kind: String, at: Vector2, w: float) -> Button: var b := Kit.button(word, "soft", 14); b.tooltip_text = tip_; add_child(b); b.position = at; b.size = Vector2(w, 32); b.pressed.connect(page.wear_best.bind(kind)); return b
+	func _best(word: String, tip_: String, kind: String, at: Vector2, w: float) -> Button: var b := Kit.button(word, "soft", 14); b.tooltip_text = tip_; add_child(b); b.position = at; b.size = Vector2(w, Phone.tall(32.0, 40.0)); b.pressed.connect(page.wear_best.bind(kind)); return b
 	func refresh() -> void:
 		for s: String in spots: spots[s].refresh()
 		_dress(); tick.refresh()
@@ -147,11 +149,12 @@ class Doll extends Control:
 		sums = now_; bonus = t; queue_redraw()
 	func flash(s: String) -> void: if page.game.settings.motion: spots[s].lit = 1.0; spots[s].set_process(true)
 	func _draw() -> void:
-		var z := box.size; draw_string(Kit.serif(), Vector2(1, 31), page.ui.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Pal.CREAM); draw_style_box(PageBits.lit(0, 0), box)
+		var z := box.size; if not Phone.on: draw_string(Kit.serif(), Vector2(1, 31), page.ui.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Pal.CREAM)
+		draw_style_box(PageBits.lit(0, 0), box)
 		draw_style_box(Kit.flat(Color("3f5a96"), 9, Color("6d86c4", 0.7)), niche); draw_texture_rect(Pal.glow_tex(), niche.grow(-1), false, Color(1.0, 0.96, 0.84, 0.75)); _oval(Vector2(niche.position.x + niche.size.x * (0.38 if page.game.me.role == 2 else 0.45), niche.end.y - 9.0), Vector2(minf(niche.size.x * 0.32, 70.0), 7), Color("22325f", 0.8))
 		var me: Dictionary = page.game.members()[0]; var side := niche.position.x; var wide_ := niche.size.x; var above: Array = [] if trying.is_empty() else Card._split(trying.name, 14, wide_); var c := Pal.MUTED if trying.is_empty() else Armory.tier_color(trying.tier).lerp(Pal.CREAM, 0.25)
-		if above.size() < 2: draw_string(Kit.serif(), Vector2(side, box.position.y + 32.0), me.name, HORIZONTAL_ALIGNMENT_CENTER, wide_, 18, Pal.CREAM); above = ["", me.trade if trying.is_empty() else trying.name]
-		for i in 2: draw_string(Kit.sans(), Vector2(side, box.position.y + 32.0 + 18.0 * i), above[i], HORIZONTAL_ALIGNMENT_CENTER, wide_, 14, c)
+		if above.size() < 2 and not Phone.on: draw_string(Kit.serif(), Vector2(side, box.position.y + 32.0), me.name, HORIZONTAL_ALIGNMENT_CENTER, wide_, 18, Pal.CREAM); above = ["", me.trade if trying.is_empty() else trying.name]
+		if not Phone.on: for i in 2: draw_string(Kit.sans(), Vector2(side, box.position.y + 32.0 + 18.0 * i), above[i], HORIZONTAL_ALIGNMENT_CENTER, wide_, 14, c)
 		draw_line(Vector2(14, self.foot), Vector2(z.x - 14, self.foot), Pal.LINE, 1.0); var w := (z.x - 20.0) / 3.0; var names: Array = page.ui.bars; var foot := self.foot + (0.0 if bonus != "" else 10.0)
 		for i in 3:
 			var x := 10.0 + w * (i + 0.5); var s := "+%d" % maxi(0, sums[i]); var tw := Kit.sans(true).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; Kit.emblem(self, ["sword", "staff", "shield"][i], Vector2(x - tw / 2.0 - 4.0, foot + 22.0), 0.74, PageBits.GOLD); draw_string(Kit.sans(true), Vector2(x - tw / 2.0 + 13.0, foot + 30.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Pal.CREAM); draw_string(Kit.sans(), Vector2(x - w / 2.0, foot + 50.0), names[i], HORIZONTAL_ALIGNMENT_CENTER, w, 14, Pal.MUTED)
@@ -200,7 +203,8 @@ class Tab extends Button:
 	func refresh() -> void: var k := [GearPage.slot == slot_, page.arm.upgrade_in(slot_)]; if k != key: key = k; queue_redraw()
 	func _draw() -> void:
 		var on: bool = key[0]; var s := Kit.flat(Color("2b3a68") if on else Pal.CARD if is_hovered() else Color("18213c"), 8, Pal.GOLD if on else Pal.LINE); draw_style_box(s, Rect2(Vector2.ZERO, size)); var tw := Kit.sans(true).get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; var x := (size.x - tw - 28.0) / 2.0
-		GearIcon.paint(self, "ring_raid2" if slot_ == "ring" else "amulet_raid3" if slot_ == "amulet" else slot_ + "3", Vector2(x + 10.0, size.y / 2), 24.0); draw_string(Kit.sans(true), Vector2(x + 27.0, size.y / 2 + 5), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.CREAM if on or is_hovered() else Pal.MUTED)
+		if Phone.on: draw_string(Kit.sans(true), Vector2(0, size.y / 2 + 5), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Pal.CREAM if on else Pal.MUTED)
+		else: GearIcon.paint(self, "ring_raid2" if slot_ == "ring" else "amulet_raid3" if slot_ == "amulet" else slot_ + "3", Vector2(x + 10.0, size.y / 2), 24.0); draw_string(Kit.sans(true), Vector2(x + 27.0, size.y / 2 + 5), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.CREAM if on or is_hovered() else Pal.MUTED)
 		if key[1]: draw_circle(Vector2(size.x - 5, 5), 5.5, Pal.INK, true, -1, true); draw_circle(Vector2(size.x - 5, 5), 4, Pal.EMBER, true, -1, true)
 
 

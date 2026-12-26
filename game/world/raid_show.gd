@@ -13,7 +13,7 @@ const CAP := [[0.0, 1.0], [4.6, 1.0], [6.4, 0.88], [9.0, 0.76], [12.6, 0.60], [1
 class Actor:
 	var p: Person; var z := 1.0; var role := 0; var pose := "stand"; var path: Array[Vector2] = []; var speed := 120.0; var then := Callable(); var n := 0; var home := Vector2.ZERO; var busy := false; var hop := 0.0; var web := 0.0
 
-var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/raid_show.json"))
+var words: Dictionary = Phone.read("res://world/raid_show.json")
 var w: World
 var info := {}; var shape := ""; var week := 0
 var m := 1.0                             # sizes, 1 in the full window

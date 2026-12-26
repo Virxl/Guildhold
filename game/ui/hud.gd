@@ -1,7 +1,7 @@
 class_name Hud
 ## What is always on screen in the full window: the bar on top, the quests, and the sign on the treasure chest. All words are in hud.json.
 
-static var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/hud.json"))
+static var words: Dictionary = Phone.read("res://ui/hud.json")
 
 
 static func _bare(b: Button) -> void:
@@ -79,13 +79,15 @@ class Coins extends Control:
 
 ## The bar on top of the window: who you are, your rank, your gold and what comes in, and the settings.
 class Bar extends Control:
-	const TALL := 56.0
-	var game: Game; var cash := Kit.text("0", 36, Color("fff0c8"), "serif"); var rate := Kit.text("", 18, Pal.EMBER, "bold"); var purse := Kit.row(9); var who := Button.new(); var badge := PrestigePage.Mine.new(); var settings: Kit.Icon; var was := ""
+	static var TALL := 48.0 if Phone.on else 56.0
+	var game: Game; var cash := Kit.text("0", 36, Color("fff0c8"), "serif"); var rate := Kit.text("", 18, Pal.EMBER, "bold"); var purse := Kit.row(9); var who := Button.new(); var badge := PrestigePage.Mine.new(); var settings: Kit.Icon; var was := ""; var shut := false        # shut: the x of a page stands in the corner
 	func setup(g: Game) -> void:
-		game = g; mouse_filter = MOUSE_FILTER_STOP; Hud._bare(who); who.focus_mode = FOCUS_NONE; who.tooltip_text = Hud.words.class_page.change; who.position = Vector2(8, 4); add_child(who); add_child(badge); badge.position.y = 6; badge.visible = false
+		game = g; mouse_filter = MOUSE_FILTER_STOP; Hud._bare(who); who.focus_mode = FOCUS_NONE; who.tooltip_text = Hud.words.class_page.change; who.position = Vector2(8, 0 if Phone.on else 4); add_child(who); add_child(badge); badge.position.y = 2 if Phone.on else 6; badge.visible = false
 		purse.add_child(Kit.Bundle.new(1.0)); purse.add_child(cash); purse.add_child(rate); add_child(purse); for c: Control in [cash, rate]: c.size_flags_vertical = SIZE_SHRINK_CENTER
-		settings = Kit.Icon.new("settings", "Settings  (6)"); settings.focus_mode = FOCUS_NONE; settings.scale = Vector2(1.2, 1.2); settings.size = settings.custom_minimum_size; add_child(settings); resized.connect(_fit)
-	func _fit() -> void: settings.position = Vector2(size.x - 60.0, 9); purse.position = Vector2(who.position.x + who.size.x + (58.0 if badge.visible else 16.0), 6); purse.size = Vector2(0, 44); badge.position.x = who.position.x + who.size.x + 6.0
+		settings = Kit.Icon.new("settings", Phone.word("Settings  (6)")); settings.focus_mode = FOCUS_NONE; settings.scale = Vector2(1.2, 1.2); settings.size = settings.custom_minimum_size; add_child(settings); resized.connect(_fit)
+	func _fit() -> void:
+		settings.position = Vector2(size.x - 60.0, 9); if Phone.on: settings.position = Vector2(size.x - Phone.edge.z - (106.0 if shut else 54.0), 5); who.position.x = Phone.edge.x + 8.0
+		purse.position = Vector2(who.position.x + who.size.x + (58.0 if badge.visible else 16.0), 2 if Phone.on else 6); purse.size = Vector2(0, 44); badge.position.x = who.position.x + who.size.x + 6.0
 	## Where the free part of the bar begins: right of the gold, and always the same while the numbers run.
 	func end() -> float: return purse.position.x + maxf(350.0, purse.size.x) + 18.0
 	func put(g: Game) -> void:

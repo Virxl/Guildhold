@@ -5,7 +5,7 @@ class_name Pets extends Feature
 const MOST := 1000000000
 const ROLLS := 5000                  # no more clicks than this are looked at in one go
 
-static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/pets.json"))
+static var data: Dictionary = Phone.read("res://play/pets.json")
 static var all: Array = data.list
 static var ui: Dictionary = data.ui
 var have := {}                       # pet: the points it has

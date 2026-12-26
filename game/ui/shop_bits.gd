@@ -9,7 +9,8 @@ class Many extends HBoxContainer:
 	func _init() -> void:
 		add_theme_constant_override("separation", 10); var l := Kit.text(Shop.words.buy, 14, Pal.MUTED); l.size_flags_vertical = SIZE_SHRINK_CENTER; add_child(l); var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Pal.DEEP, 7, Pal.LINE, 2, 2)); add_child(frame); var h := Kit.row(2); frame.add_child(h)
 		for m: Dictionary in Shop.words.modes:
-			var b := Button.new(); b.text = m.name; b.tooltip_text = m.tip; b.set_meta("id", m.id); b.add_theme_font_override("font", Kit.sans(true)); b.add_theme_font_size_override("font_size", 14); b.mouse_default_cursor_shape = CURSOR_POINTING_HAND; b.custom_minimum_size.y = 25; h.add_child(b); list.append(b)
+			var b := Button.new(); b.text = m.name; b.tooltip_text = m.tip; b.set_meta("id", m.id); b.add_theme_font_override("font", Kit.sans(true)); b.add_theme_font_size_override("font_size", 14); b.mouse_default_cursor_shape = CURSOR_POINTING_HAND; b.custom_minimum_size.y = 25; if Phone.on: b.custom_minimum_size = Vector2(48, 38)
+			h.add_child(b); list.append(b)
 			b.pressed.connect(func() -> void: ShopGoods.mode = m.id; show_it(); chosen.emit())
 		show_it()
 	func show_it() -> void:
@@ -28,7 +29,7 @@ class Jump extends HBoxContainer:
 	func show_these(kinds: Array) -> void:
 		if kinds == list.keys(): return
 		for c in get_children(): remove_child(c); c.queue_free()
-		list.clear(); for k: String in kinds: var b := Button.new(); b.name = k; b.text = Shop.words.heads[k]; b.focus_mode = FOCUS_NONE; b.add_theme_font_override("font", Kit.sans(true)); b.add_theme_font_size_override("font_size", 14); b.mouse_default_cursor_shape = CURSOR_POINTING_HAND; b.custom_minimum_size.y = 27; b.pressed.connect(func() -> void: chosen.emit(k)); add_child(b); list[k] = b
+		list.clear(); for k: String in kinds: var b := Button.new(); b.name = k; b.text = Shop.words.heads[k]; b.focus_mode = FOCUS_NONE; b.add_theme_font_override("font", Kit.sans(true)); b.add_theme_font_size_override("font_size", 14); b.mouse_default_cursor_shape = CURSOR_POINTING_HAND; b.custom_minimum_size.y = 27 if not Phone.on else 44; b.pressed.connect(func() -> void: chosen.emit(k)); add_child(b); list[k] = b
 	func at(band: Dictionary) -> void:
 		for k: String in list:
 			var on: bool = k == (list.keys()[0] if band.is_empty() else band.heads[0].kind); var b: Button = list[k]; for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, Kit.flat(Pal.HOVER if on or s != "normal" else Pal.DEEP, 13, Pal.GOLD if on else Pal.LINE, 12, 2))

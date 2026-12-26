@@ -2,7 +2,7 @@ class_name Perks extends Feature
 ## Lasting perks, bought with the prestige points that every rank gives, and the one thing each rank unlocks. All numbers and words are in perks.json.
 ## Points are never stored: they are what your ranks have earned, less what your perks cost. Moves from old saves count as before. So it cannot be lost, and a save cannot spoil it.
 
-var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/perks.json"))
+var data: Dictionary = Phone.read("res://play/perks.json")
 var levels := {}                # perk id: how many levels you have
 var legend := -1                # how many raids you had won when you became a Legend: every one since is a point
 var worked := 0.0               # seconds spent at the yard since the last prestige

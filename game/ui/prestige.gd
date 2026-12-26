@@ -20,19 +20,19 @@ static func more(g: Game) -> String: return Hud.words.prestige.more % Kit.cost(m
 
 
 func setup(g: Game, to: Panels) -> void:
-	game = g; panels = to; to.custom_minimum_size.x = 760; to._head(words.title); var head := to.body.get_child(-1); to.body.move_child(head, 0); add_theme_constant_override("separation", 16)
+	game = g; panels = to; to.custom_minimum_size.x = 760; to._head(words.title); var head := to.body.get_child(-1); to.body.move_child(head, 0); add_theme_constant_override("separation", 16); var big := 158.0; if Phone.on: big = 118.0; add_theme_constant_override("separation", 10); to.body.add_theme_constant_override("separation", 8)
 	if game.prestige_need() < 0.0 and not game.can_prestige(): _top(); return
 	var give := game.prestige_gain(); var next: Dictionary = rank_(g, give.rank)
 	# from the badge you have to the one you get
 	var stage := Stage.new(give.rank, game.can_prestige()); add_child(stage); var h := Kit.row(0); h.set_anchors_preset(Control.PRESET_FULL_RECT); stage.add_child(h)
-	h.add_child(Kit.gap(26)); h.add_child(_badge(g.rules.rank, 76.0, words.now if g.rules.rank > 0 else "", rank_name(g, g.rules.rank))); h.add_child(Kit.gap(16)); h.add_child(Way.new()); h.add_child(Kit.gap(14)); h.add_child(Badge.new(give.rank, 158.0)); h.add_child(Kit.gap(24))
-	var v := Kit.col(2); v.size_flags_vertical = SIZE_SHRINK_CENTER; v.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(v); h.add_child(Kit.gap(20)); v.add_child(Kit.text(words.rank % next.name, 34, Pal.CREAM, "serif"))
-	v.add_child(Kit.text(times(give.times), 19, Pal.EMBER, "bold")); v.add_child(Kit.text(words.points % int(give.points), 16, Pal.CREAM, "bold")); v.add_child(Kit.gap(0, 7)); v.add_child(Kit.text(words.new % next.title, 16, Pal.GOLD_L, "bold")); v.add_child(Kit.wrap(next.says, 15, Pal.MUTED))
+	h.add_child(Kit.gap(26)); h.add_child(_badge(g.rules.rank, 76.0, words.now if g.rules.rank > 0 else "", rank_name(g, g.rules.rank))); h.add_child(Kit.gap(16)); h.add_child(Way.new()); h.add_child(Kit.gap(14)); h.add_child(Badge.new(give.rank, big)); h.add_child(Kit.gap(24))
+	var v := Kit.col(2); v.size_flags_vertical = SIZE_SHRINK_CENTER; v.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(v); h.add_child(Kit.gap(20)); v.add_child(Kit.text(words.rank % next.name, 34 if not Phone.on else 26, Pal.CREAM, "serif"))
+	v.add_child(Kit.text(times(give.times), 19, Pal.EMBER, "bold")); v.add_child(Kit.text(words.points % int(give.points), 16, Pal.CREAM, "bold")); v.add_child(Kit.gap(0, 7 if not Phone.on else 3)); v.add_child(Kit.text(words.new % next.title, 16, Pal.GOLD_L, "bold")); v.add_child(Kit.wrap(next.says, 15, Pal.MUTED))
 	if int(give.rank) > g.rules.rank + 1: v.add_child(Kit.wrap(words.also % ", ".join(range(g.rules.rank + 1, int(give.rank)).map(func(n: int) -> String: return rank_(g, n).title)), 14, Pal.MUTED))
 	# what starts again, and what stays
 	var two := Kit.row(14); add_child(two)
 	for q: Array in [[words.again, words.again_list, false], [words.stays, words.stays_list, true]]: two.add_child(_list(q[0], q[1], q[2]))
-	foot.add_theme_constant_override("separation", 10); add_child(foot); refresh(); to.live.append(refresh)
+	foot.add_theme_constant_override("separation", 10 if not Phone.on else 4); add_child(foot); refresh(); to.live.append(refresh)
 
 
 func _badge(n: int, z: float, above: String, below: String) -> Control:
@@ -41,9 +41,10 @@ func _badge(n: int, z: float, above: String, below: String) -> Control:
 
 
 func _list(title: String, lines: Array, good: bool) -> Control:
-	var v := Kit.col(5); v.add_child(Kit.text(title, 16, Pal.GOOD if good else Pal.CREAM, "bold")); var grid := GridContainer.new(); grid.columns = 2 if good else 1; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 4); v.add_child(grid)
+	var v := Kit.col(5); v.add_child(Kit.text(title, 16, Pal.GOOD if good else Pal.CREAM, "bold")); var grid := GridContainer.new(); grid.columns = 2 if good else 1; if Phone.on: grid.columns = 3 if good else 2
+	grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 4); v.add_child(grid)
 	for s: String in lines: var h := Kit.row(8); h.add_child(Sign.new(good)); h.add_child(Kit.text(s, 15, Pal.CREAM)); grid.add_child(h)
-	var b := PageBits.box(v, 16, 12); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.35 if good else 1.0; return b
+	var b := PageBits.box(v, 16, 12 if not Phone.on else 7); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.35 if good else 1.0; return b
 
 
 ## Everyone has a last rank.
@@ -60,11 +61,13 @@ func refresh() -> void:
 		var v := Kit.col(8); foot.add_child(v); var l := Kit.row(8); v.add_child(l); missing = Kit.text(more(game), 19, Pal.CREAM, "bold"); l.add_child(missing); l.add_child(Kit.push()); have = Kit.text(words.have % [Kit.cost(game.rules.life), Kit.cost(game.prestige_need())], 15, Pal.MUTED); l.add_child(have)
 		var bar := Control.new(); way = bar; bar.custom_minimum_size.y = 16; bar.draw.connect(func() -> void: PageBits.bar(bar, Rect2(Vector2.ZERO, bar.size), game.prestige_share(), Pal.GOLD)); v.add_child(bar); v.add_child(Kit.wrap(words.where, 15, Pal.MUTED))
 	elif not asks:
-		var b := Kit.button(words.go, "go", 20); b.custom_minimum_size.y = 54; b.pressed.connect(func() -> void: asks = true; panels.wants.emit("sound", "tick"); refresh()); foot.add_child(b); var l := PageBits.centred(Kit.text("", 14, Pal.MUTED)); l.visible = false; foot.add_child(l); _way_back(l)
-		if game.rules.begun_again(): var p := Kit.button(Hud.words.move.perks, "quiet", 14); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.pressed.connect(func() -> void: panels.open("perks")); foot.add_child(p)
+		var b := Kit.button(words.go, "go", 20); b.custom_minimum_size.y = 54 if not Phone.on else 48; b.pressed.connect(func() -> void: asks = true; panels.wants.emit("sound", "tick"); refresh()); foot.add_child(b); var l := PageBits.centred(Kit.text("", 14, Pal.MUTED)); l.visible = false; foot.add_child(l); _way_back(l)
+		var p: Button; if game.rules.begun_again(): p = Kit.button(Hud.words.move.perks, "quiet", 14); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.pressed.connect(func() -> void: panels.open("perks"))
+		if game.rules.begun_again() and Phone.on: var h := Kit.row(8); foot.add_child(h); foot.move_child(h, 0); b.reparent(h); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(p)        # beside it, to save a line
+		elif p: foot.add_child(p)
 	else:
 		foot.add_child(PageBits.centred(Kit.wrap(words.sure, 16, Pal.CREAM))); var h := Kit.row(12); foot.add_child(h); var no := Kit.button(words.no, "soft", 17); no.pressed.connect(func() -> void: asks = false; refresh()); var yes := Kit.button(words.yes, "go", 18); yes.pressed.connect(func() -> void: panels.wants.emit("rebuild", 0))
-		for b: Button in [no, yes]: b.custom_minimum_size.y = 54; b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
+		for b: Button in [no, yes]: b.custom_minimum_size.y = 54 if not Phone.on else 48; b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
 		yes.size_flags_stretch_ratio = 1.6
 
 
@@ -78,7 +81,7 @@ func _way_back(l: Label) -> void:
 ## The box the badges stand in: light falls from behind the new one.
 class Stage extends PanelContainer:
 	var lit := false
-	func _init(_r: int, ready_: bool) -> void: lit = ready_; custom_minimum_size.y = 214; mouse_filter = MOUSE_FILTER_IGNORE; add_theme_stylebox_override("panel", PageBits.lit(0, 12, Color("18234a"), Pal.GOLD if lit else Pal.GOLD_D)); clip_contents = true
+	func _init(_r: int, ready_: bool) -> void: lit = ready_; custom_minimum_size.y = 214 if not Phone.on else 168; mouse_filter = MOUSE_FILTER_IGNORE; add_theme_stylebox_override("panel", PageBits.lit(0, 12, Color("18234a"), Pal.GOLD if lit else Pal.GOLD_D)); clip_contents = true
 
 
 ## An arrow from now to next.

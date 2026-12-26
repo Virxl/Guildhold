@@ -97,12 +97,15 @@ class Track extends Control:
 class Held extends Button:
 	signal act
 	var can := false; var held := -1.0; var pace := 0.12; var first := 0.36
-	func _init() -> void: mouse_default_cursor_shape = CURSOR_POINTING_HAND; button_down.connect(_press); button_up.connect(func() -> void: held = -1.0); visibility_changed.connect(func() -> void: held = -1.0)
-	func _press() -> void: if can: held = 0.0; act.emit()
+	var ran := false        # it has gone on while it was held
+	func _init() -> void:
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND; button_down.connect(_press); button_up.connect(func() -> void: held = -1.0); visibility_changed.connect(func() -> void: held = -1.0)
+		if Phone.on: pressed.connect(func() -> void: if can and not ran: act.emit())        # a finger that comes down may be about to scroll, so a tap counts when it leaves
+	func _press() -> void: ran = false; if can: held = 0.0; if not Phone.on: act.emit()
 	func _process(d: float) -> void:
 		if held < 0.0: return
 		if not can or not is_visible_in_tree(): held = -1.0; return
-		held += minf(d, 0.1); if held > first + pace: held -= pace; act.emit()
+		held += minf(d, 0.1); if held > first + pace: held -= pace; ran = true; act.emit()
 
 
 ## Brings supplies: how many on the left, what they cost on the right. While you cannot pay, a thin line shows how near you are.

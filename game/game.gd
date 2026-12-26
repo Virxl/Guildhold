@@ -26,7 +26,7 @@ var loaded := false             # there was a yard to come back to
 var clicks := 0
 var yard_high := -1                 # the furthest business there has been
 # who you are, and how far the first hours have got: see first.json
-var first: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://first.json"))
+var first: Dictionary = Phone.read("res://first.json")
 var me := {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}
 var made := false                   # you have made yourself
 var shifts_worked := 0
@@ -44,6 +44,10 @@ func _init(c: Dictionary) -> void:
 	for f in FEATURES: if ResourceLoader.exists("res://play/%s.gd" % f): var x: Feature = load("res://play/%s.gd" % f).new(); x.game = self; features.append(x)
 	for f in features: f.reset()
 	boosts()
+
+
+## Before the last use of this game is over: see Feature.let_go.
+func let_go() -> void: for f in features: f.let_go()
 
 
 func feature(name_: String) -> Feature:
@@ -133,6 +137,7 @@ func now() -> float: return Time.get_unix_time_from_system() + skip
 
 func start() -> void:
 	if not load_save(): started = now(); last_seen = started; last_touch = started
+	if sync.is_empty() and Account.owns(path): sync = sync_of(null)
 
 
 # ---- the company
@@ -152,7 +157,7 @@ func person(id: String, m: Dictionary) -> Dictionary:
 
 ## Everything as it is on the first day. Settings stay.
 func reset() -> void:
-	rules = Rules.new(); skip = 0.0; week_n = 0; road.clear(); unseen = -1; clicks = 0; yard_high = -1; met.clear(); later = {}; _aim = ""; shifts_worked = 0; me = {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}; made = false; loaded = false
+	sync = sync_of(null) if Account.owns(path) else {}; rules = Rules.new(); skip = 0.0; week_n = 0; road.clear(); unseen = -1; clicks = 0; yard_high = -1; met.clear(); later = {}; _aim = ""; shifts_worked = 0; me = {name = "", company = "", role = 0, skin = 1, hair = 1, tint = 1, hat = 0, beard = 0, cloak = 0, flame = 0}; made = false; loaded = false
 	for f in features: f.reset()
 	boosts(); started = now(); last_seen = started; last_touch = started
 
@@ -167,7 +172,10 @@ static func slot_path(base: String, i: int) -> String: return base if i == 0 els
 ## The characters there are. An empty place, or a file that cannot be read, is null.
 static func characters(base: String, c: Dictionary) -> Array:
 	var out := []
-	for i in SLOTS: var g := Game.new(c); g.path = slot_path(base, i); out.append(g if g.load_save() else null)
+	for i in SLOTS:
+		var g := Game.new(c); g.path = slot_path(base, i)
+		if g.load_save(): out.append(g)
+		else: g.let_go(); out.append(null)
 	return out
 
 
@@ -490,17 +498,18 @@ func take_shifts() -> Dictionary:
 
 ## False if anything went wrong. The old file is then still there.
 func save() -> bool:
-	var d := {version = 1, rules = rules.to_dict(), started = started, last_seen = last_seen, last_touch = last_touch, week_n = week_n, week_end = last_seen, road = road, unseen = unseen, settings = settings, skip = skip, clicks = clicks, yard_high = yard_high, me = me, made = made, met = met, later = later, shifts_worked = shifts_worked, play = {}}
-	for f in features: d.play[f.id()] = f.to_dict()
+	if not sync.is_empty(): sync.mark = "%08x%08x" % [randi(), randi()]
+	var d := state()
 	# Write a new file, read it back, keep the last good one as a backup, and only then swap.
 	var tmp := path + ".tmp"; var text := JSON.stringify(d, "", true, true); var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null: push_warning("Could not save: %s" % error_string(FileAccess.get_open_error())); return false
 	f.store_string(text); f.close()
 	if FileAccess.get_file_as_string(tmp) != text: push_warning("Could not save: the file came out incomplete"); return false
-	if primary_ok and DirAccess.copy_absolute(path, path + ".bak") != OK: push_warning("Could not keep a backup"); return false
+	if primary_ok and (DirAccess.copy_absolute(path, path + ".bak.tmp") != OK or DirAccess.rename_absolute(path + ".bak.tmp", path + ".bak") != OK): push_warning("Could not keep a backup"); return false        # half a copy must not take the place of the last good one
 	primary_ok = false
 	if DirAccess.rename_absolute(tmp, path) != OK: push_warning("Could not replace the save"); return false
-	primary_ok = true; (feature("guild") as Guild).link.saved(); return true
+	primary_ok = true; if sync.is_empty(): (feature("guild") as Guild).link.saved()        # in an account the server has to have it first, see Account.push
+	return true
 
 
 ## What is in a save file. Empty if it cannot be used at all.
@@ -517,6 +526,22 @@ static func _harm(d: Dictionary) -> int:
 	for q: Array in [[r, "scale", TYPE_ARRAY], [d, "road", TYPE_ARRAY], [d, "met", TYPE_ARRAY], [d, "me", TYPE_DICTIONARY], [d, "play", TYPE_DICTIONARY], [d, "settings", TYPE_DICTIONARY]]: out += int(q[0].has(q[1]) and typeof(q[0][q[1]]) != q[2])
 	if d.get("play") is Dictionary: for k: String in d.play: out += int(not d.play[k] is Dictionary)
 	return out
+
+
+## Everything there is to know about this character.
+func state() -> Dictionary:
+	var d := {version = 1, rules = rules.to_dict(), started = started, last_seen = last_seen, last_touch = last_touch, week_n = week_n, week_end = last_seen, road = road, unseen = unseen, settings = settings, skip = skip, clicks = clicks, yard_high = yard_high, me = me, made = made, met = met, later = later, shifts_worked = shifts_worked, play = {}}
+	for f in features: d.play[f.id()] = f.to_dict()
+	if not sync.is_empty(): d.sync = sync.duplicate()
+	return d
+## The part of it that goes to other devices: not the settings of this one, and no key.
+static func travels(d: Dictionary) -> Dictionary:
+	d = d.duplicate(); d.erase("settings"); d.erase("sync"); if d.get("play") is Dictionary and d.play.get("guild") is Dictionary and d.play.guild.get("link") is Dictionary: d.play = d.play.duplicate(); d.play.guild = d.play.guild.duplicate(); d.play.guild.link = d.play.guild.link.duplicate(); d.play.guild.link.key = ""
+	return d
+var sync := {}                       # only in an account: see Account
+var acted := 0                       # goes up with everything you do
+static func sync_of(d: Variant) -> Dictionary: return {rev = int(_n(d, "rev", 0.0)), dirty = not is_same(d.get("dirty"), false), mark = str(d.get("mark", "")), sent = str(d.get("sent", ""))} if d is Dictionary else {rev = 0, dirty = true, mark = "", sent = ""}
+func act() -> void: acted += 1; if not sync.is_empty(): sync.dirty = true
 
 
 func load_save() -> bool:
@@ -536,7 +561,7 @@ func load_save() -> bool:
 					elif settings[k] is int and (v is float or v is int): settings[k] = int(v)
 			for q: Array in [["music", "music_vol"], ["sounds", "sound_vol"]]: if d.settings.has(q[0]) and not d.settings.has(q[1]): settings[q[1]] = [0, 55, 100][clampi(int(_n(d.settings, q[0], 2)), 0, 2)]        # before 0.10: off, quiet, full
 		yard_high = clampi(int(_n(d, "yard_high", rules.best if rules.best > 0 or rules.lv[0] > 1 or rules.begun_again() else -1)), -1, Rules.STATIONS - 1)
-		primary_ok = p == path
+		primary_ok = p == path; if Account.owns(path): sync = sync_of(d.get("sync"))
 		made = d.get("made") is bool and d.made; met.clear(); shifts_worked = int(_n(d, "shifts_worked", 0))
 		if d.get("met") is Array: for id: Variant in d.met: if id is String: met.append(id)
 		if _n(d, "crew", 0) >= 3.0 and "grown" not in met: met.append("grown")        # before 0.7 this was how a guild opened

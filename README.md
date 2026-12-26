@@ -4,7 +4,7 @@ A fantasy idle game built around clans. Rebuild a town, join or create a clan, a
 
 ![The town and the upgrades](docs/hideout.png)
 
-**This is an early test version.** Clans are online: every member is a real player, and there are no computer players. Everything else is saved on your PC, and you can play without a connection.
+**This is an early test version.** Clans are online: every member is a real player, and there are no computer players. Everything else is saved on your device, and with an account also on our server. You can play without a connection.
 
 ## Download and play
 
@@ -16,11 +16,14 @@ It needs 64-bit Windows 10 or 11, or 64-bit Linux.
 
 **On Linux:** download the zip with "linux" in its name, unzip it into a folder of your own and start `Guildhold.x86_64`. If it doesn't start, allow it to run as a program first: right-click it, Properties, or `chmod +x Guildhold.x86_64`.
 
-From version 0.13 on, the game updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game.
+**On Android (test):** open the latest release on your phone and download the file that ends in `.apk`. Android asks whether your browser may install apps: allow it for this one. It needs Android 7 or newer on a 64-bit phone, and you hold the phone sideways. It has only been tested on a computer so far, not on a real phone, and it does not update itself: download the new file for each version.
 
-## What is in version 0.15
+From version 0.13 on, the game for Windows and Linux updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game.
 
-- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan. You can report messages and block players, and leaders and officers can mute somebody for a day.
+## What is in version 0.16
+
+- **One login for every device.** Create an account with a login name and a password, and play the same characters on your PC and your phone. You can also play without one.
+- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. You don't need an account for it. The clan server keeps your character's name, look and power, and what you do in your clan. You can report messages and block players, and leaders and officers can mute somebody for a day.
 - **A town that grows.** Twenty businesses, each with four looks that you reach by levelling it. Day turns to night, and sometimes it rains or snows.
 - **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. Each of the twelve bosses has a place of its own. A raid that isn't finished in its week goes on.
 - **Clan tasks.** Three smaller tasks at a time, sized to what the members who are playing can do in about 45 minutes. Each one gives the clan a bonus, such as more raid damage or more income, and fills the weekly chest.
@@ -58,6 +61,8 @@ Settings, "View" turns the game into a slim strip along the bottom of the deskto
 ## Report a problem
 
 Use **Send feedback** in Settings, Game, or open an [issue](../../issues), and say what you did, what happened, and what you expected. A screenshot helps. Tell us too if something was confusing, slow or boring: that is what this version is for.
+
+To play the same characters on several devices, press "Log in" on the title screen and create an account: a login name and a password, no email. Keep the recovery code you are shown, it is the only way back if you forget the password. You can also play without an account.
 
 Your characters are saved in `%APPDATA%\Guildhold`. Characters from version 0.7 and earlier are copied there from `%APPDATA%\Godot\app_userdata\Twelve Fires` on the first start. To start over completely, delete both folders.
 

@@ -25,11 +25,12 @@ func tight() -> bool: return room().y < 540.0
 
 func _build() -> void:
 	for c in get_children(): remove_child(c); c.queue_free()
-	had = guild.has(); head = null; body = null; words.clear(); add_theme_constant_override("separation", 10 if tight() else 12)
+	had = guild.has(); head = null; body = null; words.clear(); add_theme_constant_override("separation", 10 if tight() else 12); if Phone.on: add_theme_constant_override("separation", 6)
 	if editing: var g := guild.state(); var z := room() - Vector2(0 if panels.fixed != Vector2.ZERO else 72, 0); body = _form(g, {name = g.name, colour = g.colour, crest = g.crest}, z); if panels.fixed == Vector2.ZERO: _close(body)
 	if editing: return
 	if had: head = Head.new(self); add_child(head)
-	bar = Kit.row(28); bar.custom_minimum_size.y = 32; add_child(bar); var all := TABS if had else DOORS; _open(tab if tab in all else all[0])
+	bar = Kit.row(28); bar.custom_minimum_size.y = Phone.tall(32.0); add_child(bar); if had and Phone.on: move_child(bar, 0)        # there the header is only on the first tab
+	var all := TABS if had else DOORS; _open(tab if tab in all else all[0])
 
 
 func _form(g: GuildState, first: Dictionary, z: Vector2) -> GuildForm:
@@ -61,7 +62,8 @@ func _open(to: String) -> void:
 	told = RaidBits.short(Kit.text("", 14)); told.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; bar.add_child(GuildBits.middle(GuildBits.wide(told))); told_for = 0
 	if had: var h := Kit.row(6); h.mouse_filter = MOUSE_FILTER_STOP; h.tooltip_text = u.coins_tip; bar.add_child(h); h.add_child(GuildBits.Token.new(20)); purse = GuildBits.middle(Kit.text("", 17, Pal.CREAM, "bold")); h.add_child(purse); h.add_child(GuildBits.middle(Kit.text(str(u.coins).to_lower(), 14, Pal.MUTED)))
 	elif panels.fixed == Vector2.ZERO: _close(bar)
-	var z := room() - Vector2(0, 32.0 + get_theme_constant("separation")); if head: z.y -= head.custom_minimum_size.y + get_theme_constant("separation")
+	var z := room() - Vector2(0, bar.custom_minimum_size.y + get_theme_constant("separation")); if head and Phone.on: head.visible = tab == "clan"
+	if head and head.visible: z.y -= head.custom_minimum_size.y + get_theme_constant("separation")
 	match tab:
 		"clan": body = GuildHome.new()
 		"hall": body = GuildHall.new()
@@ -99,13 +101,13 @@ func _news(what: String, arg: Variant) -> void:
 class Head extends PanelContainer:
 	var page: GuildPage; var banner: GuildCrest; var name_: Label; var level: Label; var bar: PageBits.Meter; var renown: Label; var gives: Label; var for_: Label; var boss: Label; var opens: Label; var pic_box: Control; var pic_n := -9; var many: Label; var edit: Button; var up: Up; var version := -1
 	func _init(p: GuildPage) -> void:
-		page = p; var small := p.tight(); var u := p.u; custom_minimum_size.y = 74 if small else 88; var s := PageBits.lit(0, 0); s.frame = Pal.GOLD_D; add_theme_stylebox_override("panel", s); clip_contents = true; var h := Kit.row(14); add_child(Kit.pad(h, 12, 6, 12, 6)); mouse_filter = MOUSE_FILTER_PASS
-		banner = GuildCrest.new(Vector2(44, 60) if small else Vector2(52, 74)); h.add_child(banner); var v := Kit.col(2); v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(GuildBits.wide(v)); name_ = RaidBits.short(Kit.text("", 24 if small else 26, Pal.CREAM, "serif")); v.add_child(name_)
+		page = p; var small := p.tight(); var u := p.u; custom_minimum_size.y = 56 if Phone.on else 74 if small else 88; var s := PageBits.lit(0, 0); s.frame = Pal.GOLD_D; add_theme_stylebox_override("panel", s); clip_contents = true; var h := Kit.row(14); add_child(Kit.pad(h, 12, 6 if not Phone.on else 3, 12 if not Phone.on else 7, 6 if not Phone.on else 3)); mouse_filter = MOUSE_FILTER_PASS
+		banner = GuildCrest.new(Vector2(35, 48) if Phone.on else Vector2(44, 60) if small else Vector2(52, 74)); h.add_child(banner); var v := Kit.col(2 if not Phone.on else -3); v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(GuildBits.wide(v)); name_ = RaidBits.short(Kit.text("", 20 if Phone.on else 24 if small else 26, Pal.CREAM, "serif")); v.add_child(name_)
 		var row := Kit.row(10); v.add_child(row); level = Kit.text("", 16, GuildBits.YOU, "bold"); row.add_child(level); bar = PageBits.Meter.new(11.0, GuildBits.YOU); bar.motion = p.motion(); GuildBits.wide(bar); bar.custom_minimum_size.x = 60; row.add_child(bar); renown = GuildBits.middle(Kit.text("", 14, Pal.MUTED)); row.add_child(renown); v.tooltip_text = u.level_tip % roundi((float(GuildState.num.level_times) - 1.0) * 100.0); v.mouse_filter = MOUSE_FILTER_PASS
 		gives = Kit.text("", 17, Pal.GOOD, "bold"); for_ = Kit.text("", 14, Pal.MUTED); h.add_child(_line()); h.add_child(GuildBits.pair(gives, for_)); h.add_child(_line())
 		var b := Kit.row(10); h.add_child(b); pic_box = Kit.gap(); pic_box.size_flags_vertical = SIZE_SHRINK_CENTER; b.add_child(pic_box); boss = Kit.text("", 16, Pal.CREAM, "bold"); opens = Kit.text("", 14, Pal.MUTED); b.add_child(GuildBits.pair(boss, opens)); h.add_child(_line())
 		many = Kit.text("", 17, Pal.CREAM, "bold"); many.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(GuildBits.pair(many, Kit.text(u.count_word, 14, Pal.MUTED)))
-		edit = Kit.button(u.edit, "soft", 15); edit.custom_minimum_size = Vector2(64, 36); GuildBits.middle(edit); edit.pressed.connect(func() -> void: page.editing = true; page._build()); h.add_child(edit)
+		edit = Kit.button(u.edit, "soft", 15); edit.custom_minimum_size = Vector2(64, Phone.tall(36.0)); GuildBits.middle(edit); edit.pressed.connect(func() -> void: page.editing = true; page._build()); h.add_child(edit)
 		if p.panels.fixed == Vector2.ZERO: page._close(h)
 		up = Up.new(); add_child(up)
 	func _line() -> ColorRect: var r := ColorRect.new(); r.color = Color(Pal.LINE, 0.8); r.custom_minimum_size = Vector2(1, 44); r.mouse_filter = MOUSE_FILTER_IGNORE; r.size_flags_vertical = SIZE_SHRINK_CENTER; return r
@@ -116,7 +118,7 @@ class Head extends PanelContainer:
 		var n := next_boss(g); if n == pic_n: return
 		pic_n = n; for c in pic_box.get_children(): pic_box.remove_child(c); c.queue_free()
 		if n < 0: GuildBits.say(boss, u.opens_all); opens.visible = false; pic_box.visible = false; return
-		var w := page.game.week_info(n); GuildBits.say(boss, w.tower); GuildBits.say(opens, u.opens % int(GuildState.boss(n).level)); var z := Vector2(74, 48) if page.tight() else Vector2(86, 58); pic_box.custom_minimum_size = z; pic_box.visible = page.panels.page.x > 930.0; var pic := RaidPic.new(w, n, z, false, true); pic_box.add_child(pic); pic.size = z
+		var w := page.game.week_info(n); GuildBits.say(boss, w.tower); GuildBits.say(opens, u.opens % int(GuildState.boss(n).level)); var z := Vector2(74, 48) if page.tight() else Vector2(86, 58); pic_box.custom_minimum_size = z; pic_box.visible = page.panels.page.x > 930.0 and not Phone.on; var pic := RaidPic.new(w, n, z, false, true); pic_box.add_child(pic); pic.size = z
 	static func percent(l: int) -> int: return roundi((pow(float(GuildState.num.level_times), l - 1) - 1.0) * 100.0)
 	## The weakest boss the guild is not strong enough for yet.
 	static func next_boss(g: GuildState) -> int:

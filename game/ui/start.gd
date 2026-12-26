@@ -27,26 +27,42 @@ var busy := false
 var telling: Tween
 var no_: Button                      # the way out of the question whether to delete
 var back_: Button; var again_: Button
+var low := false                     # the screen of a phone, sideways: everything stands closer, and the stage is as wide as the glass
+var card := Vector2(300, 420); var high := 196.0        # how large a character stands on its card
 
 
+func _exit_tree() -> void:
+	for g: Game in cast: if g: g.let_go()
 func setup(g: Game, all: Array) -> void:
 	game = g; cast = all; words = g.first; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP
 	veil.set_anchors_preset(PRESET_FULL_RECT); veil.mouse_filter = MOUSE_FILTER_IGNORE; veil.color = Color(0.025, 0.045, 0.11, 0.0); add_child(veil); stage.size = Vector2(1280, 720); stage.mouse_filter = MOUSE_FILTER_PASS; add_child(stage); resized.connect(_fit)
 
 
-func _fit() -> void: stage.position = ((size - stage.size) / 2).round(); stage.queue_redraw()
+func _fit() -> void:
+	low = Phone.on and size.y < 700.0; var z := Vector2(1280, 720); var e := Phone.edge; if low: z = Vector2(size.x - maxf(16.0, e.x) - maxf(16.0, e.z), size.y - e.y - e.w)
+	var other := z != stage.size; stage.size = z; card = Vector2(300, 420); high = 196.0; if low: card = Vector2(minf(300.0, floorf((z.x - 32.0) / 3.0)), z.y - 168.0); high = z.y - 372.0
+	stage.position = (((size - z) / 2) if not low else Vector2(maxf(16.0, e.x), e.y)).round(); stage.queue_redraw(); if other and not busy and page in ["title", "maker", "opening", "account", "form", "spare", "bring"]: _build()
 
 
 func open(p: String) -> void:
 	page = p; busy = true
 	if stage.get_child_count() > 0: var t := create_tween(); t.tween_property(stage, "modulate:a", 0.0, 0.22); await t.finished
+	page = ""; _fit(); page = p; busy = false; _build()
+	create_tween().tween_property(veil, "color:a", {title = 0.30, maker = 0.50, opening = 0.62}.get(p, 0.55), 0.5); create_tween().tween_property(stage, "modulate:a", 1.0, 0.35)
+
+
+func _build() -> void:
 	for c in stage.get_children(): stage.remove_child(c); c.queue_free()
-	_fit(); busy = false
-	match p:
+	match page:
 		"title": _title()
+		"account":
+			if Account.one == null or Account.one.user == "": form = "login"; _enter()
+			else: _account()
+		"form": _enter()
+		"spare": _spare()
+		"bring": _bring()
 		"maker": _maker()
 		"opening": _opening()
-	create_tween().tween_property(veil, "color:a", {title = 0.30, maker = 0.50, opening = 0.62}[p], 0.5); create_tween().tween_property(stage, "modulate:a", 1.0, 0.35)
 
 
 func _at(c: Control, x: float, y: float, w := 0.0, h := 0.0) -> Control:
@@ -56,25 +72,25 @@ func _at(c: Control, x: float, y: float, w := 0.0, h := 0.0) -> Control:
 
 # ---- your characters
 
-const CARD := Vector2(300, 420)
-
-
 func _title() -> void:
-	var back := Shade.new(); back.mouse_filter = MOUSE_FILTER_IGNORE; _at(back, -700, -20, 2680, 210)
-	var t := Kit.text("Guildhold", 76, Color("fff3d6"), "serif"); var wide := Kit.serif().get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 76).x; var x := (1280.0 - wide) / 2; t.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.12, 0.75)); t.add_theme_constant_override("shadow_outline_size", 3); t.add_theme_constant_override("shadow_offset_y", 3); t.add_theme_constant_override("shadow_offset_x", 0); _at(t, x, 14)
-	_at(Rule.new(), 440, 114, 400, 16)
+	var mid := stage.size.x / 2; var big := 76 if not low else 40
+	var back := Shade.new(); back.mouse_filter = MOUSE_FILTER_IGNORE; _at(back, -700, -20, 2680, 210 if not low else 130)
+	var t := Kit.text("Guildhold", big, Color("fff3d6"), "serif"); var wide := Kit.serif().get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x; var x := mid - wide / 2; t.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.12, 0.75)); t.add_theme_constant_override("shadow_outline_size", 3); t.add_theme_constant_override("shadow_offset_y", 3); t.add_theme_constant_override("shadow_offset_x", 0); _at(t, x, 14 if not low else 5)
+	_at(Rule.new(), mid - 200, 114 if not low else 52, 400, 16)
 	var here := range(cast.size()).filter(func(i: int) -> bool: return cast[i] != null); here.sort_custom(func(a: int, b: int) -> bool: return cast[a].last_seen > cast[b].last_seen)        # played last comes first
-	var sub := Kit.text("%s  ·  %s" % [words.title.choose, words.title.count % [here.size(), cast.size()]] if not here.is_empty() else words.title.none, 19, Pal.CREAM); if _broken(): sub.text = words.title.broken; sub.add_theme_color_override("font_color", Pal.EMBER)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(sub, 240, 140, 800, 28)
-	var n := here.size() + int(here.size() < cast.size()); var left := (1280.0 - n * CARD.x - (n - 1) * 24.0) / 2; var first_: Button
-	if here.size() < cast.size(): first_ = _new_card(left); left += CARD.x + 24
-	for k in here.size(): var b := _card(here[k], left); left += CARD.x + 24; if k == 0: first_ = b
-	var q := Kit.button(words.title.quit, "soft", 15); q.pressed.connect(func() -> void: chosen.emit("quit", {})); _at(q, 590, 632, 100, 38); var ver := Kit.text((Hud.words.update.done if Updater.just_done() else Hud.words.update.here) % Updater.now_(), 14, Pal.GOOD if Updater.just_done() else Pal.MUTED); ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(ver, 440, 682, 400, 22); first_.grab_focus.call_deferred()
+	var sub := Kit.text("%s  ·  %s" % [words.title.choose, words.title.count % [here.size(), cast.size()]] if not here.is_empty() else words.title.none, 19 if not low else 16, Pal.CREAM); if _broken(): sub.text = words.title.broken; sub.add_theme_color_override("font_color", Pal.EMBER)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(sub, mid - 400, 140 if not low else 68, 800, 28)
+	var n := here.size() + int(here.size() < cast.size()); var gap := 24.0 if not low else 16.0; var left := mid - (n * card.x + (n - 1) * gap) / 2; var first_: Button
+	if here.size() < cast.size(): first_ = _new_card(left); left += card.x + gap
+	for k in here.size(): var b := _card(here[k], left); left += card.x + gap; if k == 0: first_ = b
+	var q := Kit.button(words.title.quit, "soft", 15); q.pressed.connect(func() -> void: chosen.emit("quit", {})); _at(q, mid - 50, 632 if not low else stage.size.y - 48, 100, Phone.tall(38.0)); var ver := Kit.text((Hud.words.update.done if Updater.just_done() else Hud.words.update.here) % Updater.now_(), 14, Pal.GOOD if Updater.just_done() else Pal.MUTED); ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(ver, mid - 200 if not low else 0.0, 682 if not low else stage.size.y - 36, 400 if not low else 260, 22); if low: ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_who_am_i()
+	if first_: _take.call_deferred(first_)
 
 
 ## A panel that can be clicked anywhere; the button on it does the same.
 func _frame(x: float, act: Callable) -> PanelContainer:
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", board(false)); p.mouse_default_cursor_shape = CURSOR_POINTING_HAND; _at(p, x, 186, CARD.x, CARD.y); p.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: act.call())
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", board(false)); p.mouse_default_cursor_shape = CURSOR_POINTING_HAND; _at(p, x, 186 if not low else 104, card.x, card.y); p.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: act.call())
 	for over in [true, false]: (p.mouse_entered if over else p.mouse_exited).connect(func() -> void: p.add_theme_stylebox_override("panel", board(over)))
 	return p
 
@@ -119,7 +135,7 @@ static func edge_(z: Vector2, c := GOLD, w := 1.5) -> Control: var e := Control.
 
 func _new_card(x: float) -> Button:
 	var act := func() -> void: _new()
-	var p := _frame(x, act); var v := Kit.col(12); v.mouse_filter = MOUSE_FILTER_IGNORE; v.alignment = BoxContainer.ALIGNMENT_CENTER; var m := Kit.pad(v, 20, 20, 20, 20); m.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(m); v.add_child(Kit.push()); v.get_child(0).size_flags_vertical = SIZE_EXPAND_FILL
+	var p := _frame(x, act); var v := Kit.col(12); v.mouse_filter = MOUSE_FILTER_IGNORE; v.alignment = BoxContainer.ALIGNMENT_CENTER; var m := Kit.pad(v, 20, 20 if not low else 12, 20, 20 if not low else 12); m.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(m); v.add_child(Kit.push()); v.get_child(0).size_flags_vertical = SIZE_EXPAND_FILL
 	var plus := Control.new(); plus.custom_minimum_size = Vector2(0, 96); plus.mouse_filter = MOUSE_FILTER_IGNORE; plus.draw.connect(func() -> void: var c := plus.size / 2; plus.draw_circle(c, 40, Color(GOLD, 0.10), true, -1, true); plus.draw_arc(c, 40, 0, TAU, 64, GOLD, 1.8, true); plus.draw_line(c - Vector2(14, 0), c + Vector2(14, 0), Pal.CREAM, 2.8, true); plus.draw_line(c - Vector2(0, 14), c + Vector2(0, 14), Pal.CREAM, 2.8, true)); v.add_child(plus)
 	var t := Kit.text(words.title["new"], 24, Pal.CREAM, "serif"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t); var fill := Kit.gap(); fill.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(fill)
 	var b := Kit.button(words.title.create, "go", 16); b.custom_minimum_size.y = 42; b.pressed.connect(act); v.add_child(b); return b
@@ -127,13 +143,13 @@ func _new_card(x: float) -> Button:
 
 func _card(i: int, x: float) -> Button:
 	var g: Game = cast[i]; var act := func() -> void: _play(i)
-	var p := _frame(x, act); var v := Kit.col(2); v.mouse_filter = MOUSE_FILTER_IGNORE; var m := Kit.pad(v, 18, 18, 18, 18); m.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(m); var fire := Pal.FLAMES[g.me.flame]
-	var stand := Control.new(); stand.custom_minimum_size = Vector2(264, 196); stand.clip_contents = true; stand.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(stand)
-	var land := Vale.new(); land.size = Vector2(264, 196); stand.add_child(land)
-	var pic := Person.Portrait.new(Vector2(264, 196), 4.7, Vector2(128, 182)); pic.size = Vector2(264, 196); stand.add_child(pic); pic.show_person(Person.new().setup("", Pal.CLOAKS[g.me.cloak], fire, 0, g.members()[0].look).armed(), 0.0, false)
-	stand.add_child(edge_(Vector2(264, 196), Color("a5854a")))
+	var p := _frame(x, act); var v := Kit.col(2); v.mouse_filter = MOUSE_FILTER_IGNORE; var y := 18 if not low else 12; var z := Vector2(card.x - 36.0, high); var m := Kit.pad(v, 18, y, 18, y); m.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(m); var fire := Pal.FLAMES[g.me.flame]
+	var stand := Control.new(); stand.custom_minimum_size = z; stand.clip_contents = true; stand.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(stand)
+	var land := Vale.new(); land.size = z; stand.add_child(land)
+	var pic := Person.Portrait.new(z, 4.7 * high / 196.0, Vector2(z.x / 2 - 4.0, high * 182.0 / 196.0)); pic.size = z; stand.add_child(pic); pic.show_person(Person.new().setup("", Pal.CLOAKS[g.me.cloak], fire, 0, g.members()[0].look).armed(), 0.0, false)
+	stand.add_child(edge_(z, Color("a5854a")))
 	v.add_child(Kit.gap(0, 3))
-	v.add_child(Kit.text(g.me.name if g.made else words.title.unnamed, 25, Pal.CREAM, "serif")); var was := Kit.row(7); was.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(was)
+	v.add_child(Kit.text(g.me.name if g.made else words.title.unnamed, 25 if not low else 21, Pal.CREAM, "serif")); var was := Kit.row(7); was.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(was)
 	if g.made: was.add_child(Kit.Mark.new(words.maker.classes[g.me.role].emblem, GOLD, 19))
 	was.add_child(Kit.text(words.maker.classes[g.me.role].name if g.made else words.title.unnamed_help, 16, Pal.CREAM))
 	var raid: Raid = g.feature("raid"); var wins := g.road.size(); v.add_child(Kit.gap(0, 1)); v.add_child(Kit.text(Hud.words.title.next % g.week_info(raid.target()).tower, 15, Pal.MUTED))
@@ -152,6 +168,7 @@ func _play(i: int) -> void:
 ## The first free place, but rather one with nothing in it at all than one with a file that could not be read.
 func _new() -> void:
 	if page != "title" or busy or cast.count(null) == 0: return
+	if Account.one and Account.one.user != "" and not Account.one.linked: _tell("no_connection"); return        # its place has to be free on every device
 	keep = false; who = {}; slot = cast.find(null)
 	for i in cast.size(): if cast[i] == null and not FileAccess.file_exists(Game.slot_path(_base(), i)): slot = i; break
 	open("maker")
@@ -164,13 +181,15 @@ func _base() -> String: return (get_parent() as Node).get("base")
 
 ## Asks before a character is deleted. Nothing else can be pressed meanwhile.
 func _sure(i: int) -> void:
-	var over := ColorRect.new(); over.color = Color(0.025, 0.045, 0.11, 0.62); over.position = -stage.position; over.size = size; stage.add_child(over)
+	var over := ColorRect.new(); over.color = Color(0.025, 0.045, 0.11, 0.62); var at := (stage.size - Vector2(440, 160)) / 2; over.position = -stage.position; over.size = size; stage.add_child(over)
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.panel()); var v := Kit.col(10); p.add_child(Kit.pad(v, 26, 22, 26, 22)); p.add_child(Kit.Trim.new()); v.add_child(Kit.text(words.title.sure % (cast[i].me.name if cast[i].made else words.title.this), 22, Pal.CREAM, "serif")); v.add_child(Kit.wrap(words.title.lost, 15, Pal.CREAM)); v.add_child(Kit.gap(0, 4)); var h := Kit.row(10); v.add_child(h); h.add_child(Kit.push())
 	var no := Kit.button(words.title.no, "soft", 15); no.pressed.connect(func() -> void: p.queue_free(); over.queue_free(); no_ = null); no_ = no; h.add_child(no)
 	var yes := Kit.button(words.title.delete, "go", 15); yes.pressed.connect(func() -> void:
+		if Account.owns(cast[i].path):
+			yes.disabled = true; var r := await Account.one.drop(i); if not r.ok: no.pressed.emit(); _tell(r.why); return
 		if cast[i].remove(): page = "gone"; chosen.emit("deleted", {})
 		else: OS.alert(words.title.stuck, "Guildhold"))
-	h.add_child(yes); _at(p, 420, 280, 440, 0); (func() -> void: p.size = Vector2(440, 0)).call_deferred(); no.grab_focus.call_deferred()
+	h.add_child(yes); _at(p, at.x, at.y, 440, 0); (func() -> void: p.size = Vector2(440, 0)).call_deferred(); no.grab_focus.call_deferred()
 
 
 # ---- a new character
@@ -198,13 +217,13 @@ class Little extends Button:
 
 ## One class: its sign, its name, and the two things it is good for.
 class Role extends Button:
-	const Z := Vector2(203, 164)
+	const Z := Vector2(203, 164); var z := Z
 	var on := false; var label: Label; var mark_: Kit.Mark
-	func _init(c: Dictionary) -> void:
-		custom_minimum_size = Z; mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	func _init(c: Dictionary, size_ := Z) -> void:
+		z = size_; custom_minimum_size = z; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		for n in ["normal", "hover", "pressed", "focus"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
-		mark_ = Kit.Mark.new(c.emblem, Pal.MUTED, 30); mark_.position = Vector2(Z.x / 2 - 15, 14); add_child(mark_); label = Kit.text(c.name, 23, Pal.CREAM, "serif"); label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; label.position = Vector2(0, 48); label.size = Vector2(Z.x, 32); add_child(label)
-		var l := Kit.wrap("%s\n%s" % [c.raid, c.daily], 14, Pal.CREAM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("line_spacing", 5); l.position = Vector2(6, 88); l.size = Vector2(Z.x - 12, 60); add_child(l)
+		mark_ = Kit.Mark.new(c.emblem, Pal.MUTED, 30); mark_.position = Vector2(z.x / 2 - 15, 14); add_child(mark_); label = Kit.text(c.name, 23, Pal.CREAM, "serif"); label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; label.position = Vector2(0, 48); label.size = Vector2(z.x, 32); add_child(label)
+		var l := Kit.wrap("%s\n%s" % [c.raid, c.daily], 14, Pal.CREAM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("line_spacing", 5); l.position = Vector2(6, 88); l.size = Vector2(z.x - 12, 60); add_child(l)
 		for sig: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: sig.connect(queue_redraw)
 	func put(yes: bool) -> void: on = yes; label.add_theme_color_override("font_color", Pal.EMBER if yes else Pal.CREAM); mark_.c = Pal.EMBER if yes else Pal.MUTED; mark_.queue_redraw(); queue_redraw()
 	func _draw() -> void:
@@ -214,6 +233,7 @@ class Role extends Button:
 
 func _maker() -> void:
 	if who.is_empty(): shuffle(true)
+	if low: _maker_low(); return
 	var m: Dictionary = words.maker; var mine: Dictionary = Hud.words.maker; var top := Shade.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; _at(top, -700, -20, 2680, 150)
 	var t := Kit.text(m.title, 40, Color("fff3d6"), "serif"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(t, 340, 30, 600, 52)
 	var p := Panel.new(); p.add_theme_stylebox_override("panel", board()); p.mouse_filter = MOUSE_FILTER_IGNORE; _at(p, 130, 104, 1020, 528)
@@ -227,6 +247,18 @@ func _maker() -> void:
 	_at(Kit.text(m.get("role", "Class"), 18, Pal.CREAM, "bold"), 486, 302)
 	littles.clear(); for i in 3: var b := Role.new(m.classes[i]); b.pressed.connect(func() -> void: who.role = i; _dress(true)); _at(b, 486 + i * 217.5, 338, Role.Z.x, Role.Z.y); littles.append(b)
 	var back := Kit.button(m.back, "soft", 16); back_ = back; again_ = again; back.pressed.connect(func() -> void: open("title")); _at(back, 486, 546, 140, 54); go = Kit.button(m.go, "go", 20); go.pressed.connect(_set_out); _at(go, 824, 546, 300, 54); _dress(true)
+
+
+## The same on a phone: the person and the name on the left, everything there is to choose on the right.
+func _maker_low() -> void:
+	var m: Dictionary = words.maker; var s := stage.size; var p := Panel.new(); p.add_theme_stylebox_override("panel", board()); p.mouse_filter = MOUSE_FILTER_IGNORE; _at(p, 0, 8, s.x, s.y - 16.0); var x := 262.0; var w := s.x - x - 16.0; var foot := s.y - 70.0
+	var z := Vector2(230, foot - 122.0); var stand := Control.new(); stand.clip_contents = true; stand.mouse_filter = MOUSE_FILTER_IGNORE; _at(stand, 16, 24, z.x, z.y); var land := Vale.new(0.18); land.size = z; stand.add_child(land); var k := z.y / 372.0; view_ = Person.Portrait.new(z, 7.6 * k, Vector2(110, 344.0 * k)); view_.size = z; stand.add_child(view_); stand.add_child(edge_(z, Color("a5854a")))
+	_at(Kit.text(m.name, 15, Pal.MUTED, "bold"), 16, foot - 90.0); var e := GuildBits.field(16, "", 20, 48.0); name_edit = e; e.text = who.name; e.text_changed.connect(func(t: String) -> void: who.name = t; _ready_()); e.text_submitted.connect(func(_s: String) -> void: if not go.disabled: _set_out()); _at(e, 16, foot - 66.0, 230, 48)
+	_at(Kit.text(m.get("look", "Look"), 17, Pal.CREAM, "bold"), x, 28); var again := Kit.button(Hud.words.maker.shuffle, "soft", 14); again.pressed.connect(func() -> void: shuffle(); _dress(true)); _at(again, s.x - 156.0, 18, 140, 42)
+	var f := minf(1.0, (w - 40.0) / 6.0 / Little.Z.x); people.clear(); for i in 6: var b := Little.new(); b.pressed.connect(func() -> void: picked = i; _dress()); _at(b, x + i * (w + 8.0) / 6.0, 68, Little.Z.x, Little.Z.y); b.scale = Vector2(f, f); people.append(b)
+	var y := 68.0 + Little.Z.y * f + 10.0; _at(Kit.text(m.get("role", "Class"), 17, Pal.CREAM, "bold"), x, y); y += 28.0
+	littles.clear(); for i in 3: var b := Role.new(m.classes[i], Vector2(floorf((w - 20.0) / 3.0), minf(164.0, foot - 12.0 - y))); b.pressed.connect(func() -> void: who.role = i; _dress(true)); _at(b, x + i * (w + 10.0) / 3.0, y, b.z.x, b.z.y); littles.append(b)
+	var back := Kit.button(m.back, "soft", 16); back_ = back; again_ = again; back.pressed.connect(func() -> void: open("title")); _at(back, 16, foot, 140, 48); go = Kit.button(m.go, "go", 20); go.pressed.connect(_set_out); _at(go, s.x - 316.0, foot, 300, 48); _dress(true)
 
 
 ## Show who is chosen. again also draws the six again, in the clothes of the class.
@@ -253,8 +285,8 @@ func _set_out() -> void:
 # ---- why you came
 
 func _opening() -> void:
-	line_n = -1; told = Kit.wrap("", 27, Color("fff3d6"), "serif"); told.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; told.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.8)); told.add_theme_constant_override("shadow_outline_size", 8); told.modulate.a = 0; _at(told, 120, 250, 1040, 120)
-	var next := Kit.text(words.ui.next, 14, Pal.MUTED); next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(next, 440, 640, 400, 22); var skip := Kit.button(words.ui.skip, "quiet", 14); skip.pressed.connect(_leave); _at(skip, 1130, 632); _say_next()
+	line_n = -1; told = Kit.wrap("", 27, Color("fff3d6"), "serif"); told.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; told.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.8)); told.add_theme_constant_override("shadow_outline_size", 8); told.modulate.a = 0; var s := stage.size; _at(told, 120 if not low else 30, 250 if not low else s.y / 2 - 80.0, s.x - (240 if not low else 60), 120)
+	var next := Kit.text(words.ui.next, 14, Pal.MUTED); next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(next, s.x / 2 - 200, 640 if not low else s.y - 34, 400, 22); var skip := Kit.button(words.ui.skip, "quiet", 14); skip.pressed.connect(_leave); _at(skip, 1130 if not low else s.x - 110.0, 632 if not low else s.y - 52.0, 0.0 if not low else 100.0, 44.0); _say_next()
 
 
 func _say_next() -> void:
@@ -285,4 +317,171 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		if e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _say_next(); get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE: _leave(); get_viewport().set_input_as_handled()
 	elif page == "title" and e.keycode == KEY_ESCAPE and is_instance_valid(no_): no_.pressed.emit(); get_viewport().set_input_as_handled()
+	elif page in ["account", "form", "bring"] and e.keycode == KEY_ESCAPE: _back_from(); get_viewport().set_input_as_handled()
 	elif page == "maker" and e.keycode == KEY_ESCAPE: open("title"); get_viewport().set_input_as_handled()
+
+
+# ---- your account: the same characters on every device
+
+static var first := "title"          # the page this opens with
+var seen_ := false                   # the password is shown
+var form := "login"                  # or signup, recover, pass, unmake
+var typed := {}                      # what stands in the fields, also after the window has changed its size
+var wrong := ""; var waits := false; var code_ := ""; var err: Label; var main_: Button; var over_: Control
+
+
+## The keyboard goes to c, unless the page has been built again meanwhile.
+static func _take(c: Control) -> void: if is_instance_valid(c) and c.is_inside_tree(): c.grab_focus()
+static func w_() -> Dictionary: return Hud.words.account
+## Other characters on this device, or another state of the connection.
+func again(all: Array) -> void:
+	for g: Game in cast: if g: g.let_go()
+	cast = all; if page == "title" and not busy and not is_instance_valid(no_) and not is_instance_valid(over_): _build()
+
+
+## On the title, in the corner: log in, or who is.
+func _who_am_i() -> void:
+	var a := Account.one; if a == null: return
+	var b := Kit.button(w_().login if a.user == "" else a.shown, "soft", 15); b.pressed.connect(func() -> void: open("account")); var z := Vector2(150, Phone.tall(38.0)); _at(b, stage.size.x - z.x - (24.0 if not low else 0.0), 24 if not low else 8, z.x, z.y)
+	if a.user == "": return
+	var t := Kit.text(w_().fetching if a.fetching else w_().linked if a.linked else w_().unlinked, 13, Pal.CREAM); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _at(t, stage.size.x - 224.0 - (24.0 if not low else 0.0), (24 if not low else 8) + z.y + 4.0, 224, 20)
+
+
+## Gets the newest state of a character before you play it. False if you cannot play it now.
+func fetch_one(i: int) -> bool:
+	var a := Account.one; over_ = ask_over(w_().loading, "", []); add_child(over_); if cast[i]: cast[i].let_go(); cast[i] = null
+	var r := await a.open(i); if not is_inside_tree(): return false
+	over_.free()
+	if r.how == "choose":
+		var g := Game.new(game.content); g.path = a.path(i); g.load_save(); var here := short(g); g.let_go(); var said := []
+		over_ = ask_over(w_().two, w_().two_line, [[w_().keep_here % here, func() -> void: said.append(true)], [w_().keep_there % short_of(r.r, game.content), func() -> void: said.append(false)]]); add_child(over_)
+		while said.is_empty() and is_inside_tree(): await get_tree().process_frame
+		if said.is_empty(): return false
+		over_.queue_free(); a.choose(i, r.r, said[0]); return true
+	if r.how in ["ok", "newer"] or r.how == "offline" and not a.local(i).is_empty(): return true
+	page = "title"; again(Game.characters(_base(), game.content)); _tell("no_connection" if r.how == "offline" else r.how); return false
+
+
+## How far a character is, in a few words.
+static func short(g: Game) -> String:
+	var ago := maxf(0.0, g.now() - g.last_touch); var w := w_(); var n := int(ago / 60.0); var s: String = w.just_now if n < 2 else w.minutes % n if n < 120 else w.hours % (n / 60) if n < 2880 else w.days % (n / 1440)
+	return w.short % [g.upgrades(), s]
+static func short_of(r: Dictionary, content: Dictionary) -> String:
+	var p := "user://look_%d.json" % Time.get_ticks_usec(); if not Account._put_file(p, str(r.get("data", ""))): return ""
+	var g := Game.new(content); g.path = p; g.load_save(); var s := short(g); g.let_go(); DirAccess.remove_absolute(p); return s
+
+
+## A question over everything else. ways: what stands on each button, and what it does.
+static func ask_over(title: String, line: String, ways: Array) -> Control:
+	var o := ColorRect.new(); o.color = Color(0.025, 0.045, 0.11, 0.72); o.set_anchors_preset(PRESET_FULL_RECT); o.z_index = 50; o.mouse_filter = MOUSE_FILTER_STOP; var c := CenterContainer.new(); c.set_anchors_preset(PRESET_FULL_RECT); o.add_child(c)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.panel()); p.custom_minimum_size.x = 460; c.add_child(p); var v := Kit.col(12); p.add_child(Kit.pad(v, 26, 22, 26, 22)); p.add_child(Kit.Trim.new())
+	var t := Kit.wrap(title, 23, Pal.CREAM, "serif"); v.add_child(t); if line != "": v.add_child(Kit.wrap(line, 15, Pal.MUTED))
+	for i in ways.size(): var b := Kit.button(ways[i][0], "go" if i == 0 and ways.size() == 1 else "soft", 15); b.custom_minimum_size.y = Phone.tall(42.0); b.pressed.connect(ways[i][1]); v.add_child(b); if i == 0: _take.call_deferred(b)
+	return o
+func _tell(why: String) -> void:
+	if is_instance_valid(over_): over_.queue_free()
+	over_ = ask_over(w_().why.get(why, w_().why.unknown), "", [[w_().ok, func() -> void: over_.queue_free(); over_ = null]]); add_child(over_)
+
+
+## A sheet in the middle, with a title. Everything goes below each other.
+func _sheet(title: String, wide_ := 460.0) -> VBoxContainer:
+	var c := CenterContainer.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; _at(c, 0, 0, stage.size.x, stage.size.y); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", board()); p.custom_minimum_size.x = wide_; c.add_child(p)
+	var v := Kit.col(8 if low else 10); var y := 14 if low else 24; p.add_child(Kit.pad(v, 28, y, 28, y)); v.add_child(Kit.text(title, 28 if low else 32, Color("fff3d6"), "serif")); return v
+func _line(v: Control, k: String, name_: String, most: int, secret := false) -> LineEdit:
+	v.add_child(Kit.text(name_, 14, Pal.MUTED, "bold")); var f := GuildBits.field(most, "", 18, 42.0); f.secret = secret and not seen_; f.text = typed.get(k, ""); f.caret_column = f.text.length(); f.size_flags_horizontal = SIZE_EXPAND_FILL; f.text_changed.connect(func(s: String) -> void: typed[k] = s; _can_go()); f.text_submitted.connect(func(_s: String) -> void: if not main_.disabled: _send())
+	if secret:        # what you type can be looked at
+		var h := Kit.row(8); v.add_child(h); h.add_child(f); var b := Kit.button(w_().hide if seen_ else w_().show, "quiet", 14); b.focus_mode = FOCUS_NONE; b.custom_minimum_size = Vector2(64, Phone.tall(42.0)); h.add_child(b)
+		b.pressed.connect(func() -> void: seen_ = not seen_; f.secret = not seen_; b.text = w_().hide if seen_ else w_().show)
+	else: v.add_child(f)
+	if v.get_meta("first", true) and (f.text == "" or secret): v.set_meta("first", false); if not Phone.on: _take.call_deferred(f)        # the first one that is still empty
+	return f
+func _can_go() -> void: main_.disabled = waits or not {"login": ["name", "pass"], "signup": ["name", "pass"], "recover": ["name", "code", "pass"], "pass": ["old", "pass"], "unmake": ["pass"]}[form].all(func(k: String) -> bool: return str(typed.get(k, "")).strip_edges() != "")
+func _go_form(f: String) -> void:
+	form = f; wrong = ""; for k in ["pass", "old", "code"]: typed.erase(k)
+	page = "form"; _build()
+func _back_from() -> void:
+	if waits: return
+	wrong = ""; var name_: String = typed.get("name", ""); typed = {name = name_}
+	if page == "form" and form in ["pass", "unmake"]: page = "account"; _build()
+	elif page == "form" and form != "login": _go_form("login")
+	else: open("title")
+
+
+func _enter() -> void:
+	page = "form"; var w := w_(); var v := _sheet(w.forms[form])
+	if form in ["login", "signup"] and not low: v.add_child(Kit.wrap(w.lines[form], 15, Pal.MUTED))
+	if form == "unmake": v.add_child(Kit.wrap(w.lines.unmake, 15, Pal.EMBER))
+	if form in ["login", "signup", "recover"]: _line(v, "name", w.name, Login.NAME_MOST)
+	if form == "recover": _line(v, "code", w.code, 24)
+	if form == "pass": _line(v, "old", w.old, 200, true)
+	_line(v, "pass", w.new_pass if form in ["recover", "pass"] else w["pass"], 200, true)
+	err = Kit.wrap(w.why.get(wrong, w.why.unknown) if wrong != "" else w.short_pass if form in ["signup", "recover", "pass"] else "", 14, Pal.EMBER if wrong != "" else Pal.MUTED); err.visible = err.text != ""; v.add_child(err)
+	var h := Kit.row(10); v.add_child(h); var back := Kit.button(w.back, "soft", 15); back.custom_minimum_size = Vector2(110, Phone.tall(44.0)); back.pressed.connect(_back_from); back.disabled = waits; h.add_child(back)
+	main_ = Kit.button(w.waits if waits else w.goes[form], "go", 17); main_.custom_minimum_size.y = Phone.tall(44.0); main_.size_flags_horizontal = SIZE_EXPAND_FILL; main_.pressed.connect(_send); h.add_child(main_); _can_go()
+	if form != "login": return
+	h = Kit.row(10); v.add_child(h)
+	for q: String in ["signup", "recover"]: var b := Kit.button(w.links[q], "quiet", 15); b.custom_minimum_size.y = Phone.tall(38.0); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(_go_form.bind(q)); h.add_child(b)
+
+
+## Checks what can be checked here, and then asks the server.
+func _send() -> void:
+	if waits or page != "form": return
+	var a := Account.one; var n: String = str(typed.get("name", "")).strip_edges() if form in ["login", "signup", "recover"] else a.user; var p: String = typed.get("pass", ""); wrong = ""
+	if form == "signup": wrong = Login.name_wrong(n)
+	if wrong == "" and form in ["signup", "recover", "pass"]: wrong = Login.pass_wrong(n, p)
+	if wrong != "": _build(); return
+	waits = true; _build(); var r: Dictionary
+	match form:
+		"pass": r = await a.new_pass(typed.get("old", ""), p)
+		"unmake": r = await a.unmake(p)
+		_: r = await a.enter(form, n, p, typed.get("code", ""))
+	if r.ok and form in ["login", "signup", "recover"]: await a.fetch()
+	waits = false; if not is_inside_tree(): return
+	if not r.ok: wrong = {"pass": "wrong_old", "unmake": "wrong_pass"}.get(form, "wrong") if r.why == "wrong" else r.why; typed.erase("pass"); _build(); return
+	typed.clear(); seen_ = false
+	if form == "unmake": open("title"); return
+	if form == "pass": page = "account"; _build(); _tell("pass_changed"); return
+	code_ = str(r.get("spare", "")); if code_ != "": page = "spare"; _build()
+	else: _on_from_here()
+func _on_from_here() -> void:
+	if mine().is_empty() or Account.one.chars.count(null) == 0: open("title")
+	else: page = "bring"; _build()
+
+
+## The only way back in without the password. It is shown once.
+func _spare() -> void:
+	var w := w_(); var v := _sheet(w.spare, 520.0); v.add_child(Kit.wrap(w.spare_line, 15, Pal.CREAM)); var t := Kit.text(code_, 26, Pal.EMBER, "bold"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(Kit.gap(0, 4)); v.add_child(t); v.add_child(Kit.gap(0, 4)); var h := Kit.row(10); v.add_child(h)
+	var c := Kit.button(w.copy, "soft", 15); c.custom_minimum_size = Vector2(130, Phone.tall(44.0)); c.pressed.connect(func() -> void: DisplayServer.clipboard_set(code_); c.text = w.copied); h.add_child(c)
+	var b := Kit.button(w.noted, "go", 16); b.custom_minimum_size.y = Phone.tall(44.0); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(func() -> void: code_ = ""; _on_from_here()); h.add_child(b)
+
+
+## The characters that are on this device and in no account.
+func mine() -> Array:
+	var out := []
+	for g: Game in Game.characters(Account.one.plain, game.content):
+		if g == null: continue
+		if g.made: out.append({path = g.path, name = g.me.name, short = short(g)})
+		g.let_go()
+	return out
+func _bring() -> void:
+	var w := w_(); var all := mine(); var room := Account.one.chars.count(null); var v := _sheet(w.bring); v.add_child(Kit.wrap(w.bring_line, 15, Pal.MUTED)); v.add_child(Kit.gap(0, 2))
+	for x: Dictionary in all: var h_ := Kit.row(10); v.add_child(h_); h_.add_child(Kit.text(x.name, 19, Pal.CREAM, "serif")); h_.add_child(Kit.push()); h_.add_child(Kit.text(x.short, 14, Pal.MUTED))
+	if all.size() > room: v.add_child(Kit.wrap(w.bring_room % room, 14, Pal.EMBER))
+	if wrong != "": v.add_child(Kit.wrap(w.why.get(wrong, w.why.unknown), 14, Pal.EMBER))
+	var h := Kit.row(10); v.add_child(h); var no := Kit.button(w.not_now, "soft", 15); no.custom_minimum_size = Vector2(130, Phone.tall(44.0)); no.disabled = waits; no.pressed.connect(func() -> void: wrong = ""; open("title")); h.add_child(no)
+	var yes := Kit.button(w.waits if waits else w.bring_go, "go", 16); yes.custom_minimum_size.y = Phone.tall(44.0); yes.size_flags_horizontal = SIZE_EXPAND_FILL; yes.disabled = waits; yes.pressed.connect(func() -> void:
+		waits = true; wrong = ""; _build()
+		for x: Dictionary in all.slice(0, room): var r := await Account.one.add(Account.one.chars.find(null), x.path); if not r.ok: wrong = r.why
+		waits = false; if not is_inside_tree(): return
+		cast = Game.characters(_base(), game.content); if wrong == "": open("title")
+		else: _build())
+	h.add_child(yes)
+
+
+func _account() -> void:
+	var a := Account.one; var w := w_(); var v := _sheet(a.shown); v.add_child(Kit.wrap(w.yours, 15, Pal.MUTED)); if not a.linked: v.add_child(Kit.text(w.why.no_connection, 14, Pal.EMBER))
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); v.add_child(g); var ways := [[w.out_here, func() -> void: await a.logout(); open("title")], [w.out_others, _out_others], [w.forms["pass"], _go_form.bind("pass")], [w.forms.unmake, _go_form.bind("unmake")]]
+	if not mine().is_empty() and a.chars.count(null) > 0: ways.append([w.bring_short, func() -> void: page = "bring"; _build()])
+	for i in ways.size(): var b := Kit.button(ways[i][0], "soft", 15); b.custom_minimum_size.y = Phone.tall(42.0); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.disabled = i > 0 and not a.linked; b.pressed.connect(ways[i][1]); g.add_child(b)
+	var back := Kit.button(w.back, "go", 16); back.custom_minimum_size.y = Phone.tall(44.0); back.pressed.connect(_back_from); v.add_child(back)
+func _out_others() -> void: var r := await Account.one.ask("others"); _tell("others_out" if r.ok else r.why)

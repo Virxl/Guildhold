@@ -7,7 +7,7 @@ signal earned(list: Array)           # new ones, never what an old save is credi
 const LOOK := 3.0                    # seconds between two looks
 const KEPT := 200
 
-static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/achieve.json"))
+static var data: Dictionary = Phone.read("res://play/achieve.json")
 static var ui: Dictionary = data.ui
 static var all: Array = data.list
 static var by_id: Dictionary = _by_id()

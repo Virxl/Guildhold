@@ -46,7 +46,7 @@ func _damage(h: Control, n: int) -> void:
 	var f := Kit.row(8); v.add_child(f)
 	for i in 2:
 		if i == 1 and raid.game.feature("armory") == null: continue
-		var b := RaidBits.grow(Kit.button([u.train, u.equip][i], "soft", 15)); b.custom_minimum_size.y = 38 if not small else 30; b.tooltip_text = [u.to_train, u.to_equip][i]; b.pressed.connect(func() -> void: panels.wants.emit(["training", "page"][i], "gear")); f.add_child(b); links.append(b)
+		var b := RaidBits.grow(Kit.button([u.train, u.equip][i], "soft", 15)); b.custom_minimum_size.y = 38 if not small or Phone.on else 30; b.tooltip_text = [u.to_train, u.to_equip][i]; b.pressed.connect(func() -> void: panels.wants.emit(["training", "page"][i], "gear")); f.add_child(b); links.append(b)
 
 
 # ---- who did how much

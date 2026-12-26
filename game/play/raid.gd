@@ -19,7 +19,7 @@ const BAGS := 10                                 # money bags to click on while 
 const BAG := 0.05                                # what each adds
 const MOST := 100000
 
-var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/raid.json"))
+var words: Dictionary = Phone.read("res://play/raid.json")
 var num: Dictionary = words.numbers
 var lv: Array[int] = [0, 0, 0]                   # training, bought or won
 var paid: Array[int] = [0, 0, 0]                 # how often it was bought. Only this raises the price

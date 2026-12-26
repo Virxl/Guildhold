@@ -7,7 +7,7 @@ const BAR := 46.0
 const TALL := 760.0
 const HEAD := 64.0            # room above the scene for the blast
 const DOCK := Dock.WIDE        # the icons at the left of the window
-const TOP := Hud.Bar.TALL      # and the bar above it
+static var TOP := Hud.Bar.TALL # and the bar above it
 const TOWN := 950.0            # this much of the world, from the chest to the boss, is always in sight
 const FOOT := 116.0            # room below the road, for the quests and the next goal
 const SIZES: Array[float] = [0.8, 1.0, 1.25]
@@ -63,6 +63,7 @@ var coins: Hud.Coins
 var seen := Rect2(0, 0, 1280, 720)       # the part of the world on screen
 var seen_to := Rect2(0, 0, 1280, 720)    # and where the picture is gliding to
 var glide: Tween
+var side_way: Tween                      # how they slide in
 var side_for := Vector2.ZERO             # the room the upgrades were built for
 var spaced := -1.0                       # how long the space bar has been held
 var asleep := false
@@ -92,13 +93,13 @@ var done_step := {}
 
 
 func _ready() -> void:
-	theme = Kit.tips(); get_window().title = NAME
+	theme = Kit.tips(); get_window().title = NAME; Phone.words(GuildState.data)        # the server reads that file too, and knows nothing about phones
 	get_tree().auto_accept_quit = false
-	var content: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))
+	var content: Dictionary = Phone.read("res://content.json")
 	game = Game.new(content); game.settings.shop = true        # whether the upgrades stand open
 	for a in args: if a.begins_with("--save="): game.path = a.trim_prefix("--save=")
-	if game.path == Game.SAVE: Game.bring_saves()
-	if held == null:
+	if game.path == Game.SAVE and not Phone.real: Game.bring_saves()
+	if held == null and not Phone.real:        # Android starts an app only once
 		var lock := game.path + ".lock"        # Windows will not delete a file another program holds open, and lets go of it even after a crash
 		if _taken(lock):
 			print("already open"); asked = true; inside = false
@@ -107,17 +108,20 @@ func _ready() -> void:
 			get_tree().quit(); return
 		held = FileAccess.open(lock, FileAccess.WRITE)
 		if held: held.store_string(str(OS.get_process_id())); held.flush()
-	base = game.path
+	Account.begin(self, game.path); base = game.path if Account.one == null else Account.one.home()
+	if Account.one:
+		for q: Array in [[Account.one.called, _account], [Account.one.changed, _refresh]]: if not q[0].is_connected(q[1]): q[0].connect(q[1])
 	if slot < 0: slot = Game.newest(base)
 	game.path = Game.slot_path(base, slot)
 	var fresh := not FileAccess.file_exists(game.path)
 	game.start(); if fresh and "--strip" in args: game.settings.strip = true
-	if not inside and game.loaded and not game.made: game.settings.strip = false        # somebody from before: ask who they are first
-	sound = Sound.new(); add_child(sound); sound.setup(game, "--offscreen" in args); big = not game.settings.strip; _window(); _build(); _apply(); arrived = _due(); if big: get_window().size_changed.connect(_sized); vista.set_road(game.road.size())
+	if Phone.on or not inside and game.loaded and not game.made: game.settings.strip = false        # a phone has no desktop. Somebody from before: ask who they are first
+	Account.settings = game.settings; sound = Sound.new(); add_child(sound); sound.setup(game, "--offscreen" in args); big = not game.settings.strip; _window(); _build(); _apply(); arrived = _due(); if big: get_window().size_changed.connect(_sized); vista.set_road(game.road.size())
 	sound.hour = func() -> float: return vista.day.at if vista and vista.day and vista.day.on else -1.0
 	Platform.begin(get_tree()); Updater.begin(get_tree(), game.settings.updates); if Updater.one and not Updater.one.changed.is_connected(_update): Updater.one.changed.connect(_update)
 	if big and not inside: _front(); return
-	inside = true; if big: _layout(); _icons()
+	inside = true; if Account.owns(game.path): Account.one.play(game, slot)
+	if big: _layout(); _icons()
 	_people(); world.set_yard(_owned(), true, game.rules.lv); _week()
 	shown = game.rules.bank; _welcome()
 
@@ -156,16 +160,19 @@ func _front() -> void:
 	hud.visible = false; var n := game.week_n if game.made else 0; var w := game.week_info(n); world.set_week(w, n, 1.0, 10); vista.show_lit(true, w, n, 10); vista.set_road(maxi(game.road.size(), 7) if game.made else 9)
 	if game.made: _people(); world.set_yard(_owned(), true, game.rules.lv)
 	else: world.set_yard(9, true); world.set_people([])
-	front = Start.new(); add_child(front); front.size = size; front.setup(game, Game.characters(base, game.content)); front.chosen.connect(_chosen); front.darkness.connect(func() -> void: vista.go_dark(); sound.title(false); sound.rest += 60.0; sound.say("dark")); front.open("title"); _apply(); sound.title(true); if Updater.one: var up := UpdateCard.new(); front.add_child(up); up.setup(front)
+	front = Start.new(); add_child(front); front.size = size; front.setup(game, Game.characters(base, game.content)); front.chosen.connect(_chosen); front.darkness.connect(func() -> void: vista.go_dark(); sound.title(false); sound.rest += 60.0; sound.say("dark")); front.open(Start.first); Start.first = "title"; _apply(); sound.title(true); if Updater.one: var up := UpdateCard.new(); front.add_child(up); up.setup(front)
 
 
 func _chosen(what: String, who: Dictionary) -> void:
 	if what == "quit": _quit(); return
 	if inside: return
 	if what == "deleted": slot = -1; get_tree().reload_current_scene(); return
-	slot = int(who.slot); who.erase("slot"); game.use(Game.slot_path(base, slot))
+	if what in ["play", "keep"] and Account.owns(Game.slot_path(base, int(who.slot))):
+		var there_: bool = await front.fetch_one(int(who.slot)); if not there_: return
+	slot = int(who.slot); who.erase("slot"); game.use(Game.slot_path(base, slot)); Account.settings = game.settings
 	if what == "new" and not game.begin(who): OS.alert(game.first.ui.not_kept, NAME); front.page = ""; front.open("title"); return
 	if what == "new": game.save()        # at once: the game may be closed during the next second
+	if Account.owns(game.path): Account.one.play(game, slot)
 	inside = true; var dark := create_tween().set_parallel(); dark.tween_property(pic, "modulate", Color.BLACK, 0.5); dark.tween_property(front, "modulate:a", 0.0, 0.4); await dark.finished
 	front.queue_free(); front = null; sound.title(false); opener = "yard"
 	if what == "keep": game.me = who.duplicate(); game.made = true
@@ -225,6 +232,7 @@ func _open_window() -> void:
 	var w := get_window(); var st := game.settings; var n := DisplayServer.get_screen_count(); var s: int = st.screen if st.screen >= 0 and st.screen < n else DisplayServer.get_primary_screen(); var u := DisplayServer.screen_get_usable_rect(s)
 	w.mouse_passthrough_polygon = PackedVector2Array(); w.always_on_top = false; w.unresizable = false; w.borderless = false; w.transparent = false; w.transparent_bg = false; w.min_size = LEAST; Engine.max_fps = st.win_fps
 	settling = true; get_tree().create_timer(0.5).timeout.connect(_settled)
+	if Phone.real: _measure(); return        # the phone decides how large it is
 	if st.full:
 		if w.current_screen != s and not "--offscreen" in args: w.mode = Window.MODE_WINDOWED; w.current_screen = s
 		w.mode = Window.MODE_FULLSCREEN
@@ -241,15 +249,16 @@ func _open_window() -> void:
 
 ## A window that is taller than wide has the upgrades below the town.
 func upright() -> bool: return _tall() > W * 1.1
-func _dock() -> float: return DOCK if dock and dock.visible else 0.0
+func _dock() -> float: return Phone.edge.x + (DOCK if dock and dock.visible else 0.0)
 ## Whether the upgrades stand beside the town now, and where.
 func _side_on() -> bool: return front == null and inside and watching.is_empty() and game.settings.shop and _has("yard")
 func side_rect() -> Rect2:
-	var t := _tall(); if upright(): var y := roundf(t * 0.52); return Rect2(DOCK + 8.0, y, W - DOCK - 16.0, t - y - 8.0)
+	var t := _tall(); var e := Phone.edge; if Phone.on and not upright(): var z := clampf(W - _dock() - e.z - 440.0, 504.0, 640.0) + e.z; return Rect2(W - z, TOP, z, t - TOP)        # from edge to edge: there is no room to give away
+	if upright(): var y := roundf(t * 0.52); return Rect2(e.x + DOCK + 8.0, y, W - DOCK - 16.0 - e.x - e.z, t - y - 8.0 - e.w)
 	var w := roundf(clampf(W * 0.41, 566.0, 660.0)); return Rect2(W - w - 8.0, TOP + 8.0, w, t - TOP - 16.0)
 ## The part of the window where nothing hides the town.
 func free_rect() -> Rect2:
-	var x := _dock(); var r := Rect2(x, TOP, W - x, _tall() - TOP); if not _side_on(): return r
+	var x := _dock(); var r := Rect2(x, TOP, W - x - Phone.edge.z, _tall() - TOP - Phone.edge.w); if not _side_on(): return r
 	var s := side_rect(); if upright(): r.size.y = s.position.y - 8.0 - TOP
 	else: r.size.x = s.position.x - 8.0 - x
 	return r
@@ -260,6 +269,7 @@ func _measure() -> void:
 	var w := get_window(); var s := minf(w.size.x / 1280.0, w.size.y / 720.0); var dots := DisplayServer.screen_get_dpi(w.current_screen) / 96.0; K = clampf(s if s < 1.0 else maxf(1.0 + (s - 1.0) * 0.45, minf(s, dots)), 0.75, 2.6)
 	if game.settings.ui == 0: K = maxf(0.75, K * 0.88)
 	elif game.settings.ui == 2: K = clampf(s, K, 2.6)        # as large as everything still has its place
+	if Phone.on: K = Phone.scale(w.size, game.settings.ui); Phone.look(w.size, K)
 	w.content_scale_factor = K; W = w.size.x / K; size = Vector2(W, _tall())
 
 
@@ -268,8 +278,9 @@ func _frame() -> void:
 	var t := _tall(); var whole := front != null or not inside or not watching.is_empty(); area = Rect2(0, 0, W, t)
 	vista.near.trees.visible = whole
 	if not whole:
-		var f := free_rect(); area.size.y = f.end.y; var s := maxf(minf(f.size.x / TOWN, f.size.y / 610.0), area.size.y / 2300.0); var w := minf(W / s, 2080.0); var h := area.size.y / s
-		seen_to = Rect2(clampf(-10.0 - (f.position.x + (f.size.x - TOWN * s) / 2) / s, Vista.X0, Vista.X1 - w), 604.0 + minf(FOOT / s, 176.0) - h, w, h); return
+		var f := free_rect(); area.size.y = f.end.y; var s := maxf(minf(f.size.x / TOWN, f.size.y / 610.0), area.size.y / 2300.0); var w := minf(W / s, 2080.0); var h := area.size.y / s; var x := -10.0 - (f.position.x + (f.size.x - TOWN * s) / 2) / s
+		if Phone.on: x = maxf(x, Vista.X0); w = minf(W / s, Vista.X1 - x); seen_to = Rect2(x, 604.0 + minf(FOOT / s, 176.0) - h, w, h); return        # the upgrades stand where the land ends
+		seen_to = Rect2(clampf(x, Vista.X0, Vista.X1 - w), 604.0 + minf(FOOT / s, 176.0) - h, w, h); return
 	var h := 1280.0 * area.size.y / area.size.x; var wide := 1280.0        # wide windows see more land, tall ones more sky
 	if h < 640.0: h = 640.0; wide = h * area.size.x / area.size.y
 	h = minf(h, 2400.0)
@@ -356,7 +367,7 @@ func _build_window() -> void:
 	toasts = Toasts.new(); toasts.chosen.connect(_go); hud.add_child(toasts);
 	tag = PanelContainer.new(); tag.add_theme_stylebox_override("panel", Kit.flat(Color(Pal.PANEL, 0.95), 3, Pal.GOLD_D, 10, 4)); tag_text = Kit.text("", 14); tag.add_child(tag_text); tag.visible = false; tag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(tag)
 	visits = Visits.new(); add_child(visits); visits.setup(self); shade = ColorRect.new(); shade.color = Color(0.02, 0.03, 0.08, 0.66); shade.visible = false; shade.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and pop.kind != "lit": pop.shut()); add_child(shade)
-	pop = Panels.new(); add_child(pop); pop.setup(game); pop.wants.connect(_do); pop.back = panels; panels.pop = pop; side.pop = pop; coins = Hud.Coins.new(); add_child(coins); struck.connect(_recoil)
+	pop = Panels.new(); add_child(pop); pop.setup(game); pop.wants.connect(_do); pop.back = panels; Fingers.begin(self); panels.pop = pop; side.pop = pop; coins = Hud.Coins.new(); add_child(coins); struck.connect(_recoil)
 
 
 ## What is on screen depends on how far you have come. Nothing appears before it means something.
@@ -382,7 +393,8 @@ func _lead() -> void:
 	elif id in ["raid", "company", "gear"]: _go(id)
 	elif id == "rebuild": panels.open("rebuild")
 	elif id == "chest": _close_page(); _gather()
-	elif id == "goals": if tracker.lit: _close_page(); tracker._press()
+	elif id == "goals":
+		if tracker.lit: _close_page(); tracker._press()
 	elif id == "shift": _do("shifts", null)
 	elif id != "": _point_card(id)
 
@@ -434,12 +446,13 @@ func _point() -> void:
 func _layout(soft := false) -> void:
 	var t := _tall(); size = Vector2(W, t); _frame(); pic_w = minf(area.size.x, area.size.y * seen_to.size.x / seen_to.size.y); pic_h = minf(area.size.y, pic_w * seen_to.size.y / seen_to.size.x + 0.5); var px := _px(); var over := clampf(2400.0 / px.x, 1.0, 1.25); var z := Vector2i((Vector2(px) * over).round())
 	if view.size != z: view.size = z; view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	pic.scale = Vector2(pic_w, pic_h) / Vector2(z); pic.position = area.position + Vector2((area.size.x - pic_w) / 2, area.size.y - pic_h); if glide: glide.kill()
+	pic.scale = Vector2(pic_w, pic_h) / Vector2(z); pic.position = area.position + Vector2(0.0 if Phone.on else (area.size.x - pic_w) / 2, area.size.y - pic_h); if glide: glide.kill()
 	if soft and game.settings.motion and watching.is_empty(): glide = create_tween(); glide.tween_method(_see, seen, seen_to, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else: _see(seen_to)
 	for c: Control in [hud, shade]: c.size = Vector2(W, t)
 	if front: front.size = Vector2(W, t); front._fit()
-	caption.position = Vector2(W * 0.08, t - 112); caption.size = Vector2(W * 0.84, 96); top.size = Vector2(W, TOP); dock.position = Vector2(0, TOP); dock.size = Vector2(DOCK, t - TOP); dim.position = Vector2(_dock(), TOP); dim.size = Vector2(W - _dock(), t - TOP)
+	caption.position = Vector2(W * 0.08, t - 112); caption.size = Vector2(W * 0.84, 96); top.size = Vector2(W, TOP); dock.position = Vector2(0, TOP); dock.size = Vector2(Phone.edge.x + DOCK, t - TOP); if Phone.on: dock.place(); top._fit()
+	dim.position = Vector2(_dock(), TOP); dim.size = Vector2(W - _dock(), t - TOP)
 	pop.room = clampf(t - 246.0, 200.0, 528.0); _show_page(); _place(); _place_act()
 func _px() -> Vector2i: return Vector2i((Vector2(pic_w, pic_h) * K).round())
 func _see(r: Rect2) -> void: seen = r; var k := Vector2(view.size) / seen.size; world.scale = k; world.position = -seen.position * k; vista.fit(seen, _px())
@@ -452,21 +465,25 @@ func _show_page() -> void:
 	if on and opener != "yard" and side.shop: side.visible = false        # a page has the window to itself
 	elif on and side_for == r.size and side.shop: side.visible = true; side.refresh()
 	elif on and (not side.visible or side_for != r.size or side.shop == null):
-		var slides: bool = not side.visible and game.settings.motion and not upright(); side_for = r.size; side.fixed = r.size; side.due = "yard"; side.open("yard"); side.position = r.position; if slides: side.position.x = W; side.create_tween().tween_property(side, "position:x", r.position.x, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var slides: bool = not side.visible and game.settings.motion and not upright(); side_for = r.size; side.fixed = r.size; side.due = "yard"; side.open("yard"); side.position = r.position; if slides: side.position.x = W; side_way = side.create_tween(); side_way.tween_property(side, "position:x", r.position.x, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	elif not on and side.visible: side.visible = false
 	if on and side_for == r.size and not side.position.is_equal_approx(r.position) and upright(): side.position = r.position
-	_fit_side(); var over_ := there and opener != "yard"; var room := Vector2(W - _dock(), _tall() - TOP); var z := Vector2(clampf(room.x - 100.0, 860.0, 1560.0), minf(room.y - 28.0, 940.0)).floor(); if opener == "settings": z.x = 830.0
+	if Phone.on and on and side_for == r.size and not (side_way and side_way.is_running() and side.get_meta("to", r.position) == r.position): side.position = r.position; if side_way: side_way.kill()
+	side.set_meta("to", r.position); _fit_side(); var over_ := there and opener != "yard"; var room := Vector2(W - _dock(), _tall() - TOP); var z := Vector2(clampf(room.x - 100.0, 860.0, 1560.0), minf(room.y - 28.0, 940.0)).floor(); if opener == "settings": z.x = 830.0
 	if opener == "goals": z = z.min(Vector2(1280, 780))
+	if Phone.on: z = room.floor()        # a page has all of it, and its x stands in the bar
 	if over_:
 		panels.due = opener; if not panels.visible or panels.kind != opener or panels.fixed != z: panels.fixed = z; panels.open(opener)
 	else: panels.close()
-	panels.shop = side.shop if not over_ else null; panels.size = z; panels.position = (Vector2(_dock(), TOP) + (room - z) / 2).round(); dim.visible = over_; closer.visible = over_; closer.position = panels.position + Vector2(z.x - 21.0, -17.0); if over_: _fit_page()
+	panels.shop = side.shop if not over_ else null; panels.size = z; panels.position = (Vector2(_dock(), TOP) + (room - z) / 2).round(); dim.visible = over_; closer.visible = over_; closer.position = panels.position + Vector2(z.x - 21.0, -17.0); if Phone.on: closer.position = Vector2(W - Phone.edge.z - 46.0, (TOP - 38.0) / 2); closer.move_to_front()
+	if top.shut != (over_ and Phone.on): top.shut = not top.shut; top._fit()
+	if over_: _fit_page()
 	_doze()
 
 
 ## The settings are as tall as what is in them.
 func _fit_page() -> void:
-	if opener != "settings" or not panels.visible or panels.kind != opener: return
+	if opener != "settings" or not panels.visible or panels.kind != opener or Phone.on: return
 	var h := minf(panels.fixed.y, ceilf(panels.body.get_combined_minimum_size().y) + 42.0); if absf(h - panels.size.y) < 0.5: return
 	panels.custom_minimum_size.y = h; panels.size.y = h; panels.position.y = roundf(TOP + (_tall() - TOP - h) / 2); closer.position.y = panels.position.y - 17.0
 
@@ -499,14 +516,16 @@ func _shop(yes: bool) -> void: if bool(game.settings.shop) != yes: game.settings
 func _place_act() -> void:
 	var f := free_rect(); var x := f.position.x + 14.0; var y := TOP + 12.0; var there := opener == "yard"; var foot := f.end.y - 70.0
 	head.wide = BossPlate.SLIM if f.size.x < 700.0 else BossPlate.WIDE
-	plaque.custom_minimum_size.x = clampf(f.size.x - 28.0, 380.0, 520.0); plaque.size = plaque.custom_minimum_size; plaque.position = Vector2(x, y); if plaque.visible: y += plaque.size.y + 8.0
-	shifts.size = Vector2(shifts.custom_minimum_size.x, 56); shifts.position = Vector2(x, foot); tracker.position = Vector2(x + (shifts.size.x + 10.0 if shifts.visible else 0.0), foot)
+	if Phone.on: x = f.position.x + 8.0; y = TOP + 8.0; foot = f.end.y - 63.0; clan.slim = _side_on(); shifts.custom_minimum_size.x = clampf(f.size.x * 0.44, 140.0, 176.0); GoalsTracker.WIDE = clampf(f.size.x - 24.0 - shifts.custom_minimum_size.x, 130.0, 214.0)
+	plaque.custom_minimum_size.x = clampf(f.size.x - 28.0, 380.0, 520.0); if Phone.on: plaque.custom_minimum_size = Vector2(clampf(f.size.x - 16.0, 260.0, 460.0), 72.0)
+	plaque.size = plaque.custom_minimum_size; plaque.position = Vector2(x, y); if plaque.visible: y += plaque.size.y + 8.0
+	shifts.size = Vector2(shifts.custom_minimum_size.x, 56); shifts.position = Vector2(x, foot); tracker.position = Vector2(x + (shifts.size.x + (8.0 if Phone.on else 10.0) if shifts.visible else 0.0), foot)
 	var beast := world.tower.top() * world.tower.scale.y; var at := _to_ui(Vector2(world.tower_x, world.base - beast)); head.position = Vector2(clampf(at.x - head.size.x / 2, f.position.x + 12.0, f.end.x - head.size.x - 12.0), maxf(at.y - head.size.y - 16.0, y)).round(); if absf(head.tip - at.x + head.position.x) > 0.5: head.tip = at.x - head.position.x; head.queue_redraw()
 	var box := _to_ui(vista.over_chest() if big else world.slot(0) + Vector2(-16, -58)); tap.position = Vector2(maxf(f.position.x + 6.0, box.x - tap.size.x / 2), box.y - tap.size.y - 6); tap.tip = box.x - tap.position.x
 	if visits.offer.visible: clan.visible = false        # the offer takes its place until it is answered
-	if clan.visible: clan.position = Vector2(x, y).round(); y += clan.size.y + 8.0
+	if clan.visible: clan.position = Vector2(x, y).round(); y += clan.size.y + 8.0; if Phone.on and head.position.x < clan.position.x + clan.size.x + 8.0: head.position.y = maxf(head.position.y, y)        # with large text there is little sky
 	if visits.offer.visible: visits.offer.position = Vector2(x, y); y += visits.offer.size.y + 8.0
-	toasts.place(Vector2(x, y) if there else Vector2(W - 80.0 - Toasts.WIDE, (TOP - 44.0) / 2), not there); visits.line.position = Vector2(top.end(), 18); vista.cam_to = 0.0
+	toasts.place(Vector2(x, y) if there and not Phone.on else Vector2(W - 80.0 - Toasts.WIDE - (Phone.edge.z + 44.0 if Phone.on else 0.0), (TOP - 44.0) / 2), not there or Phone.on); visits.line.position = Vector2(top.end(), 18); vista.cam_to = 0.0
 
 
 func _build() -> void:
@@ -572,7 +591,7 @@ func _toggle(k: String) -> void:
 func _place() -> void:
 	if big:
 		shade.visible = pop.visible; if not pop.visible: return
-		pop.reset_size(); pop.position = Vector2(W * 0.045 if pop.kind == "lit" else (W - pop.size.x) / 2, maxf(10.0, (_tall() - pop.size.y) / 2)).round(); shade.color.a = 0.0 if pop.kind == "lit" else 0.62; return
+		pop.reset_size(); pop.position = Vector2(maxf(W * 0.045, Phone.edge.x + 8.0 if Phone.on else 0.0) if pop.kind == "lit" else maxf((W - pop.size.x) / 2, Phone.edge.x if Phone.on else -9999.0), maxf(10.0, (_tall() - pop.size.y) / 2)).round(); shade.color.a = 0.0 if pop.kind == "lit" else 0.62; return
 	if not panels.visible: return
 	panels.reset_size(); var x := W - panels.size.x - 14; panels.position = Vector2(x, maxf(4, _tall() - BAR - panels.size.y - (12 if game.settings.folded else 26))).round()
 
@@ -583,7 +602,7 @@ func _process(d: float) -> void:
 	if big and view and not asleep: _paint()
 	game.greeting = panels != null and over().kind == "away"
 	if front: slow += d; if slow > 0.25: slow = 0.0; _doze()
-	if front or (big and not inside): return
+	if front or (big and not inside) or away_: return
 	if absf(game.now() - game.last_seen) > 60.0: _returned(game.advance(game.now()))        # the PC slept, or its clock was changed. Not a visit: nobody touched anything
 	else: game.advance(game.now())
 	(game.feature("guild") as Guild).link.poll((game.feature("guild") as Guild).profile)
@@ -651,7 +670,7 @@ func _doze() -> void:
 	if low != asleep: asleep = low; world.awake = not low; view.process_mode = Node.PROCESS_MODE_DISABLED if low else Node.PROCESS_MODE_INHERIT        # Sunday waits too
 	if big and view and low: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var still := Time.get_ticks_msec() - last_input; var show_on := not watching.is_empty() and over().kind != "lit"; var busy := show_on or (w.has_focus() and still < 6000)
-	Engine.max_fps = 5 if low else (game.settings.win_fps if busy else mini(30 if w.has_focus() and still < 60000 else 20, game.settings.win_fps))
+	Engine.max_fps = 5 if low else (game.settings.win_fps if busy else mini(30 if w.has_focus() and still < 60000 else 10 if Phone.on else 20, game.settings.win_fps))
 
 
 ## The town is two thirds of all there is to draw, and nothing in it moves fast: 30 pictures a second are enough, whatever the rest of the window does.
@@ -667,7 +686,8 @@ func _paint() -> void:
 
 ## Full speed the moment you move the mouse. Half of it when you are only watching.
 func _input(e: InputEvent) -> void:
-	last_input = Time.get_ticks_msec()
+	last_input = Time.get_ticks_msec(); if game and inside and not away_ and (e is InputEventMouseButton or e is InputEventKey) and e.is_pressed(): game.act()
+	if e is InputEventMouseButton and e.pressed: backed = -9000        # you are still playing
 	if big and e is InputEventKey and e.keycode == KEY_SPACE and not e.echo:        # Space buys the best, not the button you clicked last. Only one chosen with the keyboard keeps it
 		var f := get_viewport().gui_get_focus_owner(); if f is BaseButton and not f.has_focus(true): f.release_focus()
 	if big and not asleep and Engine.max_fps < game.settings.win_fps: Engine.max_fps = game.settings.win_fps
@@ -710,7 +730,8 @@ func _place_of(st: Station) -> Dictionary:
 
 func _hover_window() -> void:
 	if not watching.is_empty(): return
-	tag.visible = false; var at := get_local_mouse_position(); var over := get_viewport().gui_get_hovered_control()
+	tag.visible = false; if Phone.on: return        # there you hold a finger on it, see Fingers
+	var at := get_local_mouse_position(); var over := get_viewport().gui_get_hovered_control()
 	if over != null or not Rect2(Vector2.ZERO, size).has_point(at): Input.set_default_cursor_shape(Input.CURSOR_ARROW); return
 	var u := _under(_to_world(at), true); var hand: bool = not u.is_empty() and (u.what != "person" or u.i > 0); Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hand else Input.CURSOR_ARROW)
 	if u.is_empty(): return
@@ -909,7 +930,7 @@ func _do(what: String, arg: Variant) -> void:
 			game.settings[arg[0]] = arg[1]; game.settings.mute = false; sound.levels()
 			if arg[2]: sound.say("tick"); _save()
 		"defaults":
-			var first_: Dictionary = Game.new(game.content).settings; for k: String in first_: if k not in ["screen", "folded", "strip", "full", "win_w", "win_h", "maxed", "shop", "size"]: game.settings[k] = first_[k]
+			var plain := Game.new(game.content); var first_: Dictionary = plain.settings; plain.let_go(); for k: String in first_: if k not in ["screen", "folded", "strip", "full", "win_w", "win_h", "maxed", "shop", "size"]: game.settings[k] = first_[k]
 			sound.levels(); if big: _measure()
 			_apply(); panels.open("settings"); _save()
 		"folder": OS.shell_open(ProjectSettings.globalize_path(base.get_base_dir()))
@@ -926,8 +947,11 @@ func _do(what: String, arg: Variant) -> void:
 			panels.refresh()
 		"watch": var e: Dictionary = game.road[int(arg)]; over().shut(); _show_raid(e, true)
 		"quit": _quit()
+		"account": Start.first = "account"; _do("leave", null)
 		"leave":
-			if game.save(): (game.feature("guild") as Guild).link.close(); inside = false; get_tree().reload_current_scene()
+			if game.save():
+				(game.feature("guild") as Guild).link.close(); inside = false; if Account.one: Account.one.leave()
+				get_tree().reload_current_scene()
 			else: OS.alert(game.first.ui.not_saved, NAME)
 
 
@@ -975,7 +999,10 @@ func _folded() -> bool: return not big and game.settings.folded
 
 var pending := {}
 func _returned(a: Dictionary) -> void:
-	if not watching.is_empty(): return
+	if a.get("hours", 0.0) > 0.25 and not pending.is_empty(): a = a.merged({hours = a.hours + pending.hours, supplies = a.supplies + pending.supplies}, true); pending = {}
+	if not watching.is_empty():
+		if a.get("hours", 0.0) > 0.25: pending = a.duplicate(true)        # away during a raid: you hear of it afterwards
+		return
 	if game.unseen >= 0 and a.get("hours", 0.0) > 0.25: pending = a.duplicate(true)        # what you came back to can wait until the job is done
 	if game.unseen >= 0 and big and _low(get_window()): return        # it waits until you can see it
 	if game.unseen >= 0: _show_raid(game.road[-1], false); _save(); return
@@ -1012,22 +1039,79 @@ func _scene_done() -> void:
 	if game.unseen < 0 and not pending.is_empty(): var rep := pending; pending = {}; _returned(rep)
 
 
+func _exit_tree() -> void:
+	if Account.one and Account.one.game == game: Account.one.game = null
+	if game: game.let_go()
+
+
+# ---- the account: a character is on one device at a time
+
+var away_: Control                       # what stands over the game while another device has the character
+func _refresh() -> void:
+	if front == null: return
+	var b: String = Account.one.home(); if b != base: base = b; slot = Game.newest(base)
+	front.again(Game.characters(base, game.content))
+func _account(what: String, with: Dictionary) -> void:
+	if front or not inside: return
+	var a := Account.one; var w: Dictionary = Hud.words.account; (game.feature("guild") as Guild).link.close()
+	match what:
+		"hand": game.save(); a.leave(1.0); _held(w.elsewhere, w.elsewhere_line, [[w.here, _here]])
+		"taken": game.save(); _held(w.elsewhere, w.elsewhere_line, [[w.here, _here]])
+		"newer": away_ = Control.new(); add_child(away_); _here()
+		"choose": game.save(); _held(w.two, w.two_line, [[w.keep_here % Start.short(game), _pick.bind(with, true)], [w.keep_there % Start.short_of(with, game.content), _pick.bind(with, false)]])
+		"out": game.save(); _held(w.out, w.out_line, [[w.title, _to_title]])
+		_: game.save(); _held(w.why.get(what, w.why.unknown), "", [[w.title, _to_title]])
+func _here() -> void: get_tree().reload_current_scene()
+func _to_title() -> void: inside = false; slot = -1; Account.one.holding = false; get_tree().reload_current_scene()
+func _pick(with: Dictionary, here: bool) -> void:
+	Account.one.choose(slot, with, here); if here: game.save()
+	_here()
+func _held(title: String, line: String, ways: Array) -> void:
+	if away_: away_.queue_free()
+	away_ = Start.ask_over(title, line, ways); add_child(away_)
+
+
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:        # another app is in front. The phone may close this one at any time without a word
+		held_for = -1.0; backed = -9000; if game and game.path != "" and not front and inside and not away_: _save(); if Account.one: Account.one.leave(0.4)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if Account.one: Account.one.fresh()
+		if unsaved: _save()        # what could not be saved then, and says so if it still cannot
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_FOCUS_OUT: slow = 1.0
+
+
+## The back button of a phone does what Esc does. With nothing left to close, a second press within three seconds leaves the game.
+var backed := -9000
+func _back() -> void:
+	if front == null and big and inside and not _shuts():
+		var t := Time.get_ticks_msec(); if t - backed < 3000: _quit(); return
+		backed = t; if toasts: toasts.add("jobs", Hud.words.phone.back, "", "", 3.0)
+		return
+	backed = -9000; if front and front.page == "title" and not is_instance_valid(front.no_): _quit(); return
+	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit or f is TextEdit: f.release_focus(); DisplayServer.virtual_keyboard_hide(); return        # first the keyboard goes, then the page
+	for down: bool in [true, false]: var e := InputEventKey.new(); e.keycode = KEY_ESCAPE; e.pressed = down; Input.parse_input_event(e)
+## Whether something is open that Esc closes.
+func _shuts() -> bool: return crown != null or not watching.is_empty() or pop.visible or visits.offer.visible or opener != "yard" or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## Says so if it did not work, once.
 var unsaved := false
 func _save() -> void:
-	if game.save(): unsaved = false; asked = false
+	if away_: return        # another device goes on
+	if game.save():
+		unsaved = false; asked = false; if Account.one: Account.one.push()
 	elif big and toasts: unsaved = true; toasts.add("jobs", game.first.ui.not_saved, "", "", 30.0)        # also when the notes are off, and again after every try until it works
 	elif not unsaved: unsaved = true; said = game.first.ui.not_saved; said_until = Time.get_ticks_msec() / 1000.0 + 30.0
 
 
 var asked := false
 func _quit() -> void:
-	if game and not front and (inside or not big) and not game.save() and not asked: asked = true; OS.alert(game.first.ui.not_saved, NAME); return        # a second try closes all the same
+	if game and not front and (inside or not big) and not away_ and not game.save() and not asked: asked = true; OS.alert(game.first.ui.not_saved, NAME); return        # a second try closes all the same
 	if game and not front: (game.feature("guild") as Guild).link.close()
+	if Account.one: Account.one.leave()
 	if Updater.one and game and game.settings.updates: Updater.one.swap()
 	get_tree().quit()

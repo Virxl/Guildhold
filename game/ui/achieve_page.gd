@@ -1,7 +1,7 @@
 class_name AchievePage extends VBoxContainer
 ## The achievements, a tab of the page Goals: a card for each, with its sign, what to do and how far you are. What is still open comes first, then what you have.
 
-const HEAD := 50.0
+static var HEAD := 50.0 if not Phone.on else 38.0
 const TALL := 92.0
 const WIDE := 330.0                  # how wide a card is at least
 var of: Achieve

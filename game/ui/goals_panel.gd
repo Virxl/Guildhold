@@ -32,13 +32,14 @@ func setup(g: Goals, p: Panels) -> void:
 	head.add_child(all); head.move_child(all, 1); all.pressed.connect(func() -> void: take("", all)); grid.cols = clampi(int((p.page.x + 10.0) / WIDE), 1, 4); bar = p._scroll(grid, 100.0); add_child(bar); bar.get_v_scroll_bar().custom_minimum_size.x = 5
 	var two := Kit.row(30 if p.page.x > 900.0 else 20); var names := head.get_child(0); names.get_child(0).queue_free(); names.add_child(two); names.move_child(two, 0); found = g.game.feature("collection"); pets = g.game.feature("pets"); skill = g.game.feature("improve"); if (tab == 2 and pets.have.is_empty()) or (tab == 3 and not skill.mastery_open()): tab = 0
 	if on_log and not found.mark("goals") and g.mark("goals"): on_log = false
+	if Phone.on: add_theme_constant_override("separation", 6); two.custom_minimum_size.y = 44; two.add_theme_constant_override("separation", 24); all.size_flags_horizontal = SIZE_SHRINK_END
 	for i in 5: var t := Tab.new([g.ui.title, Collection.ui.tab, Pets.ui.tab, Improve.mastery.ui.tab, Achieve.ui.tab][i], tab == i); t.pressed.connect(func() -> void: show_tab(i)); two.add_child(t); tabs.append(t)
 	log_ = LogPage.new(); log_.visible = false; add_child(log_); pets_ = PetsPage.new(); pets_.visible = false; add_child(pets_); skill_ = MasteryPage.new(); skill_.visible = false; add_child(skill_); achieve_ = AchievePage.new(); achieve_.visible = false; add_child(achieve_); show_tab(tab)
 
 
 func show_tab(k: int) -> void:
-	tab = k; bar.visible = k == 0; sub.visible = k == 0; log_.visible = k == 1; pets_.visible = k == 2; skill_.visible = k == 3; achieve_.visible = k == 4; if k == 2: pets.ask = false
-	var z := Vector2(panels.page.x - 10.0, panels.page.y - 60.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0))
+	tab = k; bar.visible = k == 0; sub.visible = k == 0 and not Phone.on; log_.visible = k == 1; pets_.visible = k == 2; skill_.visible = k == 3; achieve_.visible = k == 4; if k == 2: pets.ask = false
+	var z := Vector2(panels.page.x - 10.0, panels.page.y - 60.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0)); if Phone.on: z.y = panels.page.y - 58.0
 	for i in tabs.size(): tabs[i].turn(k == i)
 	if k == 1 and log_.log_ == null: log_.setup(found, panels, z)
 	if k == 2 and pets_.pets == null: pets_.setup(pets, panels, z)
@@ -75,8 +76,9 @@ func refresh() -> void:
 			while not goals.done(next[at].t): at -= 1
 			var r := next[k]; next[k] = next[at]; next[at] = r
 		cards.assign(next)
-		rows = next; var tall := panels.page.y - 62.0 - 12.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0); grid.room = tall; bar.custom_minimum_size.y = tall; bar.get_child(0).add_theme_constant_override("margin_right", 10 if grid.need(rows.size()) > tall + 1.0 else 0); grid.put(cards, not first and goals.game.settings.motion)
-	all.visible = done > 1; if done > 1 and (fresh or half == 0): all.put(goals.ui.collect_all, goals.reward_text(goals.all_pay(now_.filter(func(g: Dictionary) -> bool: return g.done))), panels.page.x - 330.0)
+		rows = next; var tall := panels.page.y - 62.0 - 12.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0); if Phone.on: tall = panels.page.y - 58.0
+		grid.room = tall; bar.custom_minimum_size.y = tall; bar.get_child(0).add_theme_constant_override("margin_right", 10 if grid.need(rows.size()) > tall + 1.0 else 0); grid.put(cards, not first and goals.game.settings.motion)
+	all.visible = done > 1; if done > 1 and (fresh or half == 0): all.put(goals.ui.collect_all, goals.reward_text(goals.all_pay(now_.filter(func(g: Dictionary) -> bool: return g.done))), panels.page.x - (330.0 if not Phone.on else 580.0))
 	half = 1 - half; for i in rows.size(): if fresh or i % 2 == half: rows[i].quiet = done > 1; rows[i].show_goal()        # half of them at a time
 
 
@@ -90,7 +92,7 @@ class Board extends PageBits.Tiles:
 	## How tall all of it is, with rows and cards as tall as there is room for.
 	func need(n: int) -> float:
 		var l := lines(n); if l == 0: large = minf(MOST, room); return large
-		small = clampf(floorf((room - BIG - HEAD + 8.0) / l) - 8.0, LOW, HIGH); large = clampf(room - HEAD - l * (small + 8.0) + 8.0, BIG, MOST); return large + HEAD + l * (small + 8.0) - 8.0
+		small = clampf(floorf((room - BIG - HEAD + 8.0) / l) - 8.0, LOW if not Phone.on else 54.0, HIGH); large = clampf(room - HEAD - l * (small + 8.0) + 8.0, BIG, MOST); return large + HEAD + l * (small + 8.0) - 8.0
 	func _lay(slide: bool) -> void:
 		var n := order.size(); custom_minimum_size.y = need(n); if size.x <= 1.0: return
 		var k := clampi(n, 1, GoalsPanel.FIRST); var w := floorf((size.x - gap * (k - 1)) / k); var v := floorf((size.x - gap * (cols - 1)) / cols); head.visible = n > GoalsPanel.FIRST; head.position = Vector2(1, large + 12.0)
@@ -118,8 +120,10 @@ class All extends Button:
 	func put(word: String, pay: String, most: float) -> void:
 		var f := Kit.sans(); while f.get_string_size(pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > most - 32.0 and pay.contains(", "): pay = pay.left(pay.rfind(", "))
 		if word == a and pay == b: return
-		a = word; b = pay; custom_minimum_size = Vector2(maxf(200.0, 32.0 + f.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x), 54); queue_redraw()
-	func _draw() -> void: draw_string(Kit.sans(true), Vector2(0, 23), a, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Pal.ON); draw_string(Kit.sans(), Vector2(0, 42), b, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Pal.ON_2)
+		a = word; b = pay; custom_minimum_size = Vector2(maxf(200.0 if not Phone.on else 150.0, 32.0 + f.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x), 54 if not Phone.on else 44); queue_redraw()
+	func _draw() -> void:
+		if Phone.on: draw_string(Kit.sans(true), Vector2(0, 19), a, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Pal.ON); draw_string(Kit.sans(), Vector2(0, 36), b, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Pal.ON_2); return
+		draw_string(Kit.sans(true), Vector2(0, 23), a, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Pal.ON); draw_string(Kit.sans(), Vector2(0, 42), b, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Pal.ON_2)
 
 
 ## What to do, how far you are, and what it pays: as a large card, or as a row.
@@ -131,10 +135,11 @@ class Row extends Control:
 	func setup(of: Goals, track: Dictionary) -> void:
 		goals = of; t = track; mouse_filter = MOUSE_FILTER_PASS; set_process(false); medal = PageBits.Medal.new(t.id, 60.0); add_child(medal); add_child(meter); meter.motion = goals.game.settings.motion
 		button.text = goals.ui.collect; button.pressed.connect(func() -> void: collect.emit()); add_child(button); resized.connect(_fit)
-	func left() -> float: return 90.0 if big else 54.0
+	func left() -> float: return (90.0 if not Phone.on else 72.0) if big else 54.0
 	func _fit() -> void:
-		var z := 60.0 if big else minf(34.0, size.y - 12.0); medal.custom_minimum_size = Vector2(z, z); medal.size = medal.custom_minimum_size; medal.position = Vector2(16, 16) if big else Vector2(11, (size.y - z) / 2.0).round(); medal.fit(); medal.queue_redraw()
-		meter.visible = big or not g.get("done", false); meter.size = Vector2(size.x - 32.0, 12) if big else Vector2(_long(), 8); meter.position = Vector2(16, 92) if big else Vector2(left(), size.y - 18.0); button.size = Vector2(ASK, 38 if big else 32); button.position = Vector2(size.x - ASK - (16.0 if big else 8.0), size.y - 54.0 if big else (size.y - 32.0) / 2.0).round(); queue_redraw()
+		var z := (60.0 if not Phone.on else 46.0) if big else minf(34.0, size.y - 12.0); medal.custom_minimum_size = Vector2(z, z); medal.size = medal.custom_minimum_size; medal.position = Vector2(16, 16) if big else Vector2(11, (size.y - z) / 2.0).round(); medal.fit(); medal.queue_redraw()
+		meter.visible = big or not g.get("done", false); meter.size = Vector2(size.x - 32.0, 12) if big else Vector2(_long(), 8); meter.position = Vector2(16, 92) if big else Vector2(left(), size.y - 18.0); var tall := 38.0 if big else 32.0; if Phone.on: tall = 42.0
+		button.size = Vector2(ASK, tall); button.position = Vector2(size.x - ASK - (16.0 if big else 8.0), size.y - 16.0 - tall if big else (size.y - tall) / 2.0).round(); queue_redraw()
 	static func wide(s: String, z := 14, bold := true) -> float: return Kit.sans(bold).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
 	## The bar of a row leaves room for the count beside it.
 	func _long() -> float: return maxf(40.0, size.x - left() - 14.0 - (0.0 if g.is_empty() else wide(goals.progress(g), 14, false) + 12.0))
@@ -164,7 +169,9 @@ class Row extends Control:
 		if g.is_empty(): return
 		var r := Rect2(Vector2.ZERO, size); var way := HORIZONTAL_ALIGNMENT_LEFT; var x := left(); draw_style_box(Kit.level("hot" if g.done and big else "raised" if g.done else "card"), r); var z := fit(g.says, room(), most()); var gold := PageBits.GOLD
 		if big:
-			draw_string(Kit.sans(true), Vector2(x, 41), g.says, way, -1, z, Pal.CREAM); draw_string(Kit.sans(true), Vector2(x, 65), goals.progress(g), way, -1, 16, Pal.EMBER if g.done else Color("a9c6f7"))
+			if wide(g.says, z) <= room() + 1.0: draw_string(Kit.sans(true), Vector2(x, 41), g.says, way, -1, z, Pal.CREAM)
+			else: draw_multiline_string(Kit.sans(true), Vector2(x, 27), g.says, way, room(), 15, 2, Pal.CREAM)        # on a phone the cards are narrow
+			draw_string(Kit.sans(true), Vector2(x, 65), goals.progress(g), way, -1, 16, Pal.EMBER if g.done else Color("a9c6f7"))
 			var y := size.y - 20.0; var two := paid().split("\n"); var most_ := 16; for s in two: most_ = mini(most_, fit(s, pay_room(), 16))
 			if y - 21.0 * two.size() > 117.0: draw_string(Kit.sans(), Vector2(16, y - 21.0 * two.size()), goals.ui.pays, way, -1, 14, Pal.MUTED if g.done else Pal.FAINT)        # with two lines there may be no room for the word
 			for i in two.size(): draw_string(Kit.sans(true), Vector2(16, y - 21.0 * (two.size() - 1 - i)), two[i], way, -1, most_, gold)

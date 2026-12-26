@@ -1,7 +1,7 @@
 class_name Orders extends Feature
 ## The favors for towns are set aside for now. What a character has already earned with them stays, and is saved again.
 
-var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://play/orders.json"))
+var data: Dictionary = Phone.read("res://play/orders.json")
 var n: Dictionary = data.rules
 var kept := {}                       # all that was saved, as it was
 var goodwill: Array[int] = []

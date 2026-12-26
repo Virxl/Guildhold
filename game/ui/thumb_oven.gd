@@ -2,7 +2,7 @@ class_name ThumbOven extends Node
 ## Draws the card pictures, a few in each frame, and keeps the finished ones. Nothing here runs once they are done.
 
 const SHARP := 4               # drawn this many times larger, and then made small
-const AT_ONCE := 3
+static var AT_ONCE := 1 if Phone.on else 3
 const ROOM := 24 * 1024 * 1024 # bytes kept for later; a picture on the screen is held by its card anyway
 static var shelf := {}
 static var full := 0

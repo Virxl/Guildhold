@@ -15,7 +15,7 @@ static var shown := 0.0         # the raid whose start you have seen
 
 
 func _init(r: Raid, p: Panels) -> void:
-	raid = r; panels = p; room = p.page - Vector2(0, 18 if p.fixed != Vector2.ZERO else 0); small = room.y < 600.0; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); custom_minimum_size.x = room.x; size_flags_horizontal = SIZE_EXPAND_FILL; var left := room - Vector2(0, HEAD + gap); was = _now()
+	raid = r; panels = p; room = p.page - Vector2(0, (18 if not Phone.on else 14) if p.fixed != Vector2.ZERO else 0); small = room.y < 600.0; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); custom_minimum_size.x = room.x; size_flags_horizontal = SIZE_EXPAND_FILL; var left := room - Vector2(0, HEAD + gap); was = _now()
 	match raid.phase():
 		"none": _top(u.title); _none(left)
 		"pick": _top(u.pick, u.pick_sub); add_child(RaidBoard.new(raid, panels, left, small))
@@ -33,7 +33,7 @@ func _check() -> void: if not stale and was != _now(): stale = true; panels.open
 
 func _top(title: String, sub := "") -> void:
 	var h := Kit.row(16); h.custom_minimum_size.y = HEAD; add_child(h); var t := Kit.text(title, 26, Pal.CREAM, "serif"); t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t)
-	if sub != "": var s := RaidBits.grow(RaidBits.short(Kit.text(sub, 15, Pal.MUTED))); s.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(s)
+	if sub != "" and not Phone.on: var s := RaidBits.grow(RaidBits.short(Kit.text(sub, 15, Pal.MUTED))); s.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(s)
 	else: h.add_child(Kit.push())
 	if raid.phase() in ["prepare", "fight"]: h.add_child(Steps.new(0 if raid.phase() == "prepare" else 1)); h.add_child(Kit.gap(6))
 	if raid.phase() in ["prepare", "fight"] and raid.state().officer(raid.guild().link.me): h.add_child(Off.new(raid, func() -> void: panels.wants.emit("guild", ["stop", {}]); panels.refresh()))
@@ -72,7 +72,7 @@ class Off extends HBoxContainer:
 	func _init(r: Raid, f: Callable) -> void: act = f; raid = r; add_theme_constant_override("separation", 8); _ask(false)
 	func _ask(sure: bool) -> void:
 		var u: Dictionary = GuildState.data.raid; for c in get_children(): remove_child(c); c.queue_free()
-		if get_parent(): for c in get_parent().get_children(): if c is Steps: c.visible = not sure        # the question needs the room
+		if get_parent(): for c in get_parent().get_children(): if c is Steps or (Phone.on and c is Label): c.visible = not sure        # the question needs the room
 		if not sure: var b := _one(u.stop, "quiet"); b.tooltip_text = u.stop_tip; b.pressed.connect(_ask.bind(true)); return
 		var g := raid.state(); var now := raid.guild().now(); var wait := 0.0 if int(g.raid.quarters) == 0 else g.next_raid(now); var after: String = u.stop_again if wait <= 0.0 else u.stop_wait % Perks.about(wait)
 		var l := Kit.text(u.stop_sure + "  " + after, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.tooltip_text = u.stop_tip; add_child(l); _one(u.stop, "soft").pressed.connect(act); _one(u.stop_keep, "soft").pressed.connect(_ask.bind(false))

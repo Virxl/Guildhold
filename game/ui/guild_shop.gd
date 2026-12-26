@@ -19,7 +19,7 @@ class Item extends PanelContainer:
 	func _init(of: GuildShop, i: Dictionary, z: Vector2) -> void:
 		tab = of; item = i; id = i.id; custom_minimum_size = z; mouse_filter = MOUSE_FILTER_PASS; var u := of.u; add_theme_stylebox_override("panel", PageBits.lit(12, 9)); buy = Buy.new(int(i.price)); buy.pressed.connect(_press)
 		if i.has("daily"):
-			var h := Kit.row(14); add_child(h); pic = Pic.new(of, i, minf(z.y - 18.0, z.x * 0.30)); h.add_child(pic); var v := Kit.col(0); h.add_child(GuildBits.wide(v)); v.add_child(Kit.wrap(i.name, 17, Pal.CREAM, "bold")); says = Kit.wrap("", 14, Pal.MUTED); v.add_child(says); v.add_child(PageBits.down()); left = Kit.text("", 14, Pal.MUTED); v.add_child(left); v.add_child(Kit.gap(0, 5)); v.add_child(buy)
+			var h := Kit.row(14); add_child(h); pic = Pic.new(of, i, minf(z.y - 18.0, z.x * 0.30)); h.add_child(pic); var v := Kit.col(0); h.add_child(GuildBits.wide(v)); v.add_child(Kit.wrap(i.name, 17 if not Phone.on else 15, Pal.CREAM, "bold")); says = Kit.wrap("", 14, Pal.MUTED); v.add_child(says); v.add_child(PageBits.down()); left = Kit.text("", 14, Pal.MUTED); v.add_child(left); v.add_child(Kit.gap(0, 5)); v.add_child(buy)
 		else:
 			var v := Kit.col(0); add_child(v); pic = Pic.new(of, i, clampf(z.y - 116.0, 36.0, 120.0)); pic.size_flags_horizontal = SIZE_SHRINK_CENTER; v.add_child(pic); v.add_child(Kit.gap(0, 4)); v.add_child(PageBits.centred(RaidBits.short(Kit.text(i.name, 15, Pal.CREAM, "bold")))); left = PageBits.centred(RaidBits.short(Kit.text("", 14, Pal.MUTED))); v.add_child(left); v.add_child(PageBits.down()); v.add_child(buy)
 			tooltip_text = u.shop_title_tip if i.kind == "title" else u.shop_pattern_tip
@@ -47,7 +47,7 @@ class Item extends PanelContainer:
 ## The button with the price in clan coins.
 class Buy extends Button:
 	var cost := 0; var can := false; var word := ""
-	func _init(n: int) -> void: cost = n; custom_minimum_size = Vector2(80, 36); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.paint(self, "wait")
+	func _init(n: int) -> void: cost = n; custom_minimum_size = Vector2(80, Phone.tall(36.0, 40.0)); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.paint(self, "wait")
 	func put(s: String, ok: bool, tip: String) -> void:
 		tooltip_text = tip; if s == word and ok == can: return
 		word = s; can = ok; Kit.paint(self, "soft" if s != "" else "pay" if ok else "wait"); queue_redraw()

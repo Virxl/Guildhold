@@ -1,8 +1,8 @@
 class_name MasteryPage extends VBoxContainer
 ## Mastery, a tab of the page Goals from the fifth prestige on: a card for each business with its picture, its mastery level, what that gives, and one button to put it in training. The rules are in play/improve.gd.
 
-const HEAD := 50.0
-const TALL := 118.0
+static var HEAD := 50.0 if not Phone.on else 38.0
+static var TALL := 118.0 if not Phone.on else 126.0
 const WIDE := 320.0                  # how wide a card is at least
 var f: Improve
 var panels: Panels
@@ -37,9 +37,9 @@ class Card extends Control:
 	const PIC := 84.0
 	var page: MasteryPage; var k := 0; var was := []; var n := 0; var on := false; var known := false; var line := ""; var pic: Thumb; var meter := PageBits.Meter.new(6.0); var button := Kit.button(Improve.mastery.ui.take, "soft", 14)
 	func setup(of: MasteryPage, station: int) -> void:
-		page = of; k = station; mouse_filter = MOUSE_FILTER_PASS; pic = Thumb.new("s%d" % k, Vector2(PIC, TALL - SIDE * 2.0)); pic.position = Vector2(SIDE, SIDE); pic.mouse_filter = MOUSE_FILTER_IGNORE; add_child(pic); add_child(meter); meter.motion = page.f.game.settings.motion; add_child(button); button.pressed.connect(func() -> void: page.take(k)); resized.connect(_fit)
+		page = of; k = station; mouse_filter = MOUSE_FILTER_PASS; pic = Thumb.new("s%d" % k, Vector2(PIC, MasteryPage.TALL - SIDE * 2.0)); pic.position = Vector2(SIDE, SIDE); pic.mouse_filter = MOUSE_FILTER_IGNORE; add_child(pic); add_child(meter); meter.motion = page.f.game.settings.motion; add_child(button); button.pressed.connect(func() -> void: page.take(k)); resized.connect(_fit)
 	func _left() -> float: return PIC + SIDE * 2.0 + 2.0
-	func _fit() -> void: var x := _left(); var w := size.x - x - SIDE; meter.position = Vector2(x, 64); meter.size = Vector2(w, 6); button.size = Vector2(w, 30); button.position = Vector2(x, size.y - 30.0 - SIDE); queue_redraw()
+	func _fit() -> void: var x := _left(); var w := size.x - x - SIDE; meter.position = Vector2(x, 64); meter.size = Vector2(w, 6); var tall := Phone.tall(30.0, 40.0); button.size = Vector2(w, tall); button.position = Vector2(x, size.y - tall - (SIDE if not Phone.on else 6.0)); queue_redraw()
 	func show_() -> void:
 		var i := page.f; var u: Dictionary = Improve.mastery.ui; n = i.star(k); on = i.training == k and n < Improve.top(); known = i.can_learn(k) or n >= Improve.top(); var s: String = u.next % Perks.about(i.star_left(k) * 60.0) if on else u.full if n >= Improve.top() else u.later if not known else ""
 		var share := i.star_share(k); meter.put(share, was.is_empty()); meter.tint(Pal.GOOD if n >= Improve.top() else Pal.GOLD); var x := [n, on, known, s]; if x == was: return
