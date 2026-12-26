@@ -140,7 +140,7 @@ func _hear(k: String) -> void: sound.cue(k)
 
 ## A new version is here while somebody plays: it waits until the game is closed.
 func _update() -> void:
-	if inside and Updater.one.state == Updater.READY: note("level", Hud.words.update.note % Updater.one.version, Hud.words.update.note_line)
+	if inside and Updater.one.state == Updater.READY: note("level", Hud.words.update.note % Updater.one.version, Hud.words.update.note_phone if Updater.phone else Hud.words.update.note_line)
 
 
 ## You, and whoever else is in your clan.

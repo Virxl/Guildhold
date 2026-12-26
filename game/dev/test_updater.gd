@@ -22,7 +22,31 @@ func _init() -> void:
 	# on Steam none of it runs: no request, nothing swapped. Everywhere else it does
 	ok(not Updater.steam, "this is not the build for Steam"); Updater.steam = true; u = Updater.new(); root.add_child(u); u.look(); ok(u.state == Updater.OFF and u.net == null, "on Steam nothing is asked for"); Updater.begin(self, true); ok(Updater.one == null, "and nothing is started")
 	u.exe = ProjectSettings.globalize_path("user://Swap.exe"); put.call(u._beside("new"), "three"); u.state = Updater.READY; ok(not u.swap() and FileAccess.get_file_as_string(u.exe) == "two", "nor swapped"); Updater.steam = false; u.state = Updater.OFF; u.from = "http://127.0.0.1:9"; u.look(); ok(u.state != Updater.OFF and u.net != null, "without Steam it asks"); u.free()
-	# an Android app only says that a new version is out, and where to get it
-	Updater.tells = true; ProjectSettings.set_setting("application/config/version", "0.0.0"); u = Updater.new(); root.add_child(u); u._heard(true, JSON.stringify(GOOD).to_utf8_buffer()); ok(u.state == Updater.STUCK and u.version == "0.0.1" and u.net == null and u.page() == "https://github.com/Virxl/Guildhold/releases/download/v0.0.1/Guildhold-0.0.1-android-test.apk", "a phone: %s %s" % [u.state, u.page()]); ok(not u.swap(), "nothing is put in place there")
-	u.state = Updater.OFF; ProjectSettings.set_setting("application/config/version", "0.0.1"); u._heard(true, JSON.stringify(GOOD).to_utf8_buffer()); ok(u.state == Updater.NEWEST, "this one is the newest"); u._heard(true, with("version", "9.9").to_utf8_buffer()); ok(u.state == Updater.FAILED, "not signed by us"); Updater.tells = false
+	# a phone: the same checks, then Android gets the file. dev/update_page.py is the download page, with files signed by our key
+	Updater.phone = true; ok(Updater.list("android") == "update-android.json" and Updater.named("0.18", "android") == "Guildhold-0.18-android-test.apk", "the names on the download page")
+	u = Updater.new(); root.add_child(u); u._heard(true, JSON.stringify(GOOD).to_utf8_buffer()); ok(u.state == Updater.FAILED, "what is meant for a PC is not for a phone"); u.free()
+	var at := ""; for x in OS.get_cmdline_user_args(): if x.begins_with("page="): at = x.trim_prefix("page=")
+	if at != "": await process_frame; await _phone(at)
+	Updater.phone = false
 	print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+
+
+func _until(u: Updater, s: Array) -> void:
+	for i in 600:
+		if u.state in s: return
+		await create_timer(0.05).timeout
+func _phone(at: String) -> void:
+	var given: Array[String] = []; var answer := [OK]; Updater.opens = func(p: String) -> int: given.append(p); return answer[0]
+	var made := func() -> Updater: var u := Updater.new(); u.from = at; root.add_child(u); return u
+	ProjectSettings.set_setting("application/config/version", "0.0.1"); Updater.costs = func() -> bool: return true
+	var u: Updater = made.call(); DirAccess.make_dir_recursive_absolute(u._folder()); for f in DirAccess.get_files_at(u._folder()): u._drop(u._folder() + "/" + f)
+	u.look(); await _until(u, [Updater.STUCK, Updater.FAILED]); ok(u.state == Updater.STUCK and u.asks and u.version != "" and DirAccess.get_files_at(u._folder()).is_empty(), "on mobile data it asks first: %s" % u.state)
+	u.go(); ok(u.state == Updater.LOADING, "and then loads"); await _until(u, [Updater.READY, Updater.FAILED]); ok(u.state == Updater.READY and FileAccess.get_sha256(u.new_()) == u.news.exe and not FileAccess.file_exists(u._folder() + "/update.zip"), "all there and checked")
+	ok(not u.swap() and u.state == Updater.READY and given.is_empty(), "closing the game changes nothing"); u.go(); ok(given == [u.new_()] and u.new_().is_absolute_path() and u.new_().ends_with("-android-test.apk"), "Android gets the file: %s" % [given]); var file := u.new_(); u.free()
+	u = made.call(); u.look(); await _until(u, [Updater.STUCK, Updater.READY, Updater.FAILED]); ok(u.state == Updater.READY, "the next time it is not loaded again, and nobody is asked"); answer[0] = FAILED; ok(not u.install() and u.state == Updater.STUCK and not u.asks, "Android did not take it"); given.clear(); u.go(); ok(given == [Updater.apk(u.version)], "then by hand: %s" % [given])
+	answer[0] = OK; u.state = Updater.READY; var f := FileAccess.open(file, FileAccess.READ_WRITE); f.seek(1000); f.store_string("changed"); f.close(); given.clear(); ok(not u.install() and u.state == Updater.FAILED and given.is_empty() and not FileAccess.file_exists(file), "changed while it waited: never given to Android"); u.free()
+	Updater.costs = func() -> bool: return false
+	u = made.call(); u.look(); await _until(u, [Updater.READY, Updater.STUCK, Updater.FAILED]); ok(u.state == Updater.READY, "without a limit it loads by itself")
+	u.tidy(); ok(FileAccess.file_exists(file), "what waits stays"); ProjectSettings.set_setting("application/config/version", u.version); u.tidy(); ok(not FileAccess.file_exists(file), "once installed the file goes"); u.state = Updater.OFF; u.look(); await _until(u, [Updater.NEWEST, Updater.FAILED]); ok(u.state == Updater.NEWEST, "and this one is the newest"); u.free()
+	ProjectSettings.set_setting("application/config/version", "0.0.1"); u = made.call(); u.from = at + "/bad"; u.look(); await _until(u, [Updater.READY, Updater.STUCK, Updater.FAILED]); ok(u.state == Updater.FAILED and DirAccess.get_files_at(u._folder()).is_empty(), "another file than the signed one is thrown away: %s" % u.state); u.free(); Updater.opens = OS.shell_open

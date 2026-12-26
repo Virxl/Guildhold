@@ -2,9 +2,10 @@ class_name Updater extends Node
 ## Keeps the game up to date. When the program starts it asks the download page for update.json, and if that names a newer version
 ## it downloads it, checks it and puts it in the place of the program. Nothing about the player or this PC is sent.
 ## Only an update signed with our key is ever used: whoever could change the download page could still not change the game.
-## server/release.sh makes update.json, and update-linux.json for Linux; both have to be on every release.
+## server/release.sh makes update.json, update-linux.json for Linux and update-android.json; all have to be on every release.
 ## The program is swapped by renaming, which both systems allow while it runs.
-## An Android app cannot replace itself. There it only says that a new version is out, and the button opens the download.
+## An Android app cannot replace itself. There the new one is downloaded and checked in the same way and then given to Android, which asks the player and installs it.
+## The download starts by itself where it costs nothing; on mobile data the player is asked first.
 
 signal changed                       # the state is another one
 
@@ -36,14 +37,16 @@ var net: HTTPRequest
 
 
 static func now_() -> String: return str(ProjectSettings.get_setting("application/config/version"))
-static func os_() -> String: return {"Windows": "windows", "Linux": "linux"}.get(OS.get_name(), "")
-static var tells := OS.get_name() == "Android"       # it only says so
+static func os_() -> String: return {"Windows": "windows", "Linux": "linux", "Android": "android"}.get(OS.get_name(), "")
+static var phone := OS.get_name() == "Android"
+static var opens: Callable = OS.shell_open            # what gives a file or a page to the system
 static func apk(v: String) -> String: return "%s/download/v%s/Guildhold-%s-android-test.apk" % [HOME, v, v]
 ## Where to get the new version by hand.
-func page() -> String: return apk(version) if tells else HOME + "/latest"
+func page() -> String: return apk(version) if phone else HOME + "/latest"
 ## The program in the zip.
 static func inside(os: String) -> String: return "Guildhold.x86_64" if os == "linux" else "Guildhold.exe"
-static func list(os: String) -> String: return "update-linux.json" if os == "linux" else "update.json"
+static func list(os: String) -> String: return {"linux": "update-linux.json", "android": "update-android.json"}.get(os, "update.json")
+static func named(v: String, os: String) -> String: return "Guildhold-%s-%s" % [v, "android-test.apk" if os == "android" else os + ".zip"]
 ## On Steam the game is updated by Steam. The build for it has the feature "steam" (export_presets.cfg): there nothing here ever runs, nothing is asked of the download page, and the setting is not shown.
 static var steam := OS.has_feature("steam") or OS.has_feature("play")        # Google Play does the same
 static func just_done() -> bool: return "--updated" in OS.get_cmdline_user_args()
@@ -51,14 +54,19 @@ static func just_done() -> bool: return "--updated" in OS.get_cmdline_user_args(
 
 ## Only the program people download updates itself: not the editor, and not the tests unless they bring their own address.
 static func begin(tree: SceneTree, on: bool) -> void:
-	if one or steam or not OS.has_feature("template") or os_() == "" and not tells: return
+	if one or steam or not OS.has_feature("template") or os_() == "": return
 	var a := OS.get_cmdline_user_args(); var own := ""; for x in a: if x.begins_with("--update-from="): own = x.trim_prefix("--update-from=")
 	if own == "" and "--offscreen" in a: return
 	one = Updater.new(); one.name = "Updater"; if own != "": one.from = own
 	tree.root.add_child.call_deferred(one); if on: one.ready.connect(one.look, CONNECT_ONE_SHOT)
 
 
-func _ready() -> void: get_tree().create_timer(8.0).timeout.connect(func() -> void: _drop(_beside("old")))        # the version before, once this one runs
+func _ready() -> void: get_tree().create_timer(8.0).timeout.connect(tidy)
+## The version before, once this one runs. On a phone, the files of versions that are installed by now.
+func tidy() -> void:
+	if not phone: _drop(_beside("old")); return
+	for f in DirAccess.get_files_at(_folder()):
+		if f.ends_with(".apk") and not newer(f.trim_prefix("Guildhold-").trim_suffix("-android-test.apk"), now_()): _drop(_folder() + "/" + f)
 
 
 func _beside(what: String) -> String: return "%s.%s.%s" % [exe.get_basename(), what, exe.get_extension()]
@@ -69,7 +77,7 @@ func _say(s: int) -> void: _now_is(s); changed.emit()
 
 func look() -> void:
 	if steam or state in [LOOKING, LOADING, READY]: return
-	_say(LOOKING); _ask(from + "/latest/download/" + list(os_()), "", 12.0, 16384, _heard)
+	_say(LOOKING); _ask(from + "/latest/download/" + list(_os()), "", 12.0, 16384, _heard)
 
 
 func _ask(url: String, file: String, seconds: float, most: int, then: Callable) -> void:
@@ -82,12 +90,28 @@ func _ask(url: String, file: String, seconds: float, most: int, then: Callable) 
 func _heard(ok: bool, body: PackedByteArray) -> void:
 	news = read(body.get_string_from_utf8()) if ok else {}
 	if news.is_empty(): _say(FAILED); return
-	if news.file != "Guildhold-%s-%s.zip" % [news.version, os_() if not tells else "windows"]: _say(FAILED); return        # signed, but for another system
+	if news.file != named(news.version, _os()): _say(FAILED); return        # signed, but for another system
 	version = news.version
 	if not newer(version, now_()): _say(NEWEST); return
 	if just_done(): _say(FAILED); return        # it was just put in place and still is not here: once is enough
-	if tells or not _can_write(): _say(STUCK); return
-	_say(LOADING); WorkerThreadPool.add_task(func() -> void: var there: bool = FileAccess.file_exists(_beside("new")) and FileAccess.get_sha256(_beside("new")) == news.exe; _fetch.call_deferred(there))
+	if not phone and not _can_write(): _say(STUCK); return
+	var p := new_(); var sum: String = news.exe
+	_now_is(LOOKING); WorkerThreadPool.add_task(func() -> void: var there := FileAccess.file_exists(p) and FileAccess.get_sha256(p) == sum; _known.call_deferred(there))
+func _os() -> String: return "android" if phone else os_()
+## Where the new version waits.
+func new_() -> String: return _folder() + "/" + named(version, "android") if phone else _beside("new")
+
+
+func _known(there: bool) -> void:
+	asks = phone and not there and costs.call()
+	if asks: _say(STUCK); return
+	_say(LOADING); _fetch(there)
+var asks := false                    # the download waits for a yes, because it may cost something
+## What the button of the card and of the settings does.
+func go() -> void:
+	if state == READY and phone: install()
+	elif state == STUCK and asks: asks = false; _say(LOADING); _fetch(false)
+	else: opens.call(page())
 
 
 func _fetch(there: bool) -> void:
@@ -98,10 +122,10 @@ func _folder() -> String: return ProjectSettings.globalize_path("user://update")
 
 func _loaded(ok: bool, _b: PackedByteArray) -> void:
 	if not ok: _drop(_folder() + "/update.zip"); _say(FAILED); return
-	var zip := _folder() + "/update.zip"; var to := _beside("new"); var n := news
-	WorkerThreadPool.add_task(func() -> void: var good := unpack(zip, to, n); _unpacked.call_deferred(good))
+	var zip := _folder() + "/update.zip"; var to := new_(); var n := news; var as_is := phone
+	WorkerThreadPool.add_task(func() -> void: var good: bool = FileAccess.get_sha256(zip) == n.exe and DirAccess.rename_absolute(zip, to) == OK if as_is else unpack(zip, to, n); _unpacked.call_deferred(good))
 func _unpacked(good: bool) -> void:
-	_drop(_folder() + "/update.zip"); if not good: _drop(_beside("new"))
+	_drop(_folder() + "/update.zip"); if not good: _drop(new_())
 	_say(READY if good else FAILED)
 
 
@@ -126,7 +150,7 @@ func _can_write() -> bool:
 
 ## The new program takes the name of this one. If that fails half way, everything is put back.
 func swap() -> bool:
-	if steam or state != READY: return false
+	if steam or phone or state != READY: return false
 	if not _whole(): _drop(_beside("new")); _now_is(FAILED); return false        # it has waited since the download, perhaps for hours
 	var old := _beside("old"); _drop(old)
 	if FileAccess.file_exists(old) or DirAccess.rename_absolute(exe, old) != OK: return false
@@ -149,6 +173,25 @@ func restart() -> bool:
 	var sh := PackedStringArray(["-c", "n=0; while kill -0 $0 2>/dev/null && [ $n -lt 50 ]; do sleep 0.2; n=$((n+1)); done; exec \"$@\"", str(OS.get_process_id()), exe]); sh.append_array(a); return OS.create_process("/bin/sh", sh) > 0
 
 
+# ---- on a phone
+
+## Android asks the player, installs it and keeps everything the player has.
+func install() -> bool:
+	if not phone or state != READY: return false
+	if not FileAccess.file_exists(new_()) or FileAccess.get_sha256(new_()) != str(news.get("exe", "")): _drop(new_()); _say(FAILED); return false        # it may have waited for days
+	if opens.call(new_()) == OK: return true
+	_say(STUCK); return false        # then by hand, with the browser
+
+
+static func _system(what: String) -> Variant:
+	var r: Object = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null; var c: Variant = r.call("getApplicationContext") if r else null
+	return null if c == null else c.call("getPackageManager") if what == "" else c.call("getSystemService", what)
+## Whether the connection may cost money or has a limit. Not known counts as yes.
+static var costs := func() -> bool: var c: Variant = _system("connectivity"); return c == null or c.call("isActiveNetworkMetered") != false
+## Whether the player has already allowed this app to install its updates. Android asks for it once.
+static var allowed := func() -> bool: var p: Variant = _system(""); return p != null and p.call("canRequestPackageInstalls") == true
+
+
 # ---- what is in update.json
 
 ## Empty unless it is complete and signed by us.
@@ -156,7 +199,7 @@ static func read(text: String) -> Dictionary:
 	var j := JSON.new(); if j.parse(text) != OK or not j.data is Dictionary: return {}
 	var d: Dictionary = j.data; for k: String in ["version", "file", "zip", "exe", "sig"]: if not d.get(k) is String: return {}
 	if not (d.get("size") is float or d.get("size") is int) or d.size <= 0 or d.size > MOST: return {}
-	if not _plain(d.version, "0123456789.") or not _plain(d.file, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") or not d.file.ends_with(".zip"): return {}
+	if not _plain(d.version, "0123456789.") or not _plain(d.file, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") or not (d.file.ends_with(".zip") or d.file.ends_with(".apk")): return {}
 	var key := CryptoKey.new(); if key.load_from_string(KEY, true) != OK: return {}
 	var sig := Marshalls.base64_to_raw(d.sig); if sig.size() != 384: return {}
 	return d if Crypto.new().verify(HashingContext.HASH_SHA256, words(d).sha256_buffer(), sig, key) else {}

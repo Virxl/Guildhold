@@ -16,11 +16,11 @@ It needs 64-bit Windows 10 or 11, or 64-bit Linux.
 
 **On Linux:** download the zip with "linux" in its name, unzip it into a folder of your own and start `Guildhold.x86_64`. If it doesn't start, allow it to run as a program first: right-click it, Properties, or `chmod +x Guildhold.x86_64`.
 
-**On Android (test):** open the latest release on your phone and download the file that ends in `.apk`. Android asks whether your browser may install apps: allow it for this one. It needs Android 7 or newer on a 64-bit phone, and you hold the phone sideways. It is still a test version, tried on few phones so far. It tells you when a new version is out: download it and install it over the old one.
+**On Android (test):** open the latest release on your phone and download the file that ends in `.apk`. Android asks whether your browser may install apps: allow it for this one. It needs Android 7 or newer on a 64-bit phone, and you hold the phone sideways. It is still a test version, tried on few phones so far. If you have a version older than 0.19, install the new one over it by hand once. After that it updates itself.
 
-From version 0.13 on, the game for Windows and Linux updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game.
+From version 0.13 on, the game for Windows and Linux updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game. The Android app does the same from version 0.19 on: it downloads the new version on Wi-Fi, and Android asks you to confirm it.
 
-## What is in version 0.18
+## What is in version 0.19
 
 - **One login for every device.** Create an account with a login name and a password, and play the same characters on your PC and your phone. You can also play without one.
 - **Guilds.** Create a guild with a banner, a message, ranks, a member list with weekly contributions, chat and a guild shop. Every member is a real player, so you can find a guild, ask to join, or invite somebody by name. You don't need an account for it. The guild server keeps your character's name, look and power, and what you do in your guild. You can report messages and block players, and leaders and officers can mute somebody for a day.

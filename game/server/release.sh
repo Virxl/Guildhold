@@ -1,8 +1,9 @@
 #!/bin/bash
 # Makes what a release needs: server/release.sh <Guildhold.exe> <Guildhold.x86_64> <version> <out folder>, with UPDATE_KEY=<our private key>.
-# Out come a zip for each system, update.json (Windows) and update-linux.json. All four have to be on the release, or the games out there will not find it.
-# The Android app reads update.json too and opens Guildhold-<version>-android-test.apk: that file has to be on the release as well, with exactly this name (see apk() in updater.gd).
-set -e; V=$3; OUT=$4; [ -f "$1" ] && [ -f "$2" ] && [ -n "$OUT" ] && [ -f "$UPDATE_KEY" ] || { echo "release.sh <windows program> <linux program> <version> <out>, with UPDATE_KEY"; exit 1; }
+# The Android app has to be in the out folder already, as Guildhold-<version>-android-test.apk.
+# Out come a zip for each system, update.json (Windows), update-linux.json and update-android.json. All have to be on the release, or the games out there will not find it.
+# The app of version 0.18 still reads update.json and opens the .apk by its name, so that name must stay (see apk() in updater.gd).
+set -e; V=$3; OUT=$4; [ -f "$1" ] && [ -f "$2" ] && [ -n "$OUT" ] && [ -f "$OUT/Guildhold-$V-android-test.apk" ] && [ -f "$UPDATE_KEY" ] || { echo "release.sh <windows program> <linux program> <version> <out>, with UPDATE_KEY"; exit 1; }
 [[ $V =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "a version is numbers and dots"; exit 1; }
 one() {        # <program> <name in the zip> <system> <list>
 	local F=Guildhold-$V-$3.zip
@@ -18,4 +19,6 @@ P
 	local SIG=$(printf 'guildhold update\n%s\n%s\n%d\n%s\n%s\n' "$V" "$F" "$S" "$Z" "$X" | openssl dgst -sha256 -sign "$UPDATE_KEY" | base64 -w0)
 	printf '{"version": "%s", "file": "%s", "size": %d, "zip": "%s", "exe": "%s", "sig": "%s"}\n' "$V" "$F" "$S" "$Z" "$X" "$SIG" > "$OUT/$4"
 }
-mkdir -p "$OUT"; rm -f "$OUT"/Guildhold-*.zip "$OUT"/update*.json; one "$1" Guildhold.exe windows update.json; one "$2" Guildhold.x86_64 linux update-linux.json; ls -l "$OUT"
+mkdir -p "$OUT"; rm -f "$OUT"/Guildhold-*.zip "$OUT"/update*.json; one "$1" Guildhold.exe windows update.json; one "$2" Guildhold.x86_64 linux update-linux.json
+A=Guildhold-$V-android-test.apk; S=$(stat -c %s "$OUT/$A"); X=$(sha256sum < "$OUT/$A" | cut -c1-64); SIG=$(printf 'guildhold update\n%s\n%s\n%d\n%s\n%s\n' "$V" "$A" "$S" "$X" "$X" | openssl dgst -sha256 -sign "$UPDATE_KEY" | base64 -w0)
+printf '{"version": "%s", "file": "%s", "size": %d, "zip": "%s", "exe": "%s", "sig": "%s"}\n' "$V" "$A" "$S" "$X" "$X" "$SIG" > "$OUT/update-android.json"; ls -l "$OUT"

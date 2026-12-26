@@ -188,7 +188,7 @@ func _set_game(a: Control, b: Control, w: Dictionary) -> void:
 		var on := Kit.text("", 15); v.add_child(on); var put := func() -> void: GuildBits.say(on, w.linked if link.online() else str(GuildState.data.why.get((link as OnlineGuild).why, w.unlinked))); on.add_theme_color_override("font_color", Pal.GOOD if link.online() else GuildBits.BAD)
 		put.call(); live.append(put)
 	if not Updater.steam:        # Steam keeps its own copy up to date
-		_yes(v, Hud.words.update.auto if not Phone.on else Hud.words.update.tell, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var get_ := Kit.button(Hud.words.update["get"], "go", 14); get_.custom_minimum_size.y = Phone.tall(38.0); get_.size_flags_horizontal = SIZE_SHRINK_BEGIN; get_.visible = false; get_.pressed.connect(func() -> void: if Updater.one: OS.shell_open(Updater.one.page())); v.add_child(get_); var tell := func() -> void: GuildBits.say(up, _update_line()); up.visible = up.text != ""; get_.visible = Updater.one != null and Updater.one.state == Updater.STUCK
+		_yes(v, Hud.words.update.auto, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var get_ := Kit.button(Hud.words.update["get"], "go", 14); get_.custom_minimum_size.y = Phone.tall(38.0); get_.size_flags_horizontal = SIZE_SHRINK_BEGIN; get_.visible = false; get_.pressed.connect(func() -> void: if Updater.one: Updater.one.go()); v.add_child(get_); var tell := func() -> void: GuildBits.say(up, _update_line()); up.visible = up.text != ""; get_.visible = Updater.one != null and (Updater.one.state == Updater.STUCK or Updater.phone and Updater.one.state == Updater.READY); get_.text = Hud.words.update.install if get_.visible and Updater.one.state == Updater.READY else Hud.words.update["get"]
 		tell.call(); live.append(tell)
 	if not OS.is_debug_build(): return
 	var grid := GridContainer.new(); grid.columns = 2; _group(b, w.tools).add_child(grid)
@@ -202,7 +202,7 @@ func _side(row: Control) -> VBoxContainer: var v := Kit.col(14); v.size_flags_ho
 func _update_line() -> String:
 	var u: Dictionary = Hud.words.update; var o := Updater.one; if not game.settings.updates: return u.off
 	if o == null or o.state == Updater.OFF: return ""
-	return [u.off, u.looking, u.newest, u.getting % o.version, u.ready % o.version, (u.is_out if Updater.tells else u.can_not) % o.version, u.failed][o.state]
+	return [u.off, u.looking, u.newest, u.getting % o.version, (u.note if Updater.phone else u.ready) % o.version, (u.is_out if Updater.phone else u.can_not) % o.version, u.failed][o.state]
 func _do_it(word: String, what: String, arg: Variant) -> Button: var b := Kit.button(word, "soft", 14); b.custom_minimum_size.y = Phone.tall(38.0); b.pressed.connect(func() -> void: wants.emit(what, arg)); return b
 func _group(col: Control, name_: String) -> VBoxContainer: var v := Kit.col(10); v.add_child(Kit.text(name_, 19, Pal.CREAM, "serif")); col.add_child(PageBits.box(v, 18, 14 if not Phone.on else 10)); return v
 func _yes(box: Control, name_: String, key: String) -> void: _pick(box, name_, ["Off", "On"], int(game.settings[key]), key, [false, true])
