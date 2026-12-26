@@ -42,6 +42,8 @@ func create(_profile: Dictionary, _name: String, _colour: int, _crest: int, _now
 
 ## Clans whose name contains the text, or some with room if it is empty: what card() gives.
 func search(_text: String) -> Array: return []
+## The guilds that did most this week: {week, all, mine, count}. Empty until it is here. A server from 0.18 on also says how the last week ended: last = {week, all, mine}. Only if can("ranking").
+func ranking() -> Dictionary: return {}
 func join(_id: String, _profile: Dictionary, _now: float) -> Dictionary: return GuildState._no("offline")
 func ask(_id: String, _profile: Dictionary, _now: float) -> Dictionary: return GuildState._no("offline")
 ## Take back what you have asked for.
@@ -61,4 +63,4 @@ func receive(d: Dictionary) -> bool:
 	guild = g; changed.emit(); return true
 ## The request with a number of its own: the server counts it once, however often it arrives.
 static func once(a: Dictionary) -> Dictionary: var out := a.duplicate(); out.rid = "%08x%08x" % [randi(), randi()]; return out
-static func card(g: GuildState) -> Dictionary: return {id = g.id, name = g.name, colour = g.colour, crest = g.crest, pattern = g.pattern, about = g.about, level = g.level(), members = g.members.size(), room = g.room(), entry = g.entry}
+static func card(g: GuildState) -> Dictionary: return {medals = g.medals.duplicate(), id = g.id, name = g.name, colour = g.colour, crest = g.crest, pattern = g.pattern, about = g.about, level = g.level(), members = g.members.size(), room = g.room(), entry = g.entry}

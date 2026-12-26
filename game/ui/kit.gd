@@ -43,8 +43,8 @@ static func text(s: String, size := 14, c := Pal.CREAM, kind := "sans") -> Label
 ## The same words, cut short with dots where there is no room for all of them.
 static func cut(s: String, w: float, z := 14, bold := false) -> String:
 	var f := sans(bold); if f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x <= w: return s
-	while s != "" and f.get_string_size(s + "â€¦", HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > w: s = s.left(-1)
-	return s.strip_edges() + "â€¦"
+	while s != "" and f.get_string_size(s + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > w: s = s.left(-1)
+	return s.strip_edges() + "…"
 
 
 static func wrap(s: String, size := 14, c := Pal.CREAM, kind := "sans") -> Label:

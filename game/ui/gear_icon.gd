@@ -5,6 +5,8 @@ class_name GearIcon extends Control
 const INK := Color("10131f")
 const FIT := {helmet = 0.86, armor = 0.86, boots = 0.86}
 const DIM := Color("2a3554")
+const EDGE_AT: Array[int] = [4, 8]
+const EDGES: Array[Color] = [Color("dbe8ff"), Color("ffc94a")]
 ## For each tier: metal, its light and dark side, and the color of its details. Tiers 6 to 8 have two: one for each boss.
 const METALS := {
 	1: ["a87146", "d3a06a", "6e4527", "e2c78e"], 2: ["8a94a8", "bdc7d8", "586176", "9a6a42"], 3: ["b4c2d6", "f0f5fc", "7384a0", "56ad66"], 4: ["dbe5f3", "ffffff", "93a7c8", "3b82dc"], 5: ["a3b9f7", "eef3ff", "6673cc", "a05cf0"],
@@ -27,17 +29,23 @@ func _draw() -> void:
 
 static func make(what: String, z := 56.0) -> Control: return GearIcon.new(what, z)
 ## An item in the frame of its tier. Without an id it is an empty place.
-static func tile(on: CanvasItem, r: Rect2, id_: String, dark := false, thick := 2) -> void:
+static func tile(on: CanvasItem, r: Rect2, id_: String, dark := false, thick := 2, plus := 0) -> void:
 	var c := Pal.LINE if id_ == "" else Armory.tier_color(Armory.by_id[id_].tier); if dark: c = c.lerp(Pal.LINE, 0.62)
 	var s := Kit.flat(Color("0d1427") if id_ == "" else Color("121a31").lerp(c, 0.05 if dark else 0.17), 7, c); s.set_border_width_all(1 if id_ == "" else thick); on.draw_style_box(s, r); if id_ == "": return
 	if not dark: on.draw_texture_rect(Pal.glow_tex(), r.grow(-3.0), false, Color(c, 0.55))
-	paint(on, id_, r.get_center(), minf(r.size.x, r.size.y) - 8.0, dark)
+	paint(on, id_, r.get_center(), minf(r.size.x, r.size.y) - 8.0, dark, plus)
 
 
 ## The shape of an empty place, so that one sees what belongs there.
 static func ghost(on: CanvasItem, slot: String, m: Vector2, z: float) -> void: var p := Pen.new(on, m, z / 64.0, true); p.hush = 0.55; _item(p, slot, "raid", 2)
-static func paint(on: CanvasItem, id_: String, m: Vector2, z: float, dark := false) -> void:
-	var p := Pen.new(on, m, z / 64.0, dark)
+## An item improved to +4 has a bright steel edge, from +8 on a gold one: the same shape in one color, a little to each side, under the picture.
+static func paint(on: CanvasItem, id_: String, m: Vector2, z: float, dark := false, plus := 0) -> void:
+	var p: Pen
+	if plus >= EDGE_AT[0] and not dark and Armory.by_id.has(id_):
+		var x: Dictionary = Armory.by_id[id_]; var gold := plus >= EDGE_AT[1]; var w := maxf(1.2, z * (0.034 if gold else 0.026))
+		if gold: on.draw_texture_rect(Pal.glow_tex(), Rect2(m - Vector2.ONE * z * 0.62, Vector2.ONE * z * 1.24), false, Color(1.0, 0.78, 0.32, 0.55))
+		for i in 8: p = Pen.new(on, m + Vector2.from_angle(i * TAU / 8) * w, z / 64.0, false); p.edge = EDGES[int(gold)]; _item(p, x.slot, x.kind, x.tier)
+	p = Pen.new(on, m, z / 64.0, dark)
 	if Armory.by_id.has(id_): var x: Dictionary = Armory.by_id[id_]; _item(p, x.slot, x.kind, x.tier)
 	else: _material(p, id_)
 	p.done()
@@ -51,7 +59,8 @@ class Pen:
 	func metal(n: int) -> void: var q: Array = METALS[n]; a = Color(str(q[0])); b = Color(str(q[1])); d = Color(str(q[2])); x = Color(str(q[3]))
 	func turn(r := 0.0, mx := 0.0, my := 0.0, flip := false, z := 1.0) -> void: on.draw_set_transform_matrix(at * Transform2D(r, Vector2(-z if flip else z, z), 0.0, Vector2(mx, my)))
 	func done() -> void: on.draw_set_transform(Vector2.ZERO)
-	func c(col: Color) -> Color: return Color(col.lerp(DIM, 0.74), col.a * (1.0 - hush)) if dark else col
+	var edge := Color.TRANSPARENT        # everything in this one color
+	func c(col: Color) -> Color: return Color(edge, col.a) if edge.a > 0.0 else Color(col.lerp(DIM, 0.74), col.a * (1.0 - hush)) if dark else col
 	static func pts(p: Array) -> PackedVector2Array:
 		var v := PackedVector2Array(); for i in range(0, p.size(), 2): v.append(Vector2(p[i], p[i + 1]))
 		return v
@@ -74,9 +83,9 @@ class Pen:
 		if big != 1.0: v = Transform2D(0.0, Vector2.ONE * big, 0.0, Vector2.ZERO) * v; _enlarge()
 		on.draw_polyline(v, c(col), w * big, true); if big != 1.0: turn()
 	func _enlarge() -> void: on.draw_set_transform_matrix(at * Transform2D(0.0, Vector2.ONE / big, 0.0, Vector2.ZERO))
-	func glow(px: float, py: float, r: float, col: Color, much: float) -> void: if not dark: on.draw_texture_rect(Pal.glow_tex(), Rect2(px - r, py - r, r * 2.0, r * 2.0), false, Color(col, much))
+	func glow(px: float, py: float, r: float, col: Color, much: float) -> void: if not dark and edge.a == 0.0: on.draw_texture_rect(Pal.glow_tex(), Rect2(px - r, py - r, r * 2.0, r * 2.0), false, Color(col, much))
 	func glint(px: float, py: float, r: float) -> void:
-		if dark: return
+		if dark or edge.a > 0.0: return
 		var v := []; for i in 8: var q := Vector2.from_angle(i * PI / 4 - PI / 2) * (r if i % 2 == 0 else r * 0.2); v.append_array([px + q.x, py + q.y])
 		fill(v, Color("fffdf0"))
 

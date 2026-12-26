@@ -19,11 +19,15 @@ func fresh() -> Game: var g := Game.new(JSON.parse_string(FileAccess.get_file_as
 func a(g: Game) -> Achieve: return g.feature("achieve")
 func wipe() -> void: for e in ["", ".bak", ".tmp"]: if FileAccess.file_exists("user://achieve.json" + e): DirAccess.remove_absolute("user://achieve.json" + e)
 
+## All sentences in a file, and only what somebody can read: no keys and no ids.
+func says(x: Variant) -> Array: return (x.values() if x is Dictionary else x).reduce(func(a: Array, v: Variant) -> Array: return a + says(v), []) if x is Dictionary or x is Array else [x] if x is String and (x.contains(" ") or x != x.to_lower()) and x != x.to_upper() else []
+func one_word() -> void:
+	for f in ["content.json", "first.json", "guild/guild.json", "play/achieve.json", "play/collection.json", "play/perks.json", "play/raid.json", "ui/hud.json", "ui/shop.json"]: for x: String in says(JSON.parse_string(FileAccess.get_file_as_string("res://" + f))): ok(not x.to_lower().contains("clan"), "it is called guild: %s, %s" % [f, x])
 func _init() -> void:
-	wipe(); var ids := {}; var words := " ".join(Achieve.all.map(func(x: Dictionary) -> String: return "%s %s" % [x.name, x.says])).to_lower()
+	wipe(); one_word(); var ids := {}; var words := " ".join(Achieve.all.map(func(x: Dictionary) -> String: return "%s %s" % [x.name, x.says])).to_lower()
 	ok(Achieve.all.size() >= 25 and Achieve.all.size() <= 35, "25 to 35: %d" % Achieve.all.size())
 	for x: Dictionary in Achieve.all: ids[x.id] = true; ok(str(x.name) != "" and str(x.says).ends_with(".") and str(x.id) == str(x.id).to_upper() and str(x.id).length() < 40, "words of " + x.id)
-	ok(ids.size() == Achieve.all.size(), "every id once"); ok(not words.contains("guild") and not words.contains("star"), "the words of the game")
+	ok(ids.size() == Achieve.all.size(), "every id once"); ok(not words.contains("clan") and not words.contains("star"), "the words of the game")
 
 	# nothing at first, and each can be reached
 	var g := fresh(); var f := a(g); var told := []; f.earned.connect(func(l: Array) -> void: told.append_array(l)); f.look(); ok(f.have.is_empty() and told.is_empty(), "a new game has none: %s" % [f.have.keys()])
@@ -35,8 +39,8 @@ func _init() -> void:
 	var gear: Armory = g.feature("armory"); for x: Dictionary in Armory.all: gear.own[x.id] = true
 	for p: Dictionary in Pets.all: (g.feature("pets") as Pets).have[p.id] = 0.0
 	var log_: Collection = g.feature("collection"); log_.sets(); for k: String in log_._total: log_.have[k] = 1
-	var clan: Guild = g.feature("guild"); clan.create("Iron Wolves", 1, 1); var s := clan.state(); ok(s.members.size() == 1, "alone in the clan"); f.look()
-	ok(f.has(Achieve.by_id.CLAN) and not f.has(Achieve.by_id.WEEKLY_CHEST), "a clan of one"); s.chest.took[clan.link.me] = 3; f.look(); ok(not f.has(Achieve.by_id.WEEKLY_CHEST), "steps from before you came are no chest"); s.chest.took.erase(clan.link.me); s.members[clan.link.me].week_points = 9; s.chest.n = 5; ok(clan.act("chest").ok, "the chest opens"); f.look()
+	var clan: Guild = g.feature("guild"); clan.create("Iron Wolves", 1, 1); var s := clan.state(); ok(s.members.size() == 1, "alone in the guild"); f.look()
+	ok(f.has(Achieve.by_id.CLAN) and not f.has(Achieve.by_id.WEEKLY_CHEST), "a guild of one"); s.chest.took[clan.link.me] = 3; f.look(); ok(not f.has(Achieve.by_id.WEEKLY_CHEST), "steps from before you came are no chest"); s.chest.took.erase(clan.link.me); s.members[clan.link.me].week_points = 9; s.chest.n = 5; ok(clan.act("chest").ok, "the chest opens"); f.look()
 	var left: Array = Achieve.all.filter(func(x: Dictionary) -> bool: return not f.has(x)).map(func(x: Dictionary) -> String: return x.id); ok(left.is_empty(), "one player alone gets them all: %s" % [left])
 
 	# kept, also after a prestige, without the clan, and by an id of a later version

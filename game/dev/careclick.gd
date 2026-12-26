@@ -71,9 +71,9 @@ func endings() -> void:
 	var guild: Guild = g.feature("guild")
 	for t: String in ["home", "hall", "members", "chat", "shop", "log", "find"]:
 		if not guild.has(): guild.create("Iron Wolves", 1, 1)
-		main._go("company"); await wait(0.15); var p: Array = main.panels.find_children("*", "GuildPage", true, false); if p.is_empty(): ok(false, "the clan page"); continue
+		main._go("company"); await wait(0.15); var p: Array = main.panels.find_children("*", "GuildPage", true, false); if p.is_empty(): ok(false, "the guild page"); continue
 		if p[-1].words is Dictionary and p[-1].words.has(t): await click(mid(p[-1].words[t])); await wait(0.1)
-		guild.link.guild = null; guild.link.changed.emit(); await wait(0.4); sound_("no clan on " + t)
+		guild.link.guild = null; guild.link.changed.emit(); await wait(0.4); sound_("no guild on " + t)
 	if not guild.has(): guild.create("Iron Wolves", 1, 1)
 	# a prestige with a page open, and keys during it
 	for k: String in ["company", "gear", "yard"]:

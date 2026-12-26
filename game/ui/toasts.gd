@@ -7,6 +7,7 @@ const STAY := 6.0
 signal chosen(page: String)
 var all: Array[Toast] = []
 var motion := true
+var hold := false                    # something lies over them: they wait until they can be read
 
 
 func _init() -> void: mouse_filter = MOUSE_FILTER_IGNORE
@@ -27,7 +28,7 @@ func place(at: Vector2, one: bool) -> void:
 
 func _process(d: float) -> void:
 	if all.is_empty(): return
-	for t in all: t.age += d; t.left -= 0.0 if t.is_hovered() else d; t.modulate.a = minf(clampf(t.age / 0.2, 0.0, 1.0), clampf(t.left / 0.4, 0.0, 1.0)) if motion else 1.0
+	for t in all: t.age += d; t.left -= 0.0 if hold or t.is_hovered() else d; t.modulate.a = minf(clampf(t.age / 0.2, 0.0, 1.0), clampf(t.left / 0.4, 0.0, 1.0)) if motion else 1.0
 	for t: Toast in all.filter(func(x: Toast) -> bool: return x.left <= 0.0): all.erase(t); t.queue_free()
 
 

@@ -1,18 +1,18 @@
 #!/bin/bash
-# For the owner of the clan server, while it runs: server/admin.sh <what> ...   Without anything it lists what there is. See server/README.md.
+# For the owner of the guild server, while it runs: server/admin.sh <what> ...   Without anything it lists what there is. See server/README.md.
 # It writes an order into the data folder and shows the answer. DATA=<folder> if the data is not in /var/lib/guildhold/clans.
 DATA=${DATA:-/var/lib/guildhold/clans}
 if [ $# = 0 ] || [ "$1" = help ] || [ "$1" = --help ]; then cat <<'H'
 admin.sh reports                   the open reports (reports all: the closed ones too)
 admin.sh report 12                 report 12 with the last messages of that chat
 admin.sh done 12                   close report 12
-admin.sh find <text>               players and clans with this in their name, and their ids
+admin.sh find <text>               players and guilds with this in their name, and their ids
 admin.sh silence <player> <days>   can write no messages for so long
 admin.sh unsilence <player>
-admin.sh ban <player>              cannot use online clans any more
+admin.sh ban <player>              cannot use online guilds any more
 admin.sh unban <player>
 admin.sh rename <player> <name>    gives a player another name, which stays (without a name: their own again)
-admin.sh rename-clan <clan> <name>
+admin.sh rename-guild <guild> <name>
 admin.sh status                    how many are there, and how many reports are open
 <player> is a name, an id, or r12 for the one report 12 is about. Names with spaces go in quotes: "Red Fox".
 H

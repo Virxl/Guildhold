@@ -35,7 +35,7 @@ var settings := {size = 1, fps = 30, motion = true, top = true, screen = -1, fol
 
 
 # what sits on top of the yard: see play/feature.gd
-const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks", "hall", "guild", "armory", "collection", "pets", "achieve"]
+const FEATURES: Array[String] = ["improve", "crew", "orders", "perks", "events", "raid", "goals", "clicks", "hall", "guild", "armory", "collection", "pets", "trips", "achieve", "festival", "stats"]
 var features: Array[Feature] = []
 
 
@@ -55,9 +55,10 @@ func feature(name_: String) -> Feature:
 	return null
 
 
+var training := 1.0                  # what raid training costs against its price, see play/raid.gd
 ## Hand what the features give to the rules. Cheap to call when nothing has changed.
 func boosts() -> void:
-	var a := PackedFloat64Array(); var b := PackedFloat64Array(); a.resize(Rules.STATIONS); b.resize(Rules.STATIONS); a.fill(1.0); b.fill(1.0); var s := 1.0
+	var a := PackedFloat64Array(); var b := PackedFloat64Array(); a.resize(Rules.STATIONS); b.resize(Rules.STATIONS); a.fill(1.0); b.fill(1.0); var s := 1.0; training = features.reduce(func(x: float, f: Feature) -> float: return x * f.training_factor(), 1.0)
 	for f in features:
 		s *= f.shift_factor()
 		for k in Rules.STATIONS: a[k] *= f.rate_factor(k); b[k] *= f.price_factor(k)
@@ -129,7 +130,7 @@ func click() -> float:
 func strike() -> float:
 	var c: Clicks = feature("clicks"); var x := click_worth(); lucky = c.roll() or (clicks % 10 == 9 and (feature("perks") as Perks).has("tenth"))
 	if lucky: x = Rules._mul(x, c.pays())
-	rules._credit(x); clicks += 1; return x
+	rules._credit(x); clicks += 1; (feature("stats") as Stats).clicked(x, lucky); return x
 
 
 func now() -> float: return Time.get_unix_time_from_system() + skip
@@ -314,7 +315,7 @@ func goal_title(g: Dictionary) -> String: return str(g.title).replace("{boss}", 
 func goal_help(g: Dictionary) -> String:
 	var w: Dictionary = Hud.words.goals; var card := goal_card(g); var cost := card_cost(card)
 	if g.id not in ["pick", "supply"] and cost > rules.bank and cost < INF: return w.gold % Kit.cost(maxf(1.0, cost - rules.bank))
-	if g.id == "supply" and not goal_can(g): var raid: Raid = feature("raid"); return w.gold % Kit.cost(maxf(1.0, range(Raid.BARS).map(raid.supply_price).min() - rules.bank))
+	if g.id == "supply" and not goal_can(g): var raid: Raid = feature("raid"); var k := BossPlate.next_supply(raid) if raid.phase() == "prepare" else -1; if k >= 0 and raid.supply_price(k) > rules.bank: return Hud.words.raid.earn % [Kit.cost(maxf(1.0, raid.supply_price(k) - rules.bank)), str(GuildState.data.supplies[k].name).to_lower()]
 	if g.has("aim"):
 		var goals: Goals = feature("goals"); var how: String = {chest = w.chest, shift = w.quest}.get(card, w.card % card_name(card)); return how + " " + goals.progress(g.aim) + "."
 	match g.id:
@@ -457,9 +458,9 @@ func advance(t: float) -> Dictionary:
 	if t < last_seen - 1.0:                                    # the PC's clock was put back: carry on from there
 		last_seen = t; last_touch = minf(last_touch, t); return rep
 	rep.hours = maxf(0.0, t - last_seen) / 3600.0
-	var guild: Guild = feature("guild")
+	var guild: Guild = feature("guild"); var fest: Festival = feature("festival")
 	while last_seen < t:        # a week at a time, and larger steps if the clock is wrong by centuries
-		var stop := minf(t, last_seen + clampf(guild.bonus_from(last_seen), 0.01, maxf(7 * 86400.0, (t - last_seen) / 200.0)));
+		var stop := minf(t, last_seen + clampf(minf(guild.bonus_from(last_seen), fest.step(last_seen, t) if fest else INF), 0.01, maxf(7 * 86400.0, (t - last_seen) / 200.0)));
 		if stop <= last_seen: last_seen = t; break        # a time so far off that adding a week changes nothing
 		rep.supplies += _earn(last_seen, stop); last_seen = stop
 	return rep
@@ -490,7 +491,7 @@ func week_info(n := -1) -> Dictionary: return content.weeks[(week_n if n < 0 els
 ## Do every small job that is waiting.
 func take_shifts() -> Dictionary:
 	var got := rules.use_charges(); shifts_worked += int(got.count)
-	if got.count > 0: for f in features: f.shifts(int(got.count))
+	if got.count > 0: (feature("stats") as Stats).quests(got.supplies); for f in features: f.shifts(int(got.count))
 	return got
 
 

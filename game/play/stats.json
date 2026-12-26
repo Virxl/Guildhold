@@ -1,0 +1,30 @@
+{
+	"about": "The words of the page Statistics (ui/stats_page.gd) and of the page after being away (ui/away_page.gd).",
+	"tab": "Statistics",
+	"since": "* Counted since %s",
+	"of": "%s of %s",
+	"none": "There is nothing to count yet.",
+	"groups": {"you": "Character", "gold": "Gold", "town": "Town", "raid": "Raids", "items": "Items and goals", "guild": "Guild"},
+	"rows": {
+		"played": "Time played", "started": "Playing since", "clicks": "Clicks on the chest", "lucky": "Lucky clicks", "quests": "Quests finished",
+		"life": "Gold earned in all", "best": "Best income a second", "from_clicks": "From clicks", "from_quests": "From quests", "from_raids": "From raids", "from_away": "While you were away",
+		"open": "Businesses opened", "bought": "Upgrades bought", "prestiges": "Prestiges", "rank": "Rank",
+		"wins": "Raids won", "bosses": "Different bosses beaten", "hits": "Attacks", "critical": "Critical hits", "hit": "Best attack", "damage": "Damage in all", "part": "Largest share of a raid", "bags": "Money bags picked up",
+		"mats": "Materials found", "made": "Equipment crafted", "own": "Equipment owned", "log": "Collection log", "pets": "Pets", "goals": "Goals collected", "achieve": "Achievements",
+		"points": "Contribution to your guild", "joined": "In this guild since"
+	},
+	"bosses": {"title": "Bosses", "name": "Boss", "wins": "Beaten", "best": "Best attack", "all": "Damage in all"},
+	"away": {
+		"gold": "earned by your town",
+		"slow": "Your town earns in full for %s, then a quarter of it.",
+		"waits": "Rewards", "waits_line": "Continue collects all of them.", "guild": "Your guild meanwhile", "ready": "Ready now",
+		"health": "%s: health", "from_to": "%d%% → %d%%", "still": "%d%%", "supplies": "Supplies for the %s", "fight": "The fight against the %s has started", "start": "A raid on the %s has started", "won": "Your guild beat the %s",
+		"level": "Your guild is now level %d", "task": "1 guild task finished", "tasks": "%d guild tasks finished", "joined": "%s joined", "joined_two": "%s and %s joined", "joined_many": "%s and %d others joined",
+		"built": "%s is now level %d", "built_many": "%d upgrades in the guild hall", "message": "1 new message", "messages": "%d new messages", "quiet": "Nothing new",
+		"go": {
+			"attack": ["Attack the boss", "%d attacks ready", "1 attack ready"], "pick": ["Choose a raid boss", "Your guild can start a raid"], "supply": ["Bring supplies", "Your guild needs them for the raid"],
+			"chest": ["Open the guild chest", "%d chests are waiting", "1 chest is waiting"], "prestige": ["Prestige", "×%s income for good"],
+			"up": ["Upgrade: %s", "Level %d for %s"], "open": ["Open: %s", "New business for %s"]
+		}
+	}
+}

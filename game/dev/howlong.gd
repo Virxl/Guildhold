@@ -3,7 +3,7 @@ extends SceneTree
 func _init() -> void:
 	var g := Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))); g.path = OS.get_cmdline_user_args()[0]; g.load_save()
 	var r := g.rules; print("levels ", r.lv, " rate ", r.rate(), " bank ", r.bank)
-	(g.feature("guild") as Guild)._measure(); print("a clan task asks of you: ", (g.feature("guild") as Guild)._pace)
+	(g.feature("guild") as Guild)._measure(); print("a guild task asks of you: ", (g.feature("guild") as Guild)._pace)
 	for x: Dictionary in (g.feature("goals") as Goals).list(): print("  goal: %s  %s  %s" % [x.says, (g.feature("goals") as Goals).progress(x), Game.span(maxf(0.0, x.eta))])
 	var n := 0; var t := 0.0
 	for want in [5, 10, 15, 20, 30, 40, 60, 80, 160]:

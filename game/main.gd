@@ -86,6 +86,7 @@ var front: Start
 var sound: Sound
 var plaque: StationCard.Plaque
 var tracker: GoalsTracker                 # the nearest goal, beside the quests
+var fest: FestivalSign                    # the town event, see play/festival.gd
 var visits: Visits                        # what comes by on the road
 var goal_shown := ""
 var done_until := 0.0                    # a step was just met: let it be seen
@@ -205,6 +206,7 @@ func _news(what: String, arg: Variant) -> void:
 		"goal": note(str(GuildState.data.goals[arg].icon) if GuildState.data.goals[arg].icon != "guns" else "e:sword", w.goal, w.goal_pay % Kit.cash((game.feature("guild") as Guild).goal_gold()), "company"); sound.say("goal")
 		"hall": var h: Hall = game.feature("hall"); note("level", w.hall % [Hall.name_(int(arg)), h.level(int(arg))], h.now_(int(arg)), "company"); sound.say("level")
 		"level": note("moves", w.level % int(arg), GuildState.data.ui.level_gives % roundi(((game.feature("guild") as Guild).state().level_factor() - 1.0) * 100.0), "company"); sound.say("level")
+		"rank": note("gang", w.rank % GuildMarks.place(int(arg.n)), w.rank_line % int(arg.coins), "company"); sound.say("goal")
 		"quarter": if float(arg.left) > 0.0: note("e:sword", w.quarter % [game.week_info(int(arg.n)).tower, 25 * roundi(ceilf(float(arg.left) * 4.0 - 1e-6))], w.quarter_line % Kit.cash(arg.gold), "raid"); sound.say("bag")
 func _got(id: String) -> void:
 	if Armory.by_id.has(id): sound.say("level")
@@ -360,6 +362,7 @@ func _build_window() -> void:
 	hud = Control.new(); hud.mouse_filter = MOUSE_FILTER_IGNORE; add_child(hud); bar = hud; bar_row = hud; act = Control.new(); act.mouse_filter = MOUSE_FILTER_IGNORE; hud.add_child(act)
 	tap = Hud.Tap.new(); tap.button_down.connect(func() -> void: held_for = 0.0; _gather()); act.add_child(tap); head = BossPlate.new(); head.pressed.connect(func() -> void: _go("raid")); head.act.connect(func(what: String, arg: Variant) -> void: _do(what, arg)); act.add_child(head); clan = ClanCard.new(); clan.act.connect(func(what: String, arg: Variant) -> void: _do(what, arg)); act.add_child(clan)
 	plaque = StationCard.Plaque.new(); plaque.pressed.connect(_lead); plaque.later.pressed.connect(func() -> void: game.touch(); game.put_off("guild"); sound.say("tick"); _goals()); act.add_child(plaque); shifts = Hud.Job.new(); shifts.pressed.connect(func() -> void: _do("shifts", null)); act.add_child(shifts); tracker = GoalsTracker.new(); tracker.setup(self)
+	fest = FestivalSign.new(); fest.setup(self)
 	side = Panels.new(); side.slim = true; hud.add_child(side); side.setup(game); side.wants.connect(_do); dim = ColorRect.new(); dim.color = Color(0.02, 0.03, 0.08, 0.55); dim.visible = false; dim.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _close_page()); hud.add_child(dim)
 	panels = Panels.new(); hud.add_child(panels); panels.setup(game); panels.wants.connect(_do); opener = "yard"; closer = Hud.Close.new(); closer.visible = false; closer.pressed.connect(_close_page); hud.add_child(closer)
 	dock = Dock.new(); dock.visible = false; hud.add_child(dock); dock.setup(game.settings.motion); dock.chosen.connect(_toggle); icons = dock.items.duplicate()
@@ -428,6 +431,8 @@ func _goals() -> void:
 
 
 func _help(g: Dictionary) -> String:
+	var c: ShopCard = side.shop.cards.get(game.goal_card(g)) if side.visible and side.shop else null
+	if c and ShopGoods.mode == "ten" and c.state == ShopCard.OPEN and not c.can and game.card_cost(c.id) <= game.rules.bank: return Hud.words.goals.single % c.title        # it can be paid for, but not ten at once
 	var raid: Raid = game.feature("raid"); if g.id != "fight" or raid.phase() != "fight" or raid.ready(): return game.goal_help(g)
 	return Hud.words.goals.train % [Game.span(ceilf(raid.next_hit())), raid.words.bars[_weak()].name]
 
@@ -522,6 +527,7 @@ func _place_act() -> void:
 	shifts.size = Vector2(shifts.custom_minimum_size.x, 56); shifts.position = Vector2(x, foot); tracker.position = Vector2(x + (shifts.size.x + (8.0 if Phone.on else 10.0) if shifts.visible else 0.0), foot)
 	var beast := world.tower.top() * world.tower.scale.y; var at := _to_ui(Vector2(world.tower_x, world.base - beast)); head.position = Vector2(clampf(at.x - head.size.x / 2, f.position.x + 12.0, f.end.x - head.size.x - 12.0), maxf(at.y - head.size.y - 16.0, y)).round(); if absf(head.tip - at.x + head.position.x) > 0.5: head.tip = at.x - head.position.x; head.queue_redraw()
 	var box := _to_ui(vista.over_chest() if big else world.slot(0) + Vector2(-16, -58)); tap.position = Vector2(maxf(f.position.x + 6.0, box.x - tap.size.x / 2), box.y - tap.size.y - 6); tap.tip = box.x - tap.position.x
+	y = fest.place(f, x, y, foot)
 	if visits.offer.visible: clan.visible = false        # the offer takes its place until it is answered
 	if clan.visible: clan.position = Vector2(x, y).round(); y += clan.size.y + 8.0; if Phone.on and head.position.x < clan.position.x + clan.size.x + 8.0: head.position.y = maxf(head.position.y, y)        # with large text there is little sky
 	if visits.offer.visible: visits.offer.position = Vector2(x, y); y += visits.offer.size.y + 8.0
@@ -543,7 +549,7 @@ func _build() -> void:
 	h.add_child(Kit.Bundle.new(0.62)); h.add_child(Kit.gap(9)); supplies = Kit.text("0", 21, Pal.CREAM, "serif"); supplies.custom_minimum_size.x = 98; h.add_child(supplies); rate = Kit.text("", 14, Pal.MUTED); rate.custom_minimum_size.x = 172; h.add_child(rate)
 	pill = Kit.Pill.new(); pill.tooltip_text = "The best upgrade you can buy next"; pill.pressed.connect(func() -> void: _do("buy", -1)); h.add_child(pill); h.add_child(Kit.gap(10)); shifts = Hud.Job.new(true); shifts.pressed.connect(func() -> void: _do("shifts", null)); h.add_child(shifts)
 	h.add_child(Kit.push()); clock = Kit.button("", "quiet", 14); clock.size_flags_vertical = SIZE_SHRINK_CENTER; clock.pressed.connect(func() -> void: _toggle("raid")); h.add_child(clock); h.add_child(Kit.gap(14))
-	for i: Array in [["yard", "Upgrades  (1)"], ["company", "Your clan  (2)"], ["raid", "This week's raid  (3)"], ["gear", "What you wear on raids  (4)"], ["goals", "Your goals  (5)"], ["settings", "Settings  (6)"]]:
+	for i: Array in [["yard", "Upgrades  (1)"], ["company", "Your guild  (2)"], ["raid", "This week's raid  (3)"], ["gear", "What you wear on raids  (4)"], ["goals", "Your goals  (5)"], ["settings", "Settings  (6)"]]:
 		var b := Kit.Icon.new(i[0], i[1]); b.pressed.connect(func() -> void: _toggle(i[0])); icons[i[0]] = b; h.add_child(b)
 	var f := Kit.Icon.new("fold", "Hide the scene"); f.pressed.connect(func() -> void: _do("set", ["folded", not game.settings.folded])); icons.fold = f; h.add_child(f)
 	panels = Panels.new(); add_child(panels); panels.setup(game); panels.wants.connect(_do); panels.closed.connect(func() -> void: opener = ""; _icons());
@@ -600,7 +606,7 @@ func _place() -> void:
 
 func _process(d: float) -> void:
 	if big and view and not asleep: _paint()
-	game.greeting = panels != null and over().kind == "away"
+	game.greeting = panels != null and over().kind == "away"; if toasts: toasts.hold = game.greeting
 	if front: slow += d; if slow > 0.25: slow = 0.0; _doze()
 	if front or (big and not inside) or away_: return
 	if absf(game.now() - game.last_seen) > 60.0: _returned(game.advance(game.now()))        # the PC slept, or its clock was changed. Not a visit: nobody touched anything
@@ -622,6 +628,7 @@ func _process(d: float) -> void:
 		else:
 			_clock(raid); icons.raid.mark = raid.mark("raid") and opener != "raid"; icons.raid.queue_redraw(); icons.yard.mark = game.can_prestige() and opener != "yard"; icons.yard.queue_redraw(); for i_: String in ["company", "gear"]: icons[i_].mark = opener != i_ and game.features.any(func(f: Feature) -> bool: return f.mark(i_)); icons[i_].queue_redraw()
 		_hints()
+		if fest: fest.tick()
 		if tracker: later = 2
 		else:
 			for i_: String in ["raid", "company", "gear", "goals"]: icons[i_].visible = _has(i_)
@@ -643,8 +650,9 @@ func _week() -> void: var raid: Raid = game.feature("raid"); var n := raid.targe
 ## How things stand on each page, on its icon.
 func _marks(raid: Raid) -> void:
 	var on := func(k: String) -> bool: return opener != k and game.features.any(func(f: Feature) -> bool: return f.mark(k))
-	dock.items.yard.dot(game.can_prestige()); var at := raid.phase(); var share := raid.share(); dock.items.raid.say("" if at in ["none", "pick"] else "%d%%" % (ceili((1.0 - share) * 100.0) if at == "fight" else int(share * 100.0)), raid.mark("raid") and opener != "raid"); dock.items.raid.dot(at in ["none", "pick"] and raid.mark("raid"))
-	for k: String in ["company", "gear"]: dock.items[k].dot(on.call(k))
+	dock.items.yard.dot(game.can_prestige()); var at := raid.phase(); var share := raid.share(); dock.items.raid.say("" if at in ["none", "pick"] else str(raid.hits()) if raid.ready() else "%d%%" % (ceili((1.0 - share) * 100.0) if at == "fight" else int(share * 100.0)), raid.mark("raid") and opener != "raid"); dock.items.raid.dot(at in ["none", "pick"] and raid.mark("raid"))
+	var gl: Guild = game.feature("guild"); var arm: Armory = game.feature("armory")        # how much waits there, or a dot when it is nothing to count
+	for k: String in ["company", "gear"]: var yes: bool = on.call(k); var many := 0 if not yes else arm.places.filter(arm.upgrade_in).size() if k == "gear" else gl.waits_for_you(); dock.items[k].say(str(many) if many > 0 else "", true); dock.items[k].dot(yes and many == 0)
 	var n: int = tracker.ready_ + (game.feature("collection") as Collection).waiting().size() if game.feature("goals").open() else 0; dock.items.goals.say(str(n) if n > 0 else "", true); dock.items.goals.dot(n == 0 and on.call("goals"))
 
 
@@ -713,7 +721,7 @@ func _under(m: Vector2, folk_too: bool) -> Dictionary:
 			if middle: continue
 			if away < 12 and m.y < p.position.y + 5 and m.y > p.position.y - 50 and away + (30.0 if i == 0 else 15.0) < near: best = i; near = away + (30.0 if i == 0 else 15.0)
 		if best >= 0: var p := world.people[best]; return {what = "person", i = best, say = p.who, at = p.position - Vector2(0, 54)}
-	if vista.banner.visible and Rect2(vista.banner.position + Vector2(-2, -90), Vector2(48, 58)).has_point(m): return {what = "clan", say = "%s  ·  open Clan" % (game.feature("guild") as Guild).state().name, at = vista.banner.position + Vector2(20, -100)}
+	if vista.banner.visible and Rect2(vista.banner.position + Vector2(-2, -90), Vector2(48, 58)).has_point(m): return {what = "clan", say = "%s  ·  open Guild" % (game.feature("guild") as Guild).state().name, at = vista.banner.position + Vector2(20, -100)}
 	if vista.plot_k >= 0 and vista.plot.visible: var q := world.slot(vista.plot_k); if absf(q.x - m.x) < 40 and m.y < q.y + 8 and m.y > q.y - 46: return {what = "plot", k = vista.plot_k, say = "Empty plot  ·  %s" % lower(str(game.content.stations[vista.plot_k].name)).trim_prefix("The "), at = q - Vector2(0, 50)}
 	for i in range(world.stations.size() - 1, -1, -1):        # what stands in front of you on a higher step comes first
 		var st := world.stations[i]; var r := world._reach(st.k); if absf(st.position.x - m.x) < r.x and m.y < st.position.y + 10 and m.y > st.position.y - r.y: return _place_of(st)
@@ -854,6 +862,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif opener == "yard" and not pop.visible and watching.is_empty(): spaced = 0.0; _spend()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: var k: String = Panels.PAGES[e.keycode - KEY_1]; if watching.is_empty() and icons[k].visible: _toggle(k)
 			KEY_E: if big and watching.is_empty(): visits.press(true)
+			KEY_C: if watching.is_empty() and not over().visible: game.touch(); _collect_all()
 			KEY_M: _do("set", ["mute", not game.settings.mute])
 			KEY_F11: if big: _do("set", ["full", not game.settings.full])
 
@@ -884,7 +893,7 @@ func _do(what: String, arg: Variant) -> void:
 			elif opener != str(arg): _toggle(str(arg))
 		"training": var weak: String = RaidBits.ICONS[_weak()]; _go("yard"); await get_tree().process_frame; if shop_(): shop_().point(weak)        # where the hardest hit comes from
 		"shop": if big: _shop(bool(arg))
-		"return": _collect_all()
+		"return": _collect_all(str(arg))
 		"shifts":
 			var got := game.take_shifts(); slow = 1.0; if got.count == 0: return
 			sound.say("coin"); if not big: return
@@ -909,7 +918,7 @@ func _do(what: String, arg: Variant) -> void:
 		"raid_start": if (game.feature("raid") as Raid).start(int(arg)): sound.say("raid"); _week(); _save(); panels.refresh()
 		"supply": if (game.feature("raid") as Raid).supply(int(arg)): saved = maxf(saved, 19.0); sound.say("coin"); slow = 1.0; panels.refresh()
 		"attack":
-			var out := (game.feature("raid") as Raid).attack(); if not out.ok: return
+			var out := (game.feature("raid") as Raid).attack(str(arg) if arg is String else ""); if not out.ok: return
 			struck.emit(out); slow = 1.0
 			if out.has("entry"): _save(); _show_raid(out.entry, false)
 			else:
@@ -962,16 +971,18 @@ func _again() -> void:
 	else: panels.open(opener)
 
 
-## Everything that waits, in one click, and then to where there is something to do.
-func _collect_all() -> void:
-	var raid: Raid = game.feature("raid"); var guild: Guild = game.feature("guild"); var goals: Goals = game.feature("goals"); var some := (game.rules.charges >= 1.0 and game.quests_open()) or not guild.waiting.is_empty() or not goals.ready().is_empty(); if game.quests_open(): game.take_shifts()        # not before there are quests
-	guild.collect()
+## Everything that waits, in one click, and then to a page: "raid", "company", "rebuild" or a card of the upgrades. With "" you stay where you are.
+func _collect_all(to := "") -> void:
+	var guild: Guild = game.feature("guild"); var goals: Goals = game.feature("goals"); var some := (game.rules.charges >= 1.0 and game.quests_open()) or not guild.waiting.is_empty() or not goals.ready().is_empty(); if game.quests_open(): game.take_shifts()        # not before there are quests
+	guild.collect(); if some: sound.say("coin"); slow = 1.0
 	if not goals.ready().is_empty(): GoalsCoins.take(self, "", size / 2)
 	elif big and some and game.settings.motion: coins.fly(size / 2, purse.get_global_rect().position + Vector2(22, 30), 14)
-	sound.say("coin"); slow = 1.0
-	if raid.ready() or raid.due():
-		if opener != "raid" or not panels.visible: _toggle("raid")
-	elif not some and game.can_prestige(): panels.open("rebuild")
+	match to:
+		"": pass
+		"raid", "company": if opener != to or not panels.visible: _toggle(to)
+		"rebuild": panels.open("rebuild")
+		_ when big: _point_card(to)
+		_: if opener != "yard" or not panels.visible: _toggle("yard")
 
 
 ## The boss in the town feels an attack, wherever you attacked from.
@@ -1053,10 +1064,11 @@ func _refresh() -> void:
 	front.again(Game.characters(base, game.content))
 func _account(what: String, with: Dictionary) -> void:
 	if front or not inside: return
-	var a := Account.one; var w: Dictionary = Hud.words.account; (game.feature("guild") as Guild).link.close()
+	var a := Account.one; var w: Dictionary = Hud.words.account; if what != "unsent": (game.feature("guild") as Guild).link.close()
 	match what:
 		"hand": game.save(); a.leave(1.0); _held(w.elsewhere, w.elsewhere_line, [[w.here, _here]])
 		"taken": game.save(); _held(w.elsewhere, w.elsewhere_line, [[w.here, _here]])
+		"unsent": game.save(); if toasts: toasts.add("jobs", w.unsent, "", "", 12.0)
 		"newer": away_ = Control.new(); add_child(away_); _here()
 		"choose": game.save(); _held(w.two, w.two_line, [[w.keep_here % Start.short(game), _pick.bind(with, true)], [w.keep_there % Start.short_of(with, game.content), _pick.bind(with, false)]])
 		"out": game.save(); _held(w.out, w.out_line, [[w.title, _to_title]])
@@ -1064,7 +1076,8 @@ func _account(what: String, with: Dictionary) -> void:
 func _here() -> void: get_tree().reload_current_scene()
 func _to_title() -> void: inside = false; slot = -1; Account.one.holding = false; get_tree().reload_current_scene()
 func _pick(with: Dictionary, here: bool) -> void:
-	Account.one.choose(slot, with, here); if here: game.save()
+	if not Account.one.choose(slot, with, here): _held(Hud.words.account.why.disk, "", [[Hud.words.account.title, _to_title]]); return
+	if here: game.save()
 	_here()
 func _held(title: String, line: String, ways: Array) -> void:
 	if away_: away_.queue_free()
@@ -1108,9 +1121,16 @@ func _save() -> void:
 	elif not unsaved: unsaved = true; said = game.first.ui.not_saved; said_until = Time.get_ticks_msec() / 1000.0 + 30.0
 
 
+## It could not be saved: try again, go on, or quit and lose it. In the strip there is only room for a message.
+var lose_: Control
+func _lose() -> void:
+	var w: Dictionary = game.first.ui; if not big: OS.alert(w.not_saved, NAME); return
+	if lose_: lose_.queue_free()
+	var shut := func() -> void: asked = false; lose_.queue_free(); lose_ = null
+	lose_ = Start.ask_over(w.quit_title, w.quit_line, [[w.quit_again, func() -> void: shut.call(); _quit()], [w.quit_keep, shut], [w.quit_lose, func() -> void: asked = true; _quit()]]); add_child(lose_)
 var asked := false
 func _quit() -> void:
-	if game and not front and (inside or not big) and not away_ and not game.save() and not asked: asked = true; OS.alert(game.first.ui.not_saved, NAME); return        # a second try closes all the same
+	if game and not front and (inside or not big) and not away_ and not game.save() and not asked: asked = true; _lose(); return        # a second try closes all the same
 	if game and not front: (game.feature("guild") as Guild).link.close()
 	if Account.one: Account.one.leave()
 	if Updater.one and game and game.settings.updates: Updater.one.swap()

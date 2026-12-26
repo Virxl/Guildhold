@@ -1,6 +1,6 @@
 extends Control
 ## The pictures of ui/gear_icon.gd on one sheet: shot_gear.tscn -- --offscreen sheet [z=72] [dark]. Writes user://shot_gear.png
-## Or the page Equipment at three moments, for one place after another: shot_gear.tscn -- --offscreen --save=user://shot_gear.json [--strip] --window=1280x720 at=early,mid,late slots=weapon,ring [role=2] [over=7: with the mouse over that card]
+## Or the page Equipment at three moments, for one place after another: shot_gear.tscn -- --offscreen --save=user://shot_gear.json [--strip] --window=1280x720 at=early,mid,late slots=weapon,ring [role=2] [plus=5 [rich]] [melt] [over=7: with the mouse over that card]
 ## Or what all of it looks like on the three classes, large and as in the town: shot_gear.tscn -- --offscreen worn. Writes worn_large, worn_small and worn_town
 ## Or where you see it: shot_gear.tscn -- --offscreen where [set=5] [role=2]. Writes where_town, where_raid, where_clan and where_show
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
@@ -18,12 +18,19 @@ func _ready() -> void:
 		(g.feature("guild") as Guild).create("Iron Wolves", 3, 1); var arm: Armory = g.feature("armory"); arm.rng.seed = 5; arm.shifts([9, 150, 700][stage]); g.week_n = [0, 4, 11][stage]
 		for n in [0, 3, 11][stage]: for i in [0, 3, 5][stage]: arm.raided({n = n, roll = i * 7 + n})
 		for t in range(1, [2, 5, 8][stage]): for x: Dictionary in Armory.all: if x.tier == t and x.boss < 0 and not (t == [1, 4, 7][stage] and x.slot in ["weapon", "boots", "amulet"]) and (x.kind != "town" or t % 2 == 0): arm._gain(x.id)
+		if a.has("plus"):        # worn things improved, two bosses beaten; plus=0: nothing improved yet
+			for i in 2: g.road.append({n = i, star = 1, cash = 1.0, bags = 5, at = g.now(), first = true, part = 1.0, drops = []})
+			var log_: Collection = g.feature("collection"); log_.look(); var j := 0
+			for x: String in arm.worn.values(): if x != "" and int(a.plus) > 0: arm.plus[x] = [int(a.plus), 3, 8, 1, 4, 10][j]; j += 1
+			for m: String in Armory.mats: if a.has("rich"): arm._add(m, 900)
+			arm._add_up(); g.boosts()
 		g.save(); (load("res://main.gd") as GDScript).set("inside", true); var main: Node = load("res://main.tscn").instantiate(); add_child(main); await wait(1.2)
 		for s: String in str(a.get("slots", "weapon,ring")).split(","):
 			GearPage.slot = s
 			if a.has("--strip"): main._toggle("gear")
 			else: main._go("gear")
 			await wait(0.7); if a.has("over"): (main.panels.find_children("*", "GearPage", true, false)[0] as GearPage).cards[int(a.over)].mouse_entered.emit(); await wait(0.4)
+			if a.has("melt"): (main.panels.find_children("*", "GearPage", true, false)[0] as GearPage).ask_melt(); await wait(0.4)
 			await snap("gear_%s_%s%s" % [at, s, "" if g.me.role == 2 else str(g.me.role)])
 			if a.has("--strip"): main._toggle("gear")
 			else: main._go("yard")

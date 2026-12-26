@@ -2,17 +2,20 @@ class_name GuildHome extends HBoxContainer
 ## The first tab of the Clan page, everything about the clan at a glance: this week's raid, the three clan tasks, the notice, the weekly chest and what has happened lately.
 
 const GAP := 12.0
+const RAID_LEAST := 132.0            # so high is the raid at least, or its button lies over the name of the boss. With large words on a phone the page scrolls for it
 var page: GuildPage; var u: Dictionary; var raid: RaidBlock; var cards: Array[Task] = []; var more: Button; var notice: Notice; var chest: Chest; var log_: GuildLog
 
 
 func setup(p: GuildPage, z: Vector2) -> void:
 	page = p; u = p.u; add_theme_constant_override("separation", int(GAP)); var side := clampf(z.x * 0.31, 290.0, 400.0); var w := z.x - side - GAP; var low := clampf((z.y - 26.0 - GAP) * 0.34, 150.0, 160.0); var head := 26.0; if Phone.on: head = 34.0; low = clampf(z.y * 0.38, 114.0, 160.0)
-	var v := Kit.col(0); v.custom_minimum_size = Vector2(w, z.y); add_child(v)
+	var to: Container = self; var need := RAID_LEAST + low + head + GAP
+	if z.y < need: custom_minimum_size.y = z.y; w -= 10.0; to = Kit.row(int(GAP)); add_child(GuildBits.scroll(p.panels, to)); z.y = need
+	var v := Kit.col(0); v.custom_minimum_size = Vector2(w, z.y); to.add_child(v)
 	raid = RaidBlock.new(p, Vector2(w, z.y - low - head - GAP)); v.add_child(raid); v.add_child(Kit.gap(0, int(GAP) - 4))
 	var h := Kit.row(8); h.custom_minimum_size.y = head; h.tooltip_text = u.goal_tip; v.add_child(h); h.add_child(GuildBits.middle(Kit.text(u.tasks, Kit.HEAD, Pal.CREAM, "serif"))); h.add_child(Kit.push()); more = Kit.button("", "pay", 14); more.custom_minimum_size.y = head; for s in ["normal", "hover", "pressed"]: more.add_theme_stylebox_override(s, Kit.body("pay", s).pad(12, 1))
 	more.pressed.connect(collect); h.add_child(more); v.add_child(Kit.gap(0, 4)); var row := Kit.row(10); v.add_child(row)
 	for i in int(GuildState.num.goals_at_once): var c := Task.new(self, i, Vector2(floorf((w - 20.0) / 3.0), low)); cards.append(c); row.add_child(c)
-	v = Kit.col(int(GAP)); v.custom_minimum_size = Vector2(side, z.y); add_child(v); notice = Notice.new(p); v.add_child(notice); chest = Chest.new(p); v.add_child(chest); log_ = GuildLog.new(p, u.lately, u.quiet); var box := GuildBits.pane(log_, 14, 9); box.add_theme_stylebox_override("panel", Kit.level("off", 14, 9)); box.size_flags_vertical = SIZE_EXPAND_FILL; box.clip_contents = true; v.add_child(box)
+	v = Kit.col(int(GAP)); v.custom_minimum_size = Vector2(side, z.y); to.add_child(v); notice = Notice.new(p); v.add_child(notice); chest = Chest.new(p); v.add_child(chest); log_ = GuildLog.new(p, u.lately, u.quiet); var box := GuildBits.pane(log_, 14, 9); box.add_theme_stylebox_override("panel", Kit.level("off", 14, 9)); box.size_flags_vertical = SIZE_EXPAND_FILL; box.clip_contents = true; v.add_child(box)
 
 
 func collect() -> void: page.panels.wants.emit("guild_collect", null); page.refresh()
@@ -81,11 +84,11 @@ class Blood extends Control:
 
 ## One clan task: what to do, how far everybody is, what it gives each helper and the clan, and the way to it. When it is done, the reward.
 class Task extends PanelContainer:
-	var flat := false; var tab: GuildHome; var i := 0; var z := Vector2.ZERO; var kind := ""; var says: Label; var bar: GuildBits.Shares; var gold: Label; var token: Label; var bonus: Label; var pays: Button; var go: Button; var over: Label; var medal: PageBits.Medal; var version := -1
+	var flat := false; var tab: GuildHome; var i := 0; var z := Vector2.ZERO; var kind := ""; var says: Label; var bar: GuildBits.Shares; var gold: Label; var token: Label; var bonus: Label; var pays: Button; var go: Button; var over: Label; var medal: PageBits.Medal; var version := -1; var fits := ""
 	func _init(of: GuildHome, n: int, size_: Vector2) -> void: tab = of; i = n; z = size_; custom_minimum_size = z; mouse_filter = MOUSE_FILTER_PASS; clip_contents = true; flat = z.y < 148.0        # no room for what else it gives: that is in the tip
 	func _build(g: Dictionary) -> void:        # three places, always at the same height: what to do, the bar or the button, the reward
 		for c in get_children(): remove_child(c); c.queue_free()
-		kind = g.kind; var u := tab.u; add_theme_stylebox_override("panel", Kit.level("card", 12, 9 if not flat else 6)); var v := Kit.col(0); add_child(v); var h := Kit.row(9); h.custom_minimum_size.y = 40; v.add_child(h); medal = PageBits.Medal.new(GuildState.data.goals[kind].icon, 32.0); h.add_child(medal); says = Kit.wrap("", 15, Pal.CREAM, "bold"); says.add_theme_constant_override("line_spacing", -3); h.add_child(GuildBits.middle(says))
+		fits = ""; kind = g.kind; var u := tab.u; add_theme_stylebox_override("panel", Kit.level("card", 12, 9 if not flat else 6)); var v := Kit.col(0); add_child(v); var h := Kit.row(9); h.custom_minimum_size.y = 40; v.add_child(h); medal = PageBits.Medal.new(GuildState.data.goals[kind].icon, 32.0); h.add_child(medal); says = Kit.wrap("", 15, Pal.CREAM, "bold"); says.add_theme_constant_override("line_spacing", -3); h.add_child(GuildBits.middle(says))
 		v.add_child(PageBits.down()); var place := Control.new(); place.custom_minimum_size.y = 30 if not Phone.on else 36; v.add_child(place); bar = GuildBits.Shares.new(18.0); place.add_child(bar); bar.set_anchors_and_offsets_preset(PRESET_HCENTER_WIDE); bar.offset_top = -9; bar.offset_bottom = 9
 		pays = Kit.button(u.collect, "pay", 15); for s in ["normal", "hover", "pressed"]: pays.add_theme_stylebox_override(s, Kit.body("pay", s).pad(12, 1))
 		pays.pressed.connect(tab.collect); over = Kit.text("", 14, Pal.MUTED); over.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; for c: Control in [pays, over]: place.add_child(c); c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -93,7 +96,14 @@ class Task extends PanelContainer:
 		go = Kit.link(u.goal_go.get(kind, "")); for s in ["normal", "hover", "pressed"]: go.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 		go.size_flags_vertical = SIZE_SHRINK_CENTER; go.pressed.connect(func() -> void: GuildHome.lead(tab.page, kind)); h.add_child(go)
 		bonus = Kit.wrap("", 14, Pal.GOOD); bonus.add_theme_constant_override("line_spacing", -3); bonus.custom_minimum_size.y = 38; v.add_child(bonus); bonus.visible = not flat; PageBits.through(v)
+	## Next to large numbers there is only room for a short word. A card that asks for more than its place would push the page off the screen.
+	func _short() -> void:
+		var key := "%s %s %s" % [kind, gold.text, token.text]; if key == fits or not go.visible: return
+		fits = key; go.text = tab.u.goal_go.get(kind, ""); if go.text == "": return
+		go.tooltip_text = go.text; if get_combined_minimum_size().x > z.x: go.text = tab.u.goal_go_short
 	func refresh(first := false) -> void:
+		_fill(first); if go: _short()
+	func _fill(first: bool) -> void:
 		var p := tab.page; var s := p.guild.state(); if i >= s.goals.size(): return
 		var g: Dictionary = s.goals[i]; var fresh: bool = g.kind != kind; if fresh: _build(g)
 		var u := tab.u; var done: bool = g.done > 0.0; var due := done and p.guild.waiting.any(func(m: Dictionary) -> bool: return m.kind == kind and absf(float(m.at) - float(g.done)) < 2.0); GuildBits.say(gold, Kit.num(p.guild.goal_gold())); pays.visible = due; over.visible = not due and (done or go.text == ""); go.visible = not done and go.text != ""; bar.visible = not done
@@ -136,7 +146,7 @@ class Chest extends PanelContainer:
 		road = Road.new(p); v.add_child(road); var foot := Kit.col(0); foot.custom_minimum_size.y = 34; foot.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(foot); line = Kit.wrap("", 14, Pal.MUTED); line.add_theme_constant_override("line_spacing", -3); foot.add_child(line); open_ = Kit.button(u.chest_open, "pay", 15); open_.custom_minimum_size.y = Phone.tall(32.0, 38.0); open_.pressed.connect(func() -> void: if page.ask("chest"): page.panels.wants.emit("sound", "bag"); page.refresh()); foot.add_child(open_)
 	func refresh(first := false) -> void:
 		var g := page.guild.state(); var u := page.u; var steps: Array = GuildState.num.chest; var n := int(g.chest.n); var due := g.chests(page.me()); var last := int(steps[-1].need); GuildBits.say(count, u.chest_count % [mini(n, last), last]); open_.visible = due > 0; line.visible = due < 1; road.put(n, g.chest_steps(), due, first or not page.motion()); pic.put(due > 0, g.chest_steps() >= steps.size() and due < 1)
-		GuildBits.say(line, u.chest_none if int(g.members[page.me()].week_points) < 1 else u.chest_sub if g.chest_steps() < steps.size() or due > 0 else "%s. %s" % [u.chest_all, u.chest_new])
+		GuildBits.say(line, u.chest_sub if g.chest_steps() < steps.size() or due > 0 else "%s. %s" % [u.chest_all, u.chest_new])
 
 
 ## The chest, large: dull while it fills, in the light when it can be opened, with the lid up when all of it is taken.

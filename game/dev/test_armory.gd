@@ -12,7 +12,7 @@ func fill(a: Armory, x: Dictionary) -> void: for m: String in x.needs: a._add(m,
 func boost_of(a: Armory) -> float: return a.rate_factor(3) * a.shift_factor() * a.click_factor()
 func _init() -> void:
 	if "pace" in OS.get_cmdline_user_args(): pace(); quit(); return
-	_list(); _craft(); _quests(); _bosses(); _wear(); _saves(); _figure(); _whole(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
+	_list(); _craft(); _quests(); _bosses(); _wear(); _improve(); _melt(); _saves(); _figure(); _whole(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
 
 
 func _list() -> void:
@@ -91,6 +91,55 @@ func _wear() -> void:
 	var b := arm(fresh(5)); ok(not b.mark("gear") and not b.mark("raid"), "no mark without a reason"); fill(b, Armory.by_id.boots1); ok(not b.mark("gear"), "nor without the gold"); b.game.rules.bank = b.price("boots1"); ok(b.mark("gear") and not b.mark("raid"), "a mark for an upgrade"); b._gain("boots2"); ok(not b.mark("gear"), "and none for something worse")
 
 
+func beat(g: Game, l: Array) -> void: for n: int in l: g.road.append({n = n, star = 1, cash = 1.0, bags = 5, at = g.now(), first = true, part = 1.0, drops = []})
+func rich(a: Armory) -> void: for m: String in Armory.mats: a._add(m, 100000)
+func _improve() -> void:
+	var g := fresh(14); var a := arm(g); var raid: Raid = g.feature("raid"); a._gain("weapon4"); rich(a); g.rules.bank = 1e200; ok(not a.improving() and not a.improve("weapon4"), "not before the second boss"); beat(g, [0, 0, 12]); ok(not a.improving(), "the first boss three times is one boss"); beat(g, [1]); ok(a.improving(), "it begins with the second")
+	var told := []; a.improved.connect(func(x: String) -> void: told.append(x)); var had := raid.have(0); var dmg_ := raid.damage(); var need := a.step_needs("weapon4"); var cost := a.step_price("weapon4"); var was := a.have.duplicate(); ok(not need.keys().any(func(m: String) -> bool: return Armory.mats[m].has("boss")), "nothing from a boss for the first step")
+	ok(a.improve("weapon4") and a.level("weapon4") == 1 and told == ["weapon4"] and a.raid_points(0) == 10 and raid.have(0) > had and raid.damage() > dmg_, "one step is one point more, and it helps in raids by itself"); ok(need.keys().all(func(m: String) -> bool: return a.count(m) == was[m] - need[m]) and is_equal_approx(g.rules.bank, 1e200 - cost), "it costs what it says")
+	for m: String in need: var keep: int = a.have[m]; a.have[m] = 0; ok(not a.improve("weapon4") and m in a.step_missing("weapon4"), "not without " + m); a.have[m] = keep
+	g.rules.bank = 0.0; ok(not a.improve("weapon4") and a.level("weapon4") == 1, "nor without gold, and nothing is lost"); g.rules.bank = 1e200
+	# with nothing left to craft the mark is only for improving, and only until you have done it once
+	var all_ := arm(fresh(14)); for x: Dictionary in Armory.all: all_.own[x.id] = true
+	all_.wear_best(); rich(all_); all_.game.rules.bank = 1e200; ok(not all_.mark("gear"), "no mark before the second boss"); beat(all_.game, [0, 1]); ok(all_.mark("gear"), "it is pointed out"); ok(all_.improve(all_.worn.weapon) and not all_.mark("gear"), "and not again")
+	# every item can go all the way, each step costs more, gives something, and needs only what exists
+	for x: Dictionary in Armory.all:
+		a.own[x.id] = true; a.plus.erase(x.id); var last := 0.0; var sum := 0
+		for n in Armory.TOP:
+			var c := a.step_price(x.id); var q := a.step_needs(x.id); var worth := Armory._worth(x, n); ok(c > last and q.size() in [1, 2, 3] and q.keys().all(func(m: String) -> bool: return Armory.mats.has(m) and int(q[m]) > 0), "%s, step %d has a price" % [x.id, n + 1]); last = c; ok(q.keys().any(func(m: String) -> bool: return Armory.mats[m].has("boss")) == (n >= 2), "from the third step on something from a boss")
+			ok(a.improve(x.id) and Armory._worth(x, n + 1) > worth, "%s to +%d" % [x.id, n + 1]); sum += 1
+		ok(a.level(x.id) == Armory.TOP and not a.improve(x.id) and a.step_needs(x.id).is_empty() and Armory._worth(x, 10) < Armory._worth(x, 0) * 11 + 1, "+10 is the end")
+	ok(not a.improve("nothing") and a.level("nothing") == 0, "no such thing")
+	# a new item starts with part of it and is always better
+	var b := arm(fresh(14))
+	for x: Dictionary in Armory.all:
+		if x.tier < 2: continue
+		var y: Dictionary = Armory.by_id[str(x.id).left(-1) + str(int(x.tier) - 1)]
+		for n in range(1, 11):
+			b.reset(); b._gain(y.id); b.plus[y.id] = n; b._add_up(); var says := b.starts(x.id); ok(says >= ceili(n / 2.0) and says <= 10, "half of it at least"); ok(Armory._worth(x, says) > Armory._worth(y, n), "%s +%d is better than %s +%d" % [x.id, says, y.id, n]); var before := b._points[0] + b._points[1] + b._points[2] + roundi((b._bonus.income + b._bonus.quests + b._bonus.clicks) * 100.0)
+			b._gain(x.id); ok(b.level(x.id) == says and b.worn_id(x.slot) == x.id and b.level(y.id) == n and b._points[0] + b._points[1] + b._points[2] + roundi((b._bonus.income + b._bonus.quests + b._bonus.clicks) * 100.0) > before, "what was said is what you get, and the old one keeps its own")
+	var c := arm(fresh()); c._gain("ring_town3"); c.plus.ring_town3 = 6; ok(c.starts("ring_raid4") == 0 and c.starts("ring_town2") == 0 and c.starts("ring_town4") >= 3, "only within its kind, and only upwards")
+	var e := arm(fresh()); e._gain("boots7"); e._gain("boots8"); e.plus.boots7 = 10; e.wear("boots7"); ok(e.is_best("raid") and not e.better("boots8") and e.old_items().is_empty(), "a much improved older one is the best until the new one gives more"); e.plus.boots8 = 9; ok(e.better("boots8") and e.wear_best() and e.worn_id("boots") == "boots8", "and then no longer")
+	c._add_up(); ok(c.rate_factor(0) > 1.12 and c.change("ring_town4").income > 0, "income rises too")
+
+
+func _melt() -> void:
+	var g := fresh(14); var a := arm(g); var log_: Collection = g.feature("collection"); beat(g, [0, 1]); for id: String in ["weapon1", "weapon2", "weapon3", "ring_town2", "ring_raid3", "amulet_raid5", "amulet_raid6", "helmet2"]: a._gain(id)
+	ok(a.old_items().is_empty() == log_.have.is_empty(), "nothing before it is in the log"); log_.have.clear(); ok(a.old_items().is_empty(), "nothing the log does not know"); log_.look(); a.wear("weapon1"); var old := a.old_items(); old.sort(); ok(old == ["amulet_raid5", "weapon2"], "never what is worn, the best, or the only one of its kind: %s" % [old])
+	ok(a.melts(old) == {"mithril": 10, "gem": 5, "iron": 10, "leather": 3}, "what they were crafted from, without what bosses gave: %s" % a.melts(old)); var had := a.have.duplicate(); var said := a.melts(old); var got_ := a.melt(); ok(got_ == said and said.keys().all(func(m: String) -> bool: return a.count(m) == had[m] + said[m]) and a.old_items().is_empty() and a.melt().is_empty(), "as said, once")
+	ok(a.owned("weapon2") and a.gone.has("weapon2") and not a.wear("weapon2") and not a.can_craft("weapon2") and not a.can_improve("weapon2"), "it counts as found, but cannot be worn or crafted again"); a.wear_best(); ok(a.worn_id("weapon") == "weapon3" and log_.have.has("item:weapon2") and a.lacks(0) == arm_lacks(a, 0), "the best is still there")
+	# nothing is won by melting, crafting and melting again
+	rich(a); g.rules.bank = 1e200; var n_ := a.own.size(); ok(not a.craft("weapon2") and a.own.size() == n_, "no circle")
+	# saved, and read by a game that knows nothing of it
+	a.improve("weapon3"); a.improve("weapon3"); var d: Dictionary = json(a.to_dict()); var b := arm(fresh()); b.from_dict(d); ok(b.level("weapon3") == 2 and b.gone.has("weapon2") and b.raid_points(0) == a.raid_points(0), "the same after saving"); var older := d.duplicate(true); older.erase("plus"); older.erase("gone"); var c := arm(fresh()); c.from_dict(older); ok(c.own.size() == a.own.size() and c.worn == a.worn and c.level("weapon3") == 0, "back from 0.17 no item is missing")
+	for v: Dictionary in [{"own": ["weapon3"], "gone": ["weapon3", "helmet1", 5], "plus": {"weapon3": 99, "boots1": 4, "x": 1}}, {"own": ["weapon3", "weapon2"], "worn": {"weapon": "weapon2"}, "gone": ["weapon2"], "plus": []}, {"own": ["weapon3"], "gone": {"a": 1}, "plus": {"weapon3": NAN}}, {"own": ["weapon3"], "gone": 4, "plus": {"weapon3": "x"}}, {"own": ["weapon3"], "plus": {"weapon3": -4}}]:
+		b.from_dict(v); ok(b.gone.is_empty() and b.level("weapon3") in [0, Armory.TOP] and not b.plus.has("boots1") and b.raid_points(0) >= 0 and b.raid_points(0) <= 16, "damaged data: %s" % v); b.wear_best(); b.to_dict(); b.old_items()
+	g.reset(); ok(arm(g).plus.is_empty() and arm(g).gone.is_empty() and not arm(g).improving(), "a new character begins again")
+func arm_lacks(a: Armory, b: int) -> int:
+	var out := 0; for x: Dictionary in Armory.all: if not a.owned(x.id): out += int(x.needs.get("boss%d" % b, 0))
+	return maxi(0, out - a.count("boss%d" % b))
+
+
 func _saves() -> void:
 	var g := fresh(14); var a := arm(g); a.shifts(300); for i in 40: a.raided({n = i % 12, roll = i, drops = []})
 	for id: String in ["weapon1", "weapon4", "ring_raid4", "ring_town5", "boots2"]: a._gain(id)
@@ -106,7 +155,7 @@ func _figure() -> void:
 	var g := fresh(5); var a := arm(g); ok(a.gear().values().all(func(t: int) -> bool: return t == 0) and a.gear().size() == 6, "nothing to begin with"); a._gain("armor3"); a._gain("helmet7"); a._gain("ring_town8"); var w := a.gear(); ok(w.armor == 3 and w.helmet == 7 and w.ring == 8 and w.boots == 0, "the tier of each place"); ok(g.members()[0].look.gear == w, "on your own figure")
 	a.show_helmet(false); ok(a.gear().helmet == 0 and a.worn_id("helmet") == "helmet7" and a.raid_points(1) >= 25, "a hidden helmet still counts"); var b := arm(fresh()); b.from_dict(json(a.to_dict())); ok(not b.helmet and b.gear() == a.gear(), "and stays hidden after loading")
 	for v: Variant in [null, 3, "x", {}, []]: b.from_dict({"helmet": v}); ok(b.helmet, "shown, whatever a save says"); b.show_helmet(false); b.reset(); ok(b.helmet, "and for a new character")
-	var guild: Guild = g.feature("guild"); ok(not JSON.stringify(guild.profile()).contains("gear"), "the clan is not told"); guild.create("Wolves", 1, 1); ok(not JSON.stringify(guild.state().to_dict()).contains("\"gear\""), "nor does it keep it")
+	var guild: Guild = g.feature("guild"); ok(not JSON.stringify(guild.profile()).contains("gear"), "the guild is not told"); guild.create("Wolves", 1, 1); ok(not JSON.stringify(guild.state().to_dict()).contains("\"gear\""), "nor does it keep it")
 	var other := {name = "R", role = 2, look = {skin = 1, hair = "x", hat = 2, gear = {weapon = 99}, wings = [1]}}; guild.state()._add("p1", other, 0.0); ok(not g.members()[1].look.has("gear") and not GuildBits.person(other).look.has("gear") and g.members()[0].look.has("gear"), "others look as they always did")
 	for l: Dictionary in [{}, {gear = null}, {gear = 5}, {gear = {}}, {gear = {weapon = 99, armor = -4}}]: var t := Outfit.tier(l, "weapon"); ok(t >= 0 and t <= 8 and Outfit.tier(l, "armor") == 0, "no tier that does not exist")
 	for r in 3:        # every item can be drawn on everybody, and changes at once

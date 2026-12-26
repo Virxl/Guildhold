@@ -134,6 +134,7 @@ class Tile extends Control:
 			"beat": return "boss:%d" % e.n
 			"item", "mat": return "gear:" + e.id
 			"quest", "chest": return "find:" + e.id
+			"fest": return "find:fest_" + e.id
 			"open": return "s%d" % e.n
 			"hall": return str(GuildState.data.buildings[e.n].pic)
 		return e.kind

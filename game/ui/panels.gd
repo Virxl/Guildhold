@@ -44,7 +44,7 @@ func open(k: String, arg: Variant = null) -> void:
 		"class": ClassPage.build(game, self)
 		"credits": _credits()
 		"rebuild": var p := PrestigePage.new(); body.add_child(p); p.setup(game, self)
-		"away": _away(arg)
+		"away": AwayPage.build(game, self, arg)
 		"lit": _lit(arg)
 	for f in game.features: f.panel(k, body, self)
 	if left.has(k): _return(body, left[k])
@@ -135,26 +135,6 @@ func _company() -> void:
 
 # ---- moments
 
-## Your town, everything that happened while you were away, and one button that collects it and leads on.
-## a: {hours, supplies}. What waits is read from the game.
-func _away(a: Dictionary) -> void:
-	var w: Dictionary = Hud.words.away; var raid: Raid = game.feature("raid"); var guild: Guild = game.feature("guild"); var goals: Goals = game.feature("goals"); custom_minimum_size.x = 580 if not Phone.on else 700; body.add_theme_constant_override("separation", 0); var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Pal.DEEP, 2, Pal.LINE, 1, 1)); frame.add_child(PageBits.Homecoming.new(game, Vector2(530, 140) if not Phone.on else Vector2(662, 90))); body.add_child(frame); body.add_child(Kit.gap(0, 12))
-	body.add_child(PageBits.centred(Kit.text(game.content.ui.away_title, 32, Pal.CREAM, "serif"))); body.add_child(PageBits.centred(Kit.text(w.sub % Perks.about(a.hours * 3600.0), 15, Pal.MUTED))); body.add_child(Kit.gap(0, 12)); var list: Container = Kit.col(6); if Phone.on: list = GridContainer.new(); list.columns = 2; for k in ["h_separation", "v_separation"]: list.add_theme_constant_override(k, 6)
-	body.add_child(list); var some := false
-	var sum := _line(list, "cash", w.gold, "+" + Kit.cash(a.supplies), true); var n := int(game.rules.charges);
-	if n > 0 and game.quests_open(): some = true; _line(list, "jobs", w.quest if n == 1 else w.quests % n, "+" + Kit.cash(game.rules.rate() * Rules.JOB_PAYS * game.rules.shift_factor * n))
-	n = goals.ready().size(); if n > 0: some = true; _line(list, "upgrades", w.goal if n == 1 else w.goals % n, "+" + goals.reward_text(goals.all_pay()).trim_prefix("+").get_slice(", ", 0))
-	var chests := guild.waiting.filter(func(m: Dictionary) -> bool: return m.kind == "chest"); var tasks := guild.waiting.filter(func(m: Dictionary) -> bool: return m.kind != "chest")
-	if not chests.is_empty(): some = true; _line(list, "bags", w.chest, "+" + Kit.cash(chests.reduce(func(x: float, m: Dictionary) -> float: return x + guild.goal_gold(m.minutes), 0.0)))
-	n = tasks.size(); if n > 0: some = true; _line(list, "gang", w.guild_one if n == 1 else w.guild % n, "+" + Kit.cash(tasks.reduce(func(x: float, m: Dictionary) -> float: return x + guild.goal_gold(m.minutes), 0.0)))
-	n = raid.hits(); if raid.ready(): _line(list, "e:sword", w.hit if n == 1 else w.hits % n, w.on % game.week_info(raid.target()).tower)
-	body.add_child(Kit.gap(0, 14)); var on := raid.ready() or raid.due(); var b := Kit.button((w.collect_raid if on else w.collect) if some else w.raid if on else w.prestige if game.can_prestige() else w.next, "go", 17); b.name = "Return"; b.custom_minimum_size.y = 46; b.pressed.connect(func() -> void: shut(); wants.emit("return", null)); body.add_child(b)
-	if not game.settings.motion: return
-	sum.custom_minimum_size.x = sum.get_minimum_size().x; sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sum.text = "+" + Kit.cash(0.0); var t := sum.create_tween(); t.tween_interval(0.3); t.tween_method(func(x: float) -> void: sum.text = "+" + Kit.cash(x), 0.0, float(a.supplies), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); t.tween_callback(func() -> void: wants.emit("sound", "coin"))
-func _line(list: Control, glyph: String, what: String, pays: String, large := false) -> Label:
-	var h := Kit.row(12); h.add_child(PageBits.Medal.new(glyph, 32.0)); var l := Kit.text(what, 16); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); h.add_child(Kit.push()); var p := Kit.text(pays, 22 if large else 16, Pal.EMBER if pays.begins_with("+") else Pal.MUTED, "bold"); p.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(p); var one := PageBits.box(h, 14, 5); list.add_child(one); one.size_flags_horizontal = SIZE_EXPAND_FILL; return p
-
-
 ## How the raid went.
 func _lit(e: Dictionary) -> void:
 	body.add_child(RaidCard.new(e, self)); var b := Kit.button(GuildState.data.raid.next, "go", 17); b.custom_minimum_size.y = 46; b.pressed.connect(shut); body.add_child(b)
@@ -207,8 +187,8 @@ func _set_game(a: Control, b: Control, w: Dictionary) -> void:
 	if link is OnlineGuild and OnlineGuild.address != "":
 		var on := Kit.text("", 15); v.add_child(on); var put := func() -> void: GuildBits.say(on, w.linked if link.online() else str(GuildState.data.why.get((link as OnlineGuild).why, w.unlinked))); on.add_theme_color_override("font_color", Pal.GOOD if link.online() else GuildBits.BAD)
 		put.call(); live.append(put)
-	if not Updater.steam and not Phone.on:        # Steam and phones keep their own copy up to date
-		_yes(v, Hud.words.update.auto, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var tell := func() -> void: GuildBits.say(up, _update_line())
+	if not Updater.steam:        # Steam keeps its own copy up to date
+		_yes(v, Hud.words.update.auto if not Phone.on else Hud.words.update.tell, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var get_ := Kit.button(Hud.words.update["get"], "go", 14); get_.custom_minimum_size.y = Phone.tall(38.0); get_.size_flags_horizontal = SIZE_SHRINK_BEGIN; get_.visible = false; get_.pressed.connect(func() -> void: if Updater.one: OS.shell_open(Updater.one.page())); v.add_child(get_); var tell := func() -> void: GuildBits.say(up, _update_line()); up.visible = up.text != ""; get_.visible = Updater.one != null and Updater.one.state == Updater.STUCK
 		tell.call(); live.append(tell)
 	if not OS.is_debug_build(): return
 	var grid := GridContainer.new(); grid.columns = 2; _group(b, w.tools).add_child(grid)
@@ -222,7 +202,7 @@ func _side(row: Control) -> VBoxContainer: var v := Kit.col(14); v.size_flags_ho
 func _update_line() -> String:
 	var u: Dictionary = Hud.words.update; var o := Updater.one; if not game.settings.updates: return u.off
 	if o == null or o.state == Updater.OFF: return ""
-	return [u.off, u.looking, u.newest, u.getting % o.version, u.ready % o.version, u.can_not % o.version, u.failed][o.state]
+	return [u.off, u.looking, u.newest, u.getting % o.version, u.ready % o.version, (u.is_out if Updater.tells else u.can_not) % o.version, u.failed][o.state]
 func _do_it(word: String, what: String, arg: Variant) -> Button: var b := Kit.button(word, "soft", 14); b.custom_minimum_size.y = Phone.tall(38.0); b.pressed.connect(func() -> void: wants.emit(what, arg)); return b
 func _group(col: Control, name_: String) -> VBoxContainer: var v := Kit.col(10); v.add_child(Kit.text(name_, 19, Pal.CREAM, "serif")); col.add_child(PageBits.box(v, 18, 14 if not Phone.on else 10)); return v
 func _yes(box: Control, name_: String, key: String) -> void: _pick(box, name_, ["Off", "On"], int(game.settings[key]), key, [false, true])

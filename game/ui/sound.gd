@@ -67,7 +67,7 @@ func part() -> String:
 ## Picks a piece for the time of day, never the same twice running if there is another, and has it read in the background.
 func _play(k := "") -> void:
 	if k == "":
-		part_ = part(); var from: Array = PIECES.keys() if part_ == "any" else WHEN[part_].duplicate()
+		part_ = part(); var from: Array = PIECES.keys().map(func(x: Variant) -> String: return str(x)) if part_ == "any" else WHEN[part_].duplicate()
 		if from.size() > 1: from.erase(piece)
 		k = from[randi() % from.size()]
 	piece = k; playing = true; wanted = k; rest = INF; var path := "res://sounds/%s.wav" % k; if not asked.has(path): asked[path] = true; ResourceLoader.load_threaded_request(path)

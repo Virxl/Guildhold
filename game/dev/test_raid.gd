@@ -20,7 +20,7 @@ func _init() -> void:
 	s_.raid.hp = 1000.0; s_.raid.most = 1000.0; s_.raid.damage = {"twin": 750.0}; s_.raid.hits = {"twin": 1}; s_.raid.hp = 1.0; g.skip += 600.0; g.visit(); var twin := raid.attack()
 	ok(twin.get("won", false) and twin.entry.part < 0.5, "a member with your name keeps their own damage: %s" % twin.entry.get("part", -1)); s_.act("twin", "leave", {}, g.now())
 	# training
-	r.bank = 1e4; raid.lv.assign([0, 0, 0]); var had := raid.have(0); ok(raid.train(0, 3) and raid.have(0) > had and raid.buy_count(0) >= 3, "trained"); r.bank = 1e30; ok(raid.have(0, raid.buy_count(0)) >= had + raid.to_bonus(0) - 3 and raid.buy_count(0) <= 27, "one press goes to the next bonus")
+	r.bank = 1e4; raid.lv.assign([0, 0, 0]); var had := raid.have(0); ok(raid.train(0) and raid.have(0) > had and raid.buy_count(0) >= 5, "trained"); r.bank = 1e30; ok(raid.have(0, raid.buy_count(0)) >= had + raid.to_bonus(0) - 5 and raid.buy_count(0) <= 5, "one press goes to the next bonus")
 	var odd := []; for l in range(0, 90, 3):
 		raid.lv[0] = l; var goal := raid.have(0) + raid.to_bonus(0); var n_ := raid.buy_count(0); if raid.have(0, n_) < goal or (n_ > Raid.PACK and raid.have(0, n_ - Raid.PACK) >= goal): odd.append(l)
 	ok(odd.is_empty(), "and never buys more than that takes: %s" % [odd]); raid.lv[0] = 3
@@ -36,7 +36,7 @@ func _init() -> void:
 	al.state().goals[0] = {kind = "goal", need = 2, by = {}, done = 0.0, at = al.now(), bonus = "income"}; al._tell(); ok(GuildState.total(al.state().goals[0].by) == 1, "one goal is one: %s" % al.state().goals[0])
 	a_.rules.lv[0] = 30; a_.rules.bank = 0.0; a_.boosts(); al._measure(); ok(al._pace.upgrade >= 1 and al._pace.upgrade <= 40, "what you can buy in 45 minutes: %d" % al._pace.upgrade); a_.last_touch = a_.last_seen - 1000.0; ok(al.profile().idle, "a game left open is not play")
 	al.waiting.append({kind = "quest", minutes = 12.0, at = 0.0}); ag.look(); a_.rules.life = Rules.RANK_GOLD[0]; var was_ := a_.rules.life; ok(a_.prestige() and al.waiting.is_empty() and a_.rules.life > was_, "a prestige pays what waits first"); ok(al.income() < al.best_income() and ar.gold(1.0) >= al.best_income() * 60.0, "small prices and rewards afterwards, but a raid is worth the same: %s %s %s %s" % [al.income(), al.best_income(), ar.gold(1.0), a_.rules.rate()])
-	a_.path = "user://test_left.json"; a_.road = [{n = 0, star = 1, cash = 1.0, bags = 0, at = 0.0, first = true, part = 1.0, drops = []}]; al.act("leave"); ok(not al.has(), "the last one can leave"); a_.save(); var b_ := Game.new(data); b_.path = a_.path; b_.start(); ok(b_.road.size() == 1 and not b_.feature("guild").has(), "and no clan of your own comes back")
+	a_.path = "user://test_left.json"; a_.road = [{n = 0, star = 1, cash = 1.0, bags = 0, at = 0.0, first = true, part = 1.0, drops = []}]; al.act("leave"); ok(not al.has(), "the last one can leave"); a_.save(); var b_ := Game.new(data); b_.path = a_.path; b_.start(); ok(b_.road.size() == 1 and not b_.feature("guild").has(), "and no guild of your own comes back")
 	# training never costs more than it did, and rises more slowly after a while
 	for i in 80: ok(Raid._price(i) <= Raid.COST0 * pow(2.2, mini(i, 4)) * pow(4.6, maxi(0, i - 4)) * 1.000001 and Raid._price(i + 1) > Raid._price(i), "training %d" % i)
 	# goals of the guild are paid when you collect them
@@ -51,7 +51,11 @@ func _init() -> void:
 		print("  %s: guild %s, level %d, renown %d, hall %s, bosses open %d, rate %s, trained %s" % [f, os.name if os else "-", os.level() if os else 0, os.renown if os else 0, os.lv if os else [], range(12).filter(func(q: int) -> bool: return os.unlocked(q)).size() if os else 0, Game.fmt(o.rules.rate()), o.feature("raid").lv])
 		var o2 := again(o); ok(is_equal_approx(o2.rules.rate(), o.rules.rate()) and o2.feature("goals").income() == o.feature("goals").income(), "%s: the same when saved again" % f)
 	for at: int in [0, 7, 40, 200, 3000]:        # the kept sums are what adding one after the other gives
-		var q: Raid = Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))).feature("raid"); q.paid[1] = at; for pts: int in [300, 3, 1, 30, 3000]:
-			var sum := 0.0; for w in ceili(pts / 3.0): sum = Rules._add(sum, Raid._price(at + w))
+		var q: Raid = Game.new(JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))).feature("raid"); q.paid[1] = at; for pts: int in [300, 5, 1, 30, 3000]:
+			var sum := 0.0; for w in ceili(pts / 5.0) * 5: sum = Rules._add(sum, Raid._price((at + w) / 3) / 3.0)
 			ok(is_equal_approx(q.cost(1, pts), minf(sum, Rules.MAX_VALUE)), "%d points from %d: %s, %s" % [pts, at, q.cost(1, pts), sum])
+	# every purchase is felt, nobody is weaker than before, and a save goes to 0.16 and back
+	for x in range(20, 900, 7): ok(GuildState.gear_worth(x) >= x * pow(1.25, x / 25) * 0.999999 and GuildState.gear_worth(x) <= x * pow(1.25, x / 25.0) * 1.000001 and GuildState.gear_worth(x + 5) > GuildState.gear_worth(x) * 1.045, "strength %d" % x)
+	raid.reset(); raid.lv.assign([40, 9, 0]); raid.paid.assign([31, 5, 0]); var kept: Dictionary = JSON.parse_string(JSON.stringify(raid.to_dict())); raid.reset(); raid.from_dict(kept); ok(Array(raid.paid) == [31, 5, 0] and Array(raid.lv) == [40, 9, 0], "kept"); ok(kept.paid[0] == 11.0 and kept.paid[1] == 2.0, "0.16 asks no less for the next"); kept.erase("points"); raid.from_dict(kept); ok(Array(raid.paid) == [33, 6, 0], "and back from it")
+	raid.from_dict({"lv": [30, 0, 0], "paid": [10, 0, 0]}); ok(is_equal_approx(raid.cost(0), (Raid._price(10) * 3.0 + Raid._price(11) * 2.0) / 3.0), "points cost what they did")
 	print("RESULT %d checks, %d failed" % [n, bad]); quit()

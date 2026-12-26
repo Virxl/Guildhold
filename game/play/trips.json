@@ -1,0 +1,30 @@
+{
+	"about": "Expeditions of the pets. times: seconds, what comes back (units of the material of the place), minutes of income in gold, and the chance of a rare find. good and other: what one pet adds, in percent; up to most pets go together. slots: how many different bosses have to be beaten for each expedition at the same time. sure: after so many seconds in one place without a rare find it comes for certain. places: lair is the picture (ui/lair.gd), opens needs so many businesses or bosses, good are the pets that do well there, share scales the material. The first rare find in a place is its map, map percent more from then on; after that it is a chest with so many minutes of income. No material of bosses: that would finish the best equipment weeks earlier.",
+	"times": [
+		{"name": "30 min", "seconds": 1800, "units": 0.8, "minutes": 0.6, "rare": 0.01},
+		{"name": "2 h", "seconds": 7200, "units": 1.5, "minutes": 2, "rare": 0.04},
+		{"name": "4 h", "seconds": 14400, "units": 2.2, "minutes": 3.5, "rare": 0.08},
+		{"name": "8 h", "seconds": 28800, "units": 3.3, "minutes": 6, "rare": 0.15}
+	],
+	"most": 3, "good": 30, "other": 10, "map": 50, "sure": 259200, "chest": 30,
+	"slots": [0, 4, 8],
+	"places": [
+		{"id": "camp", "name": "Goblin camp", "lair": 0, "mat": "leather", "share": 1.2, "good": ["dog", "hen", "boar"]},
+		{"id": "cave", "name": "Old cave", "lair": 1, "mat": "iron", "share": 1.1, "opens": {"open": 10}, "good": ["cat", "goat", "spider"]},
+		{"id": "village", "name": "Burned village", "lair": 5, "mat": "steel", "share": 1.0, "opens": {"boss": 2}, "good": ["dog", "fox", "wolf"]},
+		{"id": "river", "name": "River valley", "lair": 2, "mat": "gem", "share": 0.6, "opens": {"boss": 3}, "good": ["cat", "raven", "serpent"]},
+		{"id": "gorge", "name": "Mountain pass", "lair": 3, "mat": "silver", "share": 1.0, "opens": {"open": 14}, "good": ["goat", "owl", "wolf"]},
+		{"id": "cavern", "name": "Crystal cavern", "lair": 7, "mat": "mithril", "share": 1.0, "opens": {"open": 16}, "good": ["owl", "spider", "dragon"]}
+	],
+	"needs": {"open": "Open %d businesses", "boss": "Beat %d different bosses"},
+	"ui": {
+		"pets": "Your pets", "tab": "Expeditions", "help": "Pets bring materials and gold, also while the game is closed. They wait until you collect.",
+		"slots": ["First expedition", "Second expedition", "Third expedition"], "of": "%d / %d",
+		"free": "Ready to go", "choose": "Choose a place below", "again": "Send again: %s, %s", "collect": "Collect", "left": "%s left", "got": "Collected: %s",
+		"brings": "%d %s", "gem": "1 Gem", "gold": "%s gold", "rare_map": "Rare find, about 1 in %d: a map of the place, for %d%% more here.", "rare": "Rare find, about 1 in %d: a chest with %s gold.", "map": "a map of the place", "chest": "Chest with %s gold", "has_map": "Map found: +%d%%",
+		"note": "%s: +%d%% each here. Any other pet: +%d%%.", "with": "%s walks with you. It will not follow you until it is back.", "none": "Choose at least one pet.", "full": "Up to %d pets go together.", "away": "Away", "nobody": "All your pets are away.",
+		"send": "Send for %s", "busy": "All expeditions are out", "back": "Back", "on_way": "On an expedition",
+		"opened": "Pets can go on expeditions", "opened_line": "They bring materials while you do other things. Look at Goals, Pets.", "done": "Back from: %s", "found": "Rare find: %s", "found_map": "Map of the %s", "found_line": "Expeditions there bring %d%% more from now on", "found_more": "Your pets brought it back",
+		"slot": "%s is open", "slot_line": "You can send pets to two places at the same time", "slot_line3": "You can send pets to three places at the same time", "place": "New place for expeditions: %s", "place_line": "It brings %s"
+	}
+}

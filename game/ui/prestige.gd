@@ -66,6 +66,7 @@ func refresh() -> void:
 		if game.rules.begun_again() and Phone.on: var h := Kit.row(8); foot.add_child(h); foot.move_child(h, 0); b.reparent(h); b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(p)        # beside it, to save a line
 		elif p: foot.add_child(p)
 	else:
+		var owed := (game.feature("guild") as Guild).waits(); if owed > 0.0: foot.add_child(PageBits.centred(Kit.wrap(words.sure_guild % [Kit.cash(owed), Kit.cash(game.rules.start_supplies())], 15, Pal.MUTED)))
 		foot.add_child(PageBits.centred(Kit.wrap(words.sure, 16, Pal.CREAM))); var h := Kit.row(12); foot.add_child(h); var no := Kit.button(words.no, "soft", 17); no.pressed.connect(func() -> void: asks = false; refresh()); var yes := Kit.button(words.yes, "go", 18); yes.pressed.connect(func() -> void: panels.wants.emit("rebuild", 0))
 		for b: Button in [no, yes]: b.custom_minimum_size.y = 54 if not Phone.on else 48; b.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b)
 		yes.size_flags_stretch_ratio = 1.6

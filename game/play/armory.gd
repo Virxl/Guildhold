@@ -1,15 +1,18 @@
 class_name Armory extends Feature
 ## What you wear: six places, eight tiers. You craft it from materials and gold; the best rings and amulets drop whole from bosses.
 ## Quests bring common materials, and each boss has a material of its own. Every item exists once, and nothing you own is ever lost, not even by a prestige.
+## What you own can be improved from +1 to +10 with materials and gold. That never fails. The next item of the same kind starts with a part of it. Old items can be melted.
 ## All numbers and words are in armory.json. The page is ui/gear_page.gd, the pictures are ui/gear_icon.gd.
 
 signal got(id: String)                   # you own a new item, or have a material for the first time
+signal improved(id: String)              # it has one step more
 signal gathered(finds: Dictionary)       # what quests have just brought: {material: how many}
 
 const MOST := 1000000000
 const RAID := "raid"                     # rings and amulets come in two kinds: strength for raids, or gold from the town
 const TOWN := "town"
 const SET := "set"                       # everything else
+const TOP := 10                          # an item can be improved this often
 const BONUS: Array[String] = ["income", "quests", "clicks"]
 
 static var data: Dictionary = Phone.read("res://play/armory.json")
@@ -20,7 +23,9 @@ static var mats: Dictionary = _by_id(data.materials)
 static var all: Array = _make()          # every item there is, place by place and tier by tier
 static var by_id: Dictionary = _by_id(all)
 
-var own := {}                            # id: true
+var own := {}                            # id: true. What was melted stays in here: the log, the achievements and a game from before 0.18 go by it
+var gone := {}                           # id: true, what was melted
+var plus := {}                           # id: how often it was improved, 1 to TOP
 var worn := {}                           # place: id
 var have := {}                           # material: how many
 var found := {}                          # material: true, once you have had one
@@ -44,7 +49,7 @@ static func _make() -> Array:
 		for i in data.tiers.size():
 			var t: Dictionary = data.tiers[i]; var boss := int(t.boss[int(l.side)]) if t.has("boss") else -1; var drops: bool = t.has("drop") and l.kind != SET; var needs := {}
 			if not drops: for q: Array in [[t.main, l.main[i]], [t.second, l.second[i]], ["gem", l.gems[i] if l.has("gems") else 0], ["boss%d" % boss, l.boss[i]]]: if int(q[1]) > 0: needs[q[0]] = int(q[1])
-			var x := {id = "%s%d" % [l.id, i + 1], name = l.names.get(str(i + 1), str(l.name) % (t.other if t.has("other") and int(l.side) == 1 else t.name)), slot = l.slot, tier = i + 1, kind = l.kind, boss = boss if drops else -1, needs = needs, points = (l.points[i] as Array).map(func(p: float) -> int: return int(p)) if l.has("points") else [0, 0, 0], minutes = 0.0 if drops else float(t.minutes) * float(data.slots[places.find(l.slot)].price)}
+			var x := {id = "%s%d" % [l.id, i + 1], name = l.names.get(str(i + 1), str(l.name) % (t.other if t.has("other") and int(l.side) == 1 else t.name)), slot = l.slot, tier = i + 1, kind = l.kind, boss = boss if drops else -1, needs = needs, from = boss if boss >= 0 else int(data.tiers[2].boss[int(l.side)]), mine = float(t.minutes) * float(data.slots[places.find(l.slot)].price), points = (l.points[i] as Array).map(func(p: float) -> int: return int(p)) if l.has("points") else [0, 0, 0], minutes = 0.0 if drops else float(t.minutes) * float(data.slots[places.find(l.slot)].price)}
 			for b in BONUS: x[b] = int(l[b][i]) if l.has(b) else 0
 			out.append(x)
 	return out
@@ -65,17 +70,19 @@ static func in_place(slot: String, kind := "") -> Array: return all.filter(func(
 func id() -> String: return "armory"
 func _init() -> void: rng.randomize()
 func reset() -> void:
-	own.clear(); worn.clear(); have.clear(); found.clear(); far = 0; wins.resize(bosses()); wins.fill(0); dry.resize(bosses()); dry.fill(0); helmet = true
+	own.clear(); gone.clear(); plus.clear(); worn.clear(); have.clear(); found.clear(); far = 0; wins.resize(bosses()); wins.fill(0); dry.resize(bosses()); dry.fill(0); helmet = true
 	for s: String in places: worn[s] = ""
 	for m: String in mats: have[m] = 0
 	_add_up()
-func to_dict() -> Dictionary: return {own = own.keys(), worn = worn, have = have, found = found.keys(), wins = wins, dry = dry, far = far, helmet = helmet}
+func to_dict() -> Dictionary: return {own = own.keys(), gone = gone.keys(), plus = plus, worn = worn, have = have, found = found.keys(), wins = wins, dry = dry, far = far, helmet = helmet}
 func from_dict(d: Dictionary) -> void:
 	reset(); far = clampi(int(Game._n(d, "far", 0.0)), 0, Rules.STATIONS - 1)
 	if d.get("own") is Array: for x: Variant in d.own: if x is String and by_id.has(x): own[x] = true
 	if d.get("found") is Array: for x: Variant in d.found: if x is String and mats.has(x): found[x] = true
 	if d.get("have") is Dictionary: for m: String in mats: have[m] = int(clampf(Game._n(d.have, m, 0.0), 0.0, float(MOST))); if have[m] > 0: found[m] = true
 	if d.get("worn") is Dictionary: for s: String in places: var x: Variant = d.worn.get(s); if x is String and own.has(x) and by_id[x].slot == s: worn[s] = x
+	if d.get("plus") is Dictionary: for x: String in own: var n := clampi(int(Game._n(d.plus, x, 0.0)), 0, TOP); if n > 0: plus[x] = n
+	if d.get("gone") is Array: for x: Variant in d.gone: if x is String and own.has(x) and worn[by_id[x].slot] != x and _outdone(x): gone[x] = true
 	for q: Array in [["wins", wins], ["dry", dry]]: if d.get(q[0]) is Array: for i in mini(bosses(), d[q[0]].size()): q[1][i] = int(clampf(Raid._num(d[q[0]][i]), 0.0, float(MOST)))
 	helmet = d.helmet if d.get("helmet") is bool else true; _reach(); _add_up()
 
@@ -99,23 +106,23 @@ func _add_up() -> void:
 	_points = [0, 0, 0]; for b in BONUS: _bonus[b] = 1.0
 	for s: String in places:
 		if worn[s] == "": continue
-		var x: Dictionary = by_id[worn[s]]; for i in 3: _points[i] += int(x.points[i])
+		var x := as_worn(worn[s]); for i in 3: _points[i] += int(x.points[i])
 		for b in BONUS: _bonus[b] += int(x[b]) / 100.0
 
 
 # ---- wearing
 
 func wear(id_: String) -> bool:
-	if not own.has(id_) or worn[by_id[id_].slot] == id_: return false
+	if not own.has(id_) or gone.has(id_) or worn[by_id[id_].slot] == id_: return false
 	worn[by_id[id_].slot] = id_; _add_up(); game.boosts(); Outfit.tell(gear()); return true
-## Whether it would replace what you wear without a doubt: the place is empty, or it is the same kind and a higher tier.
-func better(id_: String) -> bool: var x: Dictionary = by_id[id_]; var w: String = worn[x.slot]; return w == "" or (by_id[w].kind == x.kind and by_id[w].tier < x.tier)
+## Whether it would replace what you wear without a doubt: the place is empty, or it is the same kind and gives more.
+func better(id_: String) -> bool: var x: Dictionary = by_id[id_]; var w: String = worn[x.slot]; return w == "" or (by_id[w].kind == x.kind and _worth(by_id[w], level(w)) < _worth(x, level(id_) if own.has(id_) else starts(id_)))
 ## The best you own for each place. kind says what the ring and the amulet are for; without one of that kind the other has to do.
 func best(kind: String) -> Dictionary:
 	var out := {}
 	for s: String in places:
 		out[s] = ""; var top := -1
-		for x: Dictionary in in_place(s): if own.has(x.id): var v: int = x.tier + (100 if x.kind == kind else 0); if v > top: top = v; out[s] = x.id
+		for x: Dictionary in in_place(s): if own.has(x.id) and not gone.has(x.id): var v := _worth(x, level(x.id)) + (100000 if x.kind == kind else 0); if v > top: top = v; out[s] = x.id
 	return out
 func is_best(kind: String) -> bool: return best(kind) == worn
 func wear_best(kind := RAID) -> bool:
@@ -129,7 +136,7 @@ func gear() -> Dictionary:
 func show_helmet(on: bool) -> void: helmet = on; Outfit.tell(gear())
 ## What changes if you wear it now: {points = [attack, magic, defense], income, quests, clicks}, each more or less than with what you wear.
 func change(id_: String) -> Dictionary:
-	var x: Dictionary = by_id[id_]; var w: String = worn[x.slot]; var y: Dictionary = by_id.get(w, {}); var out := {points = [0, 0, 0]}
+	var x := as_worn(id_); var w: String = worn[x.slot]; var y: Dictionary = as_worn(w) if w != "" else {}; var out := {points = [0, 0, 0]}
 	for i in 3: out.points[i] = int(x.points[i]) - (int(y.points[i]) if w != "" else 0)
 	for b in BONUS: out[b] = int(x[b]) - (int(y[b]) if w != "" else 0)
 	return out
@@ -139,7 +146,8 @@ func change(id_: String) -> Dictionary:
 
 func crafted(id_: String) -> bool: return not by_id[id_].needs.is_empty()
 ## Minutes of your best income, so that a price always means something.
-func price(id_: String) -> float: return maxf(float(num.least_price), Rules._mul(float(by_id[id_].minutes) * 60.0, (game.feature("guild") as Guild).income()))
+func price(id_: String) -> float: return _gold(float(by_id[id_].minutes))
+func _gold(minutes: float) -> float: return maxf(float(num.least_price), Rules._mul(minutes * 60.0, (game.feature("guild") as Guild).income()))
 func has_materials(id_: String) -> bool: return missing(id_).is_empty()
 ## The materials there are not enough of yet.
 func missing(id_: String) -> Array: var n: Dictionary = by_id[id_].needs; return n.keys().filter(func(m: String) -> bool: return count(m) < int(n[m]))
@@ -150,7 +158,8 @@ func craft(id_: String) -> bool:
 	_gain(id_); return true
 func _gain(id_: String) -> void:
 	if own.has(id_): return
-	var put_on := better(id_); own[id_] = true; if put_on: wear(id_)
+	var put_on := better(id_); var n := starts(id_); own[id_] = true; if n > 0: plus[id_] = n
+	if put_on: wear(id_)
 	got.emit(id_)
 func _add(m: String, n: int) -> void:
 	have[m] = mini(MOST, count(m) + n); if not found.has(m): found[m] = true; got.emit(m)
@@ -158,7 +167,70 @@ func _add(m: String, n: int) -> void:
 func give(m: String, n: int) -> void: if mats.has(m) and n > 0: _add(m, n)
 ## Something you can craft now that is better than what you wear.
 func upgrade_in(slot: String) -> bool: return in_place(slot).any(func(x: Dictionary) -> bool: return not own.has(x.id) and better(x.id) and can_craft(x.id))
-func mark(where: String) -> bool: return where == "gear" and places.any(upgrade_in)
+func mark(where: String) -> bool: return where == "gear" and (places.any(upgrade_in) or (plus.is_empty() and improving() and places.any(func(s: String) -> bool: return worn[s] != "" and can_improve(worn[s]))))        # improving is pointed out once, and then left to you
+
+
+# ---- improving: +1 to +10 for each item. It always works, and nothing ever goes down
+
+## It begins with the second boss.
+func improving() -> bool: return bosses_beaten() >= 2 or not plus.is_empty()
+var _beaten := [-1, 0]                   # so long was the list of raids, so many different bosses are in it
+func bosses_beaten() -> int:
+	if _beaten[0] != game.road.size():
+		var seen := {}; for e: Dictionary in game.road: seen[int(e.n) % bosses()] = true
+		_beaten = [game.road.size(), seen.size()]
+	return _beaten[1]
+func level(id_: String) -> int: return int(plus.get(id_, 0))
+## What an item gives after n steps. Each step adds a share of what it gives, and at least 1.
+static func at(x: Dictionary, n: int) -> Dictionary:
+	if n < 1: return x
+	var out := x.duplicate(); out.points = (x.points as Array).map(func(p: int) -> int: return p + n * step(p)); for b in BONUS: out[b] = int(x[b]) + n * step(int(x[b]))
+	return out
+static func step(v: int) -> int: return maxi(1, roundi(v * float(num.improve.share))) if v > 0 else 0
+## An item as it is, or as it would be right after you got it.
+func as_worn(id_: String) -> Dictionary: return at(by_id[id_], level(id_) if own.has(id_) else starts(id_))
+static func _worth(x: Dictionary, n: int) -> int: var y := at(x, n); return y.points[0] + y.points[1] + y.points[2] + y.income + y.quests + y.clicks
+## A new item begins with half the steps of the older one of its kind, or with as many as it takes to be clearly better: by half of what lies between the two without steps.
+func starts(id_: String) -> int:
+	var x: Dictionary = by_id[id_]; var out := 0
+	for y: String in plus:
+		var o: Dictionary = by_id[y]; if o.slot != x.slot or o.kind != x.kind or o.tier >= x.tier: continue
+		var n := ceili(plus[y] / 2.0); var gap := ceili((_worth(x, 0) - _worth(o, 0)) / 2.0); while n < TOP and _worth(x, n) < _worth(o, plus[y]) + gap: n += 1
+		out = maxi(out, n)
+	return out
+## What the next step takes: its own metal, leather, iron, steel or gems, and from the third step on something from a boss.
+func step_needs(id_: String) -> Dictionary:
+	var n := level(id_) + 1; if n > TOP: return {}
+	var x: Dictionary = by_id[id_]; var q: Dictionary = num.improve; var k := n * (float(q.jewelry) if x.kind != SET else float(data.slots[places.find(x.slot)].price)); var out := {data.tiers[int(x.tier) - 1].main: ceili(k * float(q.main))}
+	var m: String = q.second[n - 1]; out[m] = int(out.get(m, 0)) + ceili(k * float(q.gem if m == "gem" else q.more)); if n >= int(q.boss_from): out["boss%d" % x.from] = ceili(k * float(q.boss))
+	return out
+func step_price(id_: String) -> float: return _gold(float(by_id[id_].mine) * (level(id_) + 1) * float(num.improve.minutes))
+func step_missing(id_: String) -> Array: var n := step_needs(id_); return n.keys().filter(func(m: String) -> bool: return count(m) < int(n[m]))
+func can_improve(id_: String) -> bool: return improving() and own.has(id_) and not gone.has(id_) and level(id_) < TOP and step_missing(id_).is_empty() and step_price(id_) < Rules.MAX_VALUE and game.rules.bank >= step_price(id_)
+func improve(id_: String) -> bool:
+	if not can_improve(id_): return false
+	game.rules.bank -= step_price(id_); var n := step_needs(id_); for m: String in n: have[m] -= int(n[m])
+	plus[id_] = level(id_) + 1; _add_up(); game.boosts(); improved.emit(id_); return true
+
+
+# ---- melting
+
+## Whether you own a better one of the same kind.
+func _outdone(id_: String) -> bool: var x: Dictionary = by_id[id_]; return in_place(x.slot, x.kind).any(func(y: Dictionary) -> bool: return y.tier > x.tier and own.has(y.id) and _worth(y, level(y.id)) >= _worth(x, level(id_)))
+## What you no longer need: never what you wear, and nothing that is not in the collection log yet.
+func old_items() -> Array:
+	var log_: Feature = game.feature("collection"); return own.keys().filter(func(x: String) -> bool: return not gone.has(x) and worn[by_id[x].slot] != x and (log_ == null or log_.get("have").has("item:" + x)) and _outdone(x))
+## What melting these brings: the metal, leather and gems that were used to craft them. A ring or amulet from a boss brings the metal and gems of a crafted one.
+func melts(ids: Array) -> Dictionary:
+	var out := {}; var add := func(m: String, n: int) -> void: out[m] = int(out.get(m, 0)) + n
+	for x: String in ids:
+		for m: String in by_id[x].needs: if not mats[m].has("boss"): add.call(m, int(by_id[x].needs[m]))
+		if not crafted(x): add.call(data.tiers[int(by_id[x].tier) - 1].main, int(num.drop_melts)); add.call("gem", int(num.drop_gems))
+	return out
+func melt() -> Dictionary:
+	var ids := old_items(); var out := melts(ids); for x: String in ids: gone[x] = true
+	for m: String in out: _add(m, out[m])
+	return out
 
 
 # ---- where materials come from

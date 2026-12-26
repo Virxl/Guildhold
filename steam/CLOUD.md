@@ -22,7 +22,7 @@ Quota: 20 MB and 10 files is plenty. A save is well under 1 MB.
 
 **The backups have to be in the list.** The game loads the backup when a save is missing. If only `save_2.json` went away on the second PC after the character was deleted on the first, its old backup there would bring the character back.
 
-**With an account** (the game's own login) the characters are in `account_<login name>\` and the clan server carries them. Do not add that folder or `account.json`: it says which device is logged in.
+**With an account** (the game's own login) the characters are in `account_<login name>\` and the guild server carries them. Do not add that folder or `account.json`: it says which device is logged in.
 
 **Never add these:** `save.json.lock` (says that the game is open on this PC), `*.tmp`, `*.deleted`, `save_before_*.json` (old journeys kept in case of a mistake), `logs`, `shader_cache`, `update`. So do not use `*` or `save*`.
 
@@ -30,8 +30,8 @@ Quota: 20 MB and 10 files is plenty. A save is well under 1 MB.
 
 Checked by `game/dev/test_cloud.gd`, which carries the six files between two folders:
 
-- The character, the clan membership, the player id and the secret key to the clan server are all in the save, so the second PC is the same clan member.
-- A request the clan server had not answered keeps its number, and the server counts it once.
+- The character, the guild membership, the player id and the secret key to the guild server are all in the save, so the second PC is the same guild member.
+- A request the guild server had not answered keeps its number, and the server counts it once.
 - Achievements come along.
 - The lock is not carried, so it never blocks the second PC.
 - A clock that is behind on the second PC loses nothing.
@@ -41,11 +41,11 @@ Checked by `game/dev/test_cloud.gd`, which carries the six files between two fol
 ## Both PCs at the same time
 
 - The lock only works on one PC, so the game does open on both.
-- The clan server lets in the newer one and tells the other that it is connected elsewhere. So clan progress cannot be doubled.
+- The guild server lets in the newer one and tells the other that it is connected elsewhere. So guild progress cannot be doubled.
 - The town goes on in both. When both are closed Steam sees two different saves and asks which to keep. The other one is lost from the cloud. No code can merge them.
 - The same happens if the first PC was switched off before Steam had uploaded.
 
 ## Known limits
 
 - Window size, volume and the other settings are in the save, so they come along too. A window that is too large for the second screen is made smaller, and a screen that isn't there is replaced by the main one.
-- The secret key for the clan server is in the save, in plain text. With Steam Cloud it is also on Valve's servers, readable only by the player's account.
+- The secret key for the guild server is in the save, in plain text. With Steam Cloud it is also on Valve's servers, readable only by the player's account.

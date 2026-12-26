@@ -18,7 +18,7 @@ func kept() -> void:
 
 ## The income and the prices of the clan's hall end with the clan, also if somebody else has removed you.
 func bonus() -> void:
-	var g := fresh(); var gl: Guild = g.feature("guild"); var alone := g.rules.rate(); var price: float = g.rules.price(0); ok(gl.create("Iron Wolves", 1, 1), "a clan"); for k in GuildState.buildings(): gl.state().lv[k] = 5
+	var g := fresh(); var gl: Guild = g.feature("guild"); var alone := g.rules.rate(); var price: float = g.rules.price(0); ok(gl.create("Iron Wolves", 1, 1), "a guild"); for k in GuildState.buildings(): gl.state().lv[k] = 5
 	gl.state().renown = GuildState.renown_for(3); gl.state().income_until = gl.now() + 3000.0; gl.passed(1.0, true); ok(g.rules.rate() > alone * 1.2 and g.rules.price(0) < price, "it helps: %.2f, %.2f" % [g.rules.rate() / alone, g.rules.price(0) / price])
 	gl.link.kept = [{what = "goal", kind = "quest", minutes = 5.0, at = 1.0, coins = 1, mats = 0, n = 0, roll = 1, late = false}]; gl.link.guild = null; gl.passed(0.1, true); ok(absf(g.rules.rate() / alone - 1.0) < 1e-6 and absf(g.rules.price(0) / price - 1.0) < 1e-6 and gl.waiting.size() == 1, "removed, it is gone at once: %.3f, %.3f" % [g.rules.rate() / alone, g.rules.price(0) / price])
 

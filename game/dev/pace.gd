@@ -21,7 +21,7 @@ func _init() -> void:
 	while h < days * 24.0:
 		var gap: float = VISITS[who][i % VISITS[who].size()]; i += 1; pass_(g, gap * 3600.0); g.visit(); play(g, 720.0, 6.0 if days <= 21 else 12.0, false); h = t / 3600.0
 		if h >= next * 24.0: note_row(g, "day %d" % next); line += "\n  day %d: %s" % [next, say(g)]; next = int(h / 24.0) + (1 if next < 7 else 7)
-	print("clan tasks finished: %d, %.1f a day, chests opened %d times" % [tasks_, tasks_ / maxf(1.0, days), chests_])
+	print("guild tasks finished: %d, %.1f a day, chests opened %d times" % [tasks_, tasks_ / maxf(1.0, days), chests_])
 	if g.feature("hall"): print("hall levels ", g.feature("guild").state().lv, gear_)
 	print(who, " visits a day:", raids, ranks, line); table(g); goals_say(g); quit()
 func pass_(g: Game, dt: float) -> void: t += dt; g.skip += dt; g.advance(g.now())
@@ -113,7 +113,7 @@ func raids_(g: Game) -> void:
 				if raid.hits() < 1: return
 				var n := raid.target(); var d := raid.damage(); var most: float = raid.state().raid.most; hits_ += 1; var out := raid.attack()
 				if out.get("won", false):
-					count += 1; raids += "%s %d %s at %s (%s, the fight %s, %d supplies paid, %d hits, %.1f hits' worth, clan %d)" % ["\n " if count % 3 == 1 else " ·", n + 1, "new" if g.road[-1].first else "again", Game.span(t), Game.span(t - raid_at), Game.span(t - fight_at), given_, hits_, most / d, gl.state().level()]
+					count += 1; raids += "%s %d %s at %s (%s, the fight %s, %d supplies paid, %d hits, %.1f hits' worth, guild %d)" % ["\n " if count % 3 == 1 else " ·", n + 1, "new" if g.road[-1].first else "again", Game.span(t), Game.span(t - raid_at), Game.span(t - fight_at), given_, hits_, most / d, gl.state().level()]
 					for i_ in 6: raid.grab(g.road[-1])
 ## The crowbar or lucky clicks, when they pay for themselves sooner than the best business does, or cost next to nothing.
 func tool(g: Game, k: int) -> bool:

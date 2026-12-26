@@ -1,6 +1,7 @@
 #!/bin/bash
 # Makes what a release needs: server/release.sh <Guildhold.exe> <Guildhold.x86_64> <version> <out folder>, with UPDATE_KEY=<our private key>.
 # Out come a zip for each system, update.json (Windows) and update-linux.json. All four have to be on the release, or the games out there will not find it.
+# The Android app reads update.json too and opens Guildhold-<version>-android-test.apk: that file has to be on the release as well, with exactly this name (see apk() in updater.gd).
 set -e; V=$3; OUT=$4; [ -f "$1" ] && [ -f "$2" ] && [ -n "$OUT" ] && [ -f "$UPDATE_KEY" ] || { echo "release.sh <windows program> <linux program> <version> <out>, with UPDATE_KEY"; exit 1; }
 [[ $V =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "a version is numbers and dots"; exit 1; }
 one() {        # <program> <name in the zip> <system> <list>

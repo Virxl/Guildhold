@@ -33,7 +33,7 @@ func polls(l: OnlineGuild, most: int) -> void:
 func _init() -> void: go()
 func go() -> void:
 	await process_frame; content = JSON.parse_string(FileAccess.get_file_as_string("res://content.json")); OnlineGuild.address = "ws://127.0.0.1:%d" % port; boot(); a = device("pc"); b = device("phone"); await turn()
-	await names(); await bring(); await second(); await hands(); await twice(); await lost(); await clan(); await harm(); await newer(); await passes(); await again(); await fresh_one(); await over(); print("RESULT %d checks, %d failed" % [n, bad]); s.tcp.stop(); quit(1 if bad else 0)
+	await names(); await bring(); await second(); await hands(); await twice(); await lost(); await clan(); await harm(); await newer(); await passes(); await again(); await fresh_one(); await careful(); await stops_short(); await over(); print("RESULT %d checks, %d failed" % [n, bad]); s.tcp.stop(); quit(1 if bad else 0)
 
 
 func names() -> void:
@@ -93,12 +93,12 @@ func clan() -> void:
 		var end := Time.get_ticks_msec() + 9000
 		while not f.call() and Time.get_ticks_msec() < end: x.poll(who); await turn(0.02)
 		ok(f.call(), what)
-	await run.call(l, func() -> bool: return l.there, "the clan server knows the account"); l.create(who.call(), "Iron Wolves", 1, 1, 0.0); await run.call(l, func() -> bool: return l.has() and l.remote, "a clan"); var id := l.me; var k: GuildState = s.clans.values()[0].g
+	await run.call(l, func() -> bool: return l.there, "the guild server knows the account"); l.create(who.call(), "Iron Wolves", 1, 1, 0.0); await run.call(l, func() -> bool: return l.has() and l.remote, "a guild"); var id := l.me; var k: GuildState = s.clans.values()[0].g
 	k.mail[id] = [{what = "goal", kind = "quest", minutes = 5.0, at = 1.0, coins = 1, mats = 0, n = 0, roll = 77, late = false}]; k.version += 1; s._touched(s.clans.values()[0]); await run.call(l, func() -> bool: return l.kept.size() == 1 or l.guild.mail.get(id, []).size() == 1, "a reward")
 	var got: Array = l.send("take", {}, 0.0).mail; ok(got.size() == 1 and l.taken.has(77), "taken here"); g.act(); g.save()
 	for i in 10: l.poll(who); await turn(0.02)
 	ok(k.mail[id].size() == 1, "the server keeps it until the save is there"); a.push(); await run.call(l, func() -> bool: return k.mail.get(id, []).is_empty(), "and then lets go"); a.leave(0.3); stops(a); await turn()
-	on(b); await b.open(0); g = plays(b, 0, 64); l = g.feature("guild").link; await run.call(l, func() -> bool: return l.there and l.has(), "the phone is in the same clan"); ok(l.me == id and s.here[id].token == b.token.sha256_text() and k.members.size() == 1, "as the same member"); b.leave(0.3); l.close(); stops(b); await turn()
+	on(b); await b.open(0); g = plays(b, 0, 64); l = g.feature("guild").link; await run.call(l, func() -> bool: return l.there and l.has(), "the phone is in the same guild"); ok(l.me == id and s.here[id].token == b.token.sha256_text() and k.members.size() == 1, "as the same member"); b.leave(0.3); l.close(); stops(b); await turn()
 
 
 ## The server has lost a file, its disk is full, somebody sends far too much.
@@ -135,6 +135,49 @@ func fresh_one() -> void:
 	on(b); b.fresh(); await until(func() -> bool: return b.linked, "the phone"); await turn(0.5); ok(lv(b, 1) == 22, "has it too"); var r := await b.drop(1); ok(r.ok and on_server(1) == -1, "deleted there"); on(a); a.fresh(); await until(func() -> bool: return a.linked, "the PC"); await turn(0.4); ok(lv(a, 1) == -1 and lv(a, 0) == 65, "and gone here, but not the other one")
 
 
+func others(x: Account) -> int: return Array(DirAccess.get_files_at(x.home().get_base_dir())).filter(func(f: String) -> bool: return f.begins_with("other_")).size()
+func made(x: Account, i: int, name_: String, lv_: int) -> void:
+	on(x); var g := game(x.path(i), name_); x.play(g, i); await until(func() -> bool: return x.chars[i] != null and x.holding, name_ + " goes into the account"); g.act(); g.rules.lv[0] = lv_; g.save(); x.push(true); await until(func() -> bool: return on_server(i) == lv_, name_ + " is there"); x.leave(0.2); x.game = null; g.let_go(); await turn()
+func back(x: Account) -> void: on(x); x.fresh(); await until(func() -> bool: return x.linked and not x.fetching, "back"); await turn(0.5)
+## What could cost somebody a character.
+func careful() -> void:
+	await made(a, 1, "Bryn", 22); await back(b); ok(lv(b, 1) == 22, "both have Bryn"); var old: String = b.chars[1].id
+	# deleted and another one made on the PC, while the phone still shows the first
+	on(b); b.set_process(false); on(a); var r := await a.drop(1, old); ok(r.ok, "the PC deletes Bryn"); if FileAccess.file_exists(a.path(1)): a._clear(1)
+	await made(a, 1, "Cole", 33); b.set_process(true); on(b); r = await b.ask("drop", {slot = 1, id = old}); ok(r.why == "changed" and on_server(1) == 33, "the phone does not delete Cole: %s" % r)
+	# the phone had played on with Bryn, without a connection
+	var g := game(b.path(1)); g.act(); g.rules.lv[0] = 24; g.save(); g.let_go(); var had := others(b); await back(b); ok(lv(b, 1) == 33 and others(b) == had + 1, "Cole is there and Bryn is kept as a file: %d" % lv(b, 1))
+	g = game(b.path(1)); g.act(); g.rules.lv[0] = 34; g.save(); g.let_go(); b.set_process(false); on(a); r = await a.drop(1, a.chars[1].id); ok(r.ok, "deleted on the PC"); a._clear(1); b.set_process(true); await back(b); ok(lv(b, 1) == -1 and others(b) == had + 2, "gone on the phone, but what it had done is kept")
+	# an answer that comes too late
+	on(a); var w: Dictionary = a.asked.get("get", {}); a.asked.get = {q = 900, slot = 0}; a._hear({t = "acc", op = "get", ok = true, q = 899.0, slot = 0.0}); a._hear({t = "acc", op = "get", ok = true, slot = 1.0}); ok(not a.answers.has("get"), "an answer to an older question does not count"); a._hear({t = "acc", op = "get", ok = true, q = 900.0, slot = 0.0}); ok(a.answers.has("get"), "the right one does"); a.answers.clear(); a.asked.get = w
+	# the newest save on the server is damaged: it has to go back to the one before
+	await a.open(0); g = plays(a, 0, 70); a.push(true); await until(func() -> bool: return on_server(0) == 70, "70"); var before := FileAccess.get_file_as_string(s.accounts._file("rowan-1", 0)); g.act(); g.rules.lv[0] = 71; g.save(); a.push(true); await until(func() -> bool: return on_server(0) == 71, "71"); a.leave(0.2); stops(a); await turn(); var rev: int = a.local(0).rev
+	var f := FileAccess.open(s.accounts._file("rowan-1", 0), FileAccess.WRITE); f.store_string("{\"rev\": 7"); f.close(); Account._put_file(s.accounts._file("rowan-1", 0) + ".bak", before); ok(on_server(0) == 70 and s.accounts._rev("rowan-1", 0) > rev + 900, "the server goes on from 70: %d" % s.accounts._rev("rowan-1", 0))
+	await back(b); on(b); await b.open(0); ok(lv(b, 0) == 70, "the phone gets that"); g = plays(b, 0, 72); b.push(true); await until(func() -> bool: return on_server(0) == 72, "72 on the phone"); b.leave(0.2); stops(b); await turn(); await back(a); ok(lv(a, 0) == 71, "the PC keeps its 71"); r = await a.open(0); ok(r.how == "choose", "and asks which one: " + r.how); ok(a.choose(0, r.r, false) and lv(a, 0) == 72, "the phone's"); a.leave(0.2); await turn()
+	# kept first, replaced afterwards
+	var h: String = a.home().get_base_dir(); on(b); await b.open(0); plays(b, 0, 73); b.push(true); await until(func() -> bool: return on_server(0) == 73, "73"); b.leave(0.2); stops(b); await turn(); on(a); g = game(a.path(0)); g.act(); g.rules.lv[0] = 74; g.save(); g.let_go(); r = await a.open(0); ok(r.how == "choose", "two again"); var at := int(Time.get_unix_time_from_system())
+	for i in 8: DirAccess.make_dir_absolute("%s/other_%d.json.tmp" % [h, at + i])
+	ok(not a.choose(0, r.r, false) and lv(a, 0) == 74, "what cannot be kept is not replaced")
+	for i in 8: DirAccess.remove_absolute("%s/other_%d.json.tmp" % [h, at + i])
+	ok(a.choose(0, r.r, false) and lv(a, 0) == 73, "and now it is"); a.leave(0.2); await turn()
+	# the server refuses: the player hears of it, once
+	heard.pc.clear(); await a.open(0); g = plays(a, 0, 75); var most := s.accounts._file("rowan-1", 0) + ".tmp"; DirAccess.make_dir_absolute(most); for i in 5: g.act(); g.save(); a.push(true); await turn(0.2)
+	ok(heard.pc.filter(func(x: Array) -> bool: return x[0] == "unsent").size() == 1 and a.holding and g.sync.dirty, "told once that it does not arrive: %s" % [heard.pc]); DirAccess.remove_absolute(most); g.save(); a.push(true); await until(func() -> bool: return on_server(0) == 75, "and then it does"); ok(a.refused == 0, "all well"); a.leave(0.2); stops(a); await turn()
+
+
+## The disk of the server is full, or it stops in the middle.
+func stops_short() -> void:
+	on(a); var tmp := dir + "/accounts.json.tmp"; DirAccess.make_dir_absolute(tmp); var u: Dictionary = s.accounts.all["rowan-1"]; var was: String = u.hash
+	var r := await a.new_pass("third password", "never saved 1"); ok(r.why == "busy" and s.accounts.all["rowan-1"].hash == was and b.user != "", "a password that cannot be saved does not count: %s" % r)
+	r = await a.ask("others"); ok(r.why == "busy" and s.accounts.all["rowan-1"].devices.size() == 2, "nor does logging out the others"); r = await a.drop(0, a.chars[0].id); ok(r.why == "busy" and on_server(0) == 75, "nor is a character deleted"); r = await a.unmake("third password"); ok(r.why == "busy" and s.accounts.all.has("rowan-1") and on_server(0) == 75, "nor an account")
+	DirAccess.remove_absolute(tmp); ok(s.accounts.save() and s.accounts.ending.is_empty() and not FileAccess.file_exists(dir + "/ending.json"), "all as before")
+	# it stopped after the account had changed, but before the character had left its guild
+	await made(a, 2, "Dara", 21); var id: String = a.chars[2].id; s.accounts._plan({u = "rowan-1", ids = [id], whole = false}); s.accounts.all["rowan-1"].chars[2] = ""; s.accounts._now(); s.save(); s.stop(); s.tcp.stop(); boot(); ok(not s.players[id].has("account") and s.players[id].key == "-" and s.accounts.ending.is_empty(), "the rest is done when it starts")
+	# and before the account had changed
+	id = s.accounts.all["rowan-1"].chars[0]; s.accounts._plan({u = "rowan-1", ids = [id], whole = true}); s.save(); s.stop(); s.tcp.stop(); boot(); ok(s.players[id].account == "rowan-1" and on_server(0) == 75 and not FileAccess.file_exists(dir + "/ending.json"), "what had not begun does not happen")
+	a.wait = 0.0; b.wait = 0.0; await until(func() -> bool: return a.linked and b.linked, "both are back"); var h: String = b.token.sha256_text(); s.accounts.all["rowan-1"].devices[h] -= 181.0 * 86400.0; b.fresh(); await until(func() -> bool: return b.user == "", "a device that was away for half a year has to log in again"); on(b); r = await b.enter("login", "rowan-1", "third password"); ok(r.ok, "it can"); await b.fetch(); on(a)
+
+
 func over() -> void:
-	on(a); var id: String = a.chars[0].id; var r := await a.unmake("wrong one"); ok(r.why == "wrong" and s.accounts.all.has("rowan-1"), "not without the password"); r = await a.unmake("third password"); ok(r.ok and a.user == "" and s.accounts.all.is_empty(), "the account is deleted"); await until(func() -> bool: return b.user == "", "on all devices"); ok(DirAccess.get_files_at(dir + "/saves").is_empty() and lv(a, 0) == -1, "with its characters: %s" % [DirAccess.get_files_at(dir + "/saves")]); ok(s.clans.is_empty() and not s.players[id].has("account"), "and out of the clan")
+	on(a); var id: String = a.chars[0].id; var r := await a.unmake("wrong one"); ok(r.why == "wrong" and s.accounts.all.has("rowan-1"), "not without the password"); r = await a.unmake("third password"); ok(r.ok and a.user == "" and s.accounts.all.is_empty(), "the account is deleted"); await until(func() -> bool: return b.user == "", "on all devices"); ok(DirAccess.get_files_at(dir + "/saves").is_empty() and lv(a, 0) == -1, "with its characters: %s" % [DirAccess.get_files_at(dir + "/saves")]); ok(s.clans.is_empty() and not s.players[id].has("account"), "and out of the guild")
 	r = await a.enter("signup", "rowan-1", "brand new one"); ok(r.ok and a.chars == [null, null, null], "the name is free again")

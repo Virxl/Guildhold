@@ -1,5 +1,5 @@
 extends Node
-## The game with fingers only, on the glass of a phone: w8.sh NAME click phoneclick --phone [size=0..4] [part=pages|start|touch] [ui=0..2, the size of the text] (TIME=400 for all of it, in the background)
+## The game with fingers only, on the glass of a phone: w8.sh NAME click phoneclick --phone [size=0..4] [part=pages|gear|start|touch|back] [ui=0..2, the size of the text] (TIME=400 for all of it, in the background)
 ## Every page at every size: what can be tapped is on the glass, not under the camera, not under something else and large enough. Then dragging, holding, several fingers and the keyboard.
 const SIZES := [[1600, 720, 320.0, 90], [2400, 1080, 420.0, 0], [2400, 1080, 420.0, 110], [2340, 1080, 391.0, 90], [2560, 1600, 320.0, 0]]        # dots, dpi, and the camera hole at the left
 const LEAST := 46.0                  # 53 units are 44 dp. A little less is still fine where two buttons stand beside each other
@@ -35,6 +35,10 @@ func clear() -> void:
 	for t: Control in main.toasts.all: t.queue_free()
 	main.toasts.all.clear()
 ## The page of this kind that is open now.
+## The finder with everything it can have: guilds, invitations, requests, rewards that wait and blocked players.
+func full_finder() -> void:
+	var gl: Guild = main.game.feature("guild"); var had := gl.link; gl.link = load("res://dev/shot_guild_link.gd").new(); gl.link.me = had.me; gl.muted.x9 = "Loud Larry"; gl.waiting.append({what = "chest", n = 0, minutes = 30.0, at = 1.0})
+	guild().turn("create"); guild().turn("find"); await wait(0.4); await look("find a guild, full"); gl.link = had; gl.muted.clear(); gl.waiting.clear(); guild().turn("create"); guild().turn("find"); await wait(0.2)
 func page(kind: Script) -> Node: return main.panels.find_children("*", "", true, false).filter(func(c: Node) -> bool: return is_instance_of(c, kind) and not c.is_queued_for_deletion())[0]
 func guild() -> GuildPage: return page(GuildPage)
 ## What is wrong with what is on the glass now. top: only what lies on this, because the rest is covered.
@@ -43,6 +47,7 @@ func look(what: String, top: Node = null) -> void:
 	if open.visible and top == null: all = all.filter(func(c: Control) -> bool: return open.is_ancestor_of(c) or not open.get_global_rect().grow(2.0).encloses(Fingers.seen(c)))        # the page lies over them
 	for c: Control in all: var r := Fingers.seen(c); if r.size.x > 6.0 and r.size.y > 6.0: seen[c] = r
 	ok(seen.size() > 0, what + ": there is something to tap")
+	if top == null and open.visible: var need := open.body.get_combined_minimum_size().x; ok(need <= open.page.x + 1.0, "%s: the page is not wider than its place, %.0f of %.0f" % [what, need, open.page.x])
 	for c: Control in seen:
 		var r: Rect2 = seen[c]; var full := c.get_global_rect(); ok(glass_.encloses(r), "%s: %s is on the glass %s" % [what, words(c), r]); var list := Fingers.list(c)
 		ok(r.size.x > full.size.x - 1.5 and (list != null or r.size.y > full.size.y - 1.5), "%s: %s is not cut off, %s of %s" % [what, words(c), r.size, full.size])
@@ -77,6 +82,15 @@ func pulls(what: String, top: Node = null) -> void:
 		return
 
 
+## The same page once improving has begun, and the question before old items are melted.
+func old_gear() -> void:
+	var p: GearPage = page(GearPage); var a := p.arm; var road: Array = p.game.road.duplicate(); for n in 2: p.game.road.append({n = n, star = 1, cash = 1.0, bags = 5, at = p.game.now(), first = true, part = 1.0, drops = []})
+	for x: Dictionary in Armory.all: if x.tier < 8: a.own[x.id] = true; (p.game.feature("collection") as Collection).have["item:" + x.id] = 1
+	a.plus.clear(); a.wear_best(); p.look_at_place("weapon"); p.refresh(); await wait(0.3); ok(p.says.visible and p.melt.visible, "improving and melting are there"); ok(Kit.sans(true).get_string_size(p.says.text, HORIZONTAL_ALIGNMENT_LEFT, -1, p.says.get_theme_font_size("font_size")).x <= p.says.size.x, "the sentence fits"); await look("equipment, improving")
+	a.plus[a.worn.weapon] = 10; p.refresh(); await wait(0.2); await look("equipment, improved"); await press(p.melt); await wait(0.3); ok(p.ask != null, "a tap asks about the old items"); if p.ask: await look("equipment, melting", p.ask); await press(p.ask.no); await wait(0.2); ok(p.ask == null and a.gone.is_empty(), "no is no")
+	p.game.road = road; p.refresh()
+
+
 ## Everything in it, one page after the other, only by tapping.
 func pages() -> void:
 	main._go("yard"); await wait(0.9); await look("town"); await pulls("upgrades"); var shop: Shop = main.side.shop
@@ -86,18 +100,61 @@ func pages() -> void:
 		match k:
 			"company":
 				var p := guild()
-				for t: String in GuildPage.TABS: await press(p.words[t]); await wait(0.3); ok(p.tab == t, "the tab %s opens" % t); await look("clan, " + t); await pulls("clan, " + t)
-				p.turn("members"); await frames(); (p.body as GuildMembers)._invite(true); await look("clan, invite"); (p.body as GuildMembers).open_("p1"); await look("clan, somebody else"); p.editing = true; p._build(); await look("clan, edit"); await pulls("clan, edit"); p.editing = false; p._build()
+				for t: String in p._tabs(): await press(p.words[t]); await wait(0.3); ok(p.tab == t, "the tab %s opens" % t); await look("guild, " + t); await pulls("guild, " + t)
+				p.turn("members"); await frames(); (p.body as GuildMembers)._invite(true); await look("guild, invite"); (p.body as GuildMembers).open_("p1"); await look("guild, somebody else"); p.editing = true; p._build(); await look("guild, edit"); await pulls("guild, edit"); p.editing = false; p._build()
 			"raid": await look("raid"); for o: Node in main.panels.find_children("*", "", true, false).filter(func(c: Node) -> bool: return c is RaidPanel.Off): o._ask(true); await look("raid, call off")
-			"gear": for s: String in ["weapon", "ring"]: (page(GearPage) as GearPage).look_at_place(s); await wait(0.2); await look("equipment, " + s); await pulls("equipment, " + s)
+			"gear":
+				for s: String in ["weapon", "ring"]: (page(GearPage) as GearPage).look_at_place(s); await wait(0.2); await look("equipment, " + s); await pulls("equipment, " + s)
+				await old_gear()
 			"goals":
 				var p: GoalsPanel = (page(GoalsPanel) as GoalsPanel)
-				for i in 5: p.show_tab(i); await wait(0.3); await look("goals, tab %d" % i); await pulls("goals, tab %d" % i)
+				for i in 6: p.show_tab(i); await wait(0.3); await look("goals, tab %d" % i); await pulls("goals, tab %d" % i)
+				await trips(p)
 	await press(main.icons.settings); await wait(0.5)
 	for k: String in ["sound", "display", "game"]: main.panels.part = k; main.panels.due = "settings"; main.panels.open("settings"); await wait(0.3); await look("settings, " + k); await pulls("settings, " + k)
 	await press(main.closer); await wait(0.3); ok(not main.panels.visible, "the x closes a page")
+	var fest: Festival = main.game.feature("festival"); (main.game.feature("guild") as Guild).collect(); await wait(0.6); ok(main.fest.visible, "the town event has its sign"); await look("town with the event"); await press(main.fest); await wait(0.4); ok(main.pop.visible and main.pop.kind == "festival", "a tap opens its card"); main.pop.shut(false); await frames()
+	for e: Dictionary in Festival.data.events: fest.on = e; fest.done = [fest.need(0), 1, fest.need(2)] as Array[int]; fest.took = [true, false, false] as Array[bool]; main.panels.open("festival"); await wait(0.3); await look("event, " + e.name, main.pop); var r: Rect2 = main.pop.get_global_rect(); ok(safe().grow(1.0).encloses(r), "event, %s: all of it is on the glass %s" % [e.name, r]); ok(main.pop.find_children("*", "ScrollContainer", true, false).is_empty(), "event, %s: without scrolling" % e.name); main.pop.shut(false); await frames()
 	for q: Array in [["rebuild", null], ["class", null], ["perks", null], ["away", {hours = 9.0, supplies = 4.2e18}], ["lit", {n = 2, cash = 3.1e17, bags = 3, first = true, part = 0.42, drops = [{id = "mithril", n = 5}, {id = "iron", n = 8}, {id = "steel", n = 3}]}], ["credits", null]]:
 		main.panels.open(q[0], q[1]); await wait(0.6); await look("window, " + q[0], main.pop); var r: Rect2 = main.pop.get_global_rect(); ok(safe().grow(1.0).encloses(r), "window, %s: all of it is on the glass %s" % [q[0], r]); await pulls("window, " + q[0], main.pop); main.pop.shut(false); await frames(3)
+
+
+## The expeditions: with one on its way, one that is back and one ready to go, then a place, also with all twelve pets.
+func trips(p: GoalsPanel) -> void:
+	var f: Trips = main.game.feature("trips"); ok(f.open(), "there are expeditions"); for k in range(3, 9): main.game.road.append({n = k, star = 1, cash = 1.0, bags = 0, at = 0.0, first = true, part = 1.0, drops = [], roll = 1})
+	for q: Dictionary in Pets.all: f.pets().have[q.id] = 0.0
+	p.show_tab(2); f.send(0, "village", 3, ["dog", "fox", "wolf"]); f.send(1, "cavern", 0, ["owl", "spider", "dragon"]); f.out[1].left = 0.0; f.send(2, "camp", 0, ["hen"]); f.out[2].left = 0.0; f.collect(2)
+	for i in 2: p.pets_.show_part(i); await wait(0.3); await look("pets, part %d" % i); await pulls("pets, part %d" % i)
+	var t := p.pets_.trips_; await press(t.tiles[5]); await wait(0.4); ok(t.large != null, "a tap opens a place"); if t.large: await look("expedition, a place"); await press(t.large.back)
+	await wait(0.2); ok(t.large == null, "and Back closes it"); await press(t.slots[1].button); ok(f.out[1].is_empty(), "a tap collects"); f.maps.cavern = true; await look("expeditions, collected"); p.pets_.show_part(0)
+
+
+## The clan page of a clan that has been going for a while: every kind of task, finished ones, long names, a won raid, more income for an hour, and the button to edit.
+func clan() -> void:
+	await press(main.icons.company); await wait(0.6); var gl: Guild = main.game.feature("guild"); var s := gl.state(); var now: float = main.game.now(); var kinds: Array = GuildState.data.goals.keys()
+	s.renown = GuildState.renown_for(7) + 88; s.income_until = now + 3300.0; s.chest.n = 15; s.version += 1
+	for way in 3:
+		for i in kinds.size():
+			for k in s.goals.size(): var kind: String = kinds[(i + k) % kinds.size()]; s.goals[k] = {kind = kind, need = 4000 if way == 2 else 10, by = {}, done = now - 60.0 if way == 1 and k < 2 else 0.0, at = now - 600.0 - k, bonus = GuildState.data.bonus.keys()[(i + k) % GuildState.data.bonus.size()]}
+			if way == 2: s.name = "Wwwwwwwwwwwwwwwwwwww".left(int(GuildState.num.get("name", 20))); s.renown = GuildState.renown_for(19) + 1234
+			s.version += 1; guild().refresh(); guild()._open("clan"); await wait(0.15); await look("guild, busy %d, %s" % [way, kinds[i]]); if i == 0: var go: Button = (guild().body as GuildHome).raid.go; ok(Fingers.seen(go).size.y > go.size.y - 1.0 and go.position.y >= 0.0, "all of the raid button is to be seen: %.0f of %.0f" % [Fingers.seen(go).size.y, go.size.y])
+	var had := gl.link; var l: GuildLink = load("res://dev/shot_guild_link.gd").new(); l.me = had.me; l.guild = s; gl.link = l; guild().refresh(); ok(guild().words.has("ranking"), "online there is a ranking")
+	for at in [1, 4, 23, 0]: l.own_place = at; await press(guild().words.members); await press(guild().words.ranking); await wait(0.2); ok(guild().body is GuildRanking, "the ranking opens"); await look("guild, ranking %d" % at); await pulls("guild, ranking")
+	gl.link = had; guild().refresh(); await wait(0.1); ok(guild().tab == "clan" and not guild().words.has("ranking"), "and offline there is none")
+	await press(guild().words.members); await look("guild, records"); var list_ := (guild().body as GuildMembers).list; list_.scroll_vertical = 99999; await wait(0.2); await look("guild, records at the end")
+	var out: Array = guild().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == guild().u.leave); ok(out.size() == 1, "a button to leave"); var by_: Node = out[0]; while by_ and not by_ is ScrollContainer: by_ = by_.get_parent()
+	if by_: (by_ as ScrollContainer).ensure_control_visible(out[0]); await wait(0.2)
+	await press(out[0]); await wait(0.3); await look("guild, really leave"); ok(guild().guild.has() and guild().find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == guild().u.leave_sure and l.is_visible_in_tree()), "leaving asks first"); guild()._open("clan"); await wait(0.1)
+	if s.raid.is_empty(): return
+	s.last_raid = {n = int(s.raid.n), at = now, gave = {}}; s.raid = {}; s.version += 1; guild()._open("clan"); await wait(0.2); await look("guild, raid won")
+
+
+## Only what you see after being away, the statistics, and the question before a prestige with rewards waiting. "pages" has the first two as well.
+func came_back() -> void:
+	main.panels.open("away", {hours = 30.0, supplies = 4.2e18}); await wait(1.6); await look("away", main.pop); ok(safe().grow(1.0).encloses(main.pop.get_global_rect()), "all of it is on the glass %s" % main.pop.get_global_rect()); ok(main.pop.find_children("*", "ScrollContainer", true, false).is_empty(), "without scrolling")
+	var b: Button = main.pop.find_child("Way_company", true, false); ok(b != null, "the chest is offered"); if b: await press(b); await wait(0.6); ok(main.opener == "company" and not main.pop.visible, "a tap leads to it")
+	(main.game.feature("guild") as Guild).waiting.append({kind = "quest", minutes = 30.0, at = 0.0, coins = 0, mats = 0}); main.panels.open("rebuild"); await wait(0.5); var p: PrestigePage = main.pop.find_children("*", "", true, false).filter(func(c: Node) -> bool: return c is PrestigePage)[0]; if main.game.can_prestige(): p.asks = true; p.refresh(); await wait(0.3); await look("prestige, are you sure", main.pop); ok(safe().grow(1.0).encloses(main.pop.get_global_rect()), "the question is on the glass %s" % main.pop.get_global_rect())
+	main.pop.shut(false); await press(main.icons.goals); await wait(0.6); (page(GoalsPanel) as GoalsPanel).show_tab(5); await wait(0.4); await look("statistics"); await pulls("statistics")
 
 
 func touches() -> void:
@@ -146,12 +203,15 @@ func _ready() -> void:
 			tag = "%dx%d %s" % [main.W, main._tall(), stage]; print("RESULT at ", tag, ", scale %.2f" % main.K)
 			var part: String = a.get("part", "")
 			if stage in ["prepare", "pick", "solo"]:
-				await press(main.icons.raid); await wait(0.6); await look("raid"); if stage == "solo": await press(main.icons.company); await wait(0.6); await look("find a clan"); guild().turn("create"); await wait(0.3); await look("create a clan")
+				await press(main.icons.raid); await wait(0.6); await look("raid"); if stage == "solo": await press(main.icons.company); await wait(0.6); await look("find a guild"); await full_finder(); guild().turn("create"); await wait(0.3); await look("create a guild")
 				if stage == "prepare": var gl: Guild = main.game.feature("guild"); var raid: Raid = main.game.feature("raid"); main.game.rules.bank = 1e60; await wait(0.4); var had := gl.state().part(0); for c: Node in main.panels.find_children("*", "", true, false).filter(func(x: Node) -> bool: return x is RaidBits.Buy): await press(c); break
 				if stage == "prepare": await wait(0.3); ok((main.game.feature("guild") as Guild).state().part(0) + (main.game.feature("guild") as Guild).state().part(1) > 0, "supplies can be brought")
 			else:
 				if part in ["", "pages"]: await pages()
+				if part == "gear": main._go("yard"); await wait(0.9); await press(main.icons.gear); await wait(0.7); ok(main.opener == "gear" and main.panels.visible, "gear opens with a tap"); await old_gear()
+				if part == "back": await came_back()
 				if part in ["", "touch"]: await touches()
 				if part in ["", "start"]: await start()
+				if part in ["", "clan"]: await clan()
 			main.queue_free(); await wait(0.4)
 	print("RESULT %d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)

@@ -2,7 +2,7 @@ class_name Guild extends Feature
 ## Your side of the clan (in code: guild): who you are in it, what you ask of it, and what it gives you. The clan itself is a GuildState, reached only through a GuildLink.
 ## Rewards arrive as minutes of income, materials and clan coins. The gold is worked out here. All numbers and words are in guild/guild.json.
 
-# "goal" kind: a clan task is finished. "chest" {n, gold, mats, mat, coins}: you opened one. "shop" {id, gold, mats, mat}: what you bought has arrived.
+# "goal" kind: a clan task is finished. "rank" {n, coins}: the place of the guild in last week's ranking. "chest" {n, gold, mats, mat, coins}: you opened one. "shop" {id, gold, mats, mat}: what you bought has arrived.
 signal news(what: String, arg: Variant)      # and "quarter" {n, gold, left}, "goal" {kind}, "hall" building, "level" number
 
 var link: GuildLink = LocalGuild.new()
@@ -99,6 +99,7 @@ func settle() -> void:
 			"goal": waiting.append({kind = m.kind, minutes = m.minutes, at = m.at, coins = int(m.coins), mats = 0}); news.emit("goal", m.kind)
 			"quarter": var raid: Raid = game.feature("raid"); var x := raid.gold(float(m.minutes)); game.rules._credit(x); news.emit("quarter", {n = int(m.n), gold = x, left = g.raid.hp / g.raid.most if g and not g.raid.is_empty() else 0.0})
 			"raid": (game.feature("raid") as Raid).won_(m)
+			"rank": if float(m.at) >= GuildState.week_start(GuildState.week_of(now())): news.emit("rank", {n = int(m.n), coins = int(m.coins)})        # the coins are yours already. One from an earlier week is no news any more
 			"chest" when m.late: waiting.append({kind = "chest", minutes = m.minutes, at = m.at, coins = int(m.coins), mats = int(m.mats)})
 			"chest", "shop": var x := goal_gold(m.minutes); game.rules._credit(x); news.emit(m.what, {id = m.kind, n = int(m.n), gold = x, mats = int(m.mats), mat = _materials(int(m.mats)), coins = int(m.coins)})
 ## So many of the best material quests bring you now. Says which.
@@ -200,6 +201,8 @@ func _measure() -> void:
 
 
 func rate_factor(_k: int) -> float: return state().level_factor() * (1.0 + _more) if has() else 1.0
+## How many things wait on its page: rewards, chests, messages, and requests to join if you can answer them.
+func waits_for_you() -> int: return waiting.size() + chests() + unread() + (asking().size() if has() and state().officer(link.me) else 0)
 func mark(where: String) -> bool: return where == "company" and (not waiting.is_empty() or (open() and not has()) or chests() > 0 or unread() > 0 or (has() and state().officer(link.me) and not asking().is_empty()))
 
 

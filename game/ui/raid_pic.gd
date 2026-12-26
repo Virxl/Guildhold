@@ -93,13 +93,19 @@ func at_hand(p: Person) -> Vector2: return p.position + Vector2(10, -20) * p.sca
 func beside() -> Vector2: return tower.position + Vector2(Monster.span(kind, n % 12 >= 6).x * 0.80, -Monster.tall(kind, n % 12 >= 6) * 0.66) * tower.scale if tower.beast else size / 2
 
 
+## A place on its body, another each time.
+func body() -> Vector2: return tower.position + Vector2(randf_range(-0.10, 0.22) * Monster.span(kind, n % 12 >= 6).x, -Monster.tall(kind, n % 12 >= 6) * randf_range(0.34, 0.62)) * tower.scale if tower.beast else size / 2
+
+
 ## You attack, and your team with you: the first blow is yours. then is called when it lands.
-func strike(strong: bool, then := Callable()) -> void:
+## skill: the class whose special attack it is, or -1. It takes a moment longer, and light gathers around you first.
+func strike(strong: bool, then := Callable(), skill := -1) -> void:
 	if live == null or fitted.is_empty() or not moves: if then.is_valid(): then.call(); return
 	var late := 0.0; var order := range(folk.size()); order.sort_custom(func(a: int, b: int) -> bool: return rank[a] < rank[b])
 	for i: int in order:
 		if not folk[i].visible or not gang[rank[i]].get("ours", true): continue
-		acts[i] = SWING + late; hits.append([SWING * 0.55 + late, i, strong and rank[i] == 0, then if rank[i] == 0 else Callable()]); late += 0.07
+		if skill >= 0 and rank[i] == 0: late += 0.26; for k in 2: fx.add("ring", folk[i].position - Vector2(0, 16) * folk[i].scale.y, Vector2.ZERO, 0.28 + 0.12 * k, LIGHT[skill], 60.0 * big, 6.0 * big)
+		acts[i] = SWING + late; hits.append([SWING * 0.55 + late, i, (strong or skill >= 0) and rank[i] == 0, then if rank[i] == 0 else Callable(), skill if rank[i] == 0 else -1]); late += 0.07
 func _lands(h: Array) -> void:
 	var p := folk[h[1]]; var to := heart() + Vector2(randf_range(-18, 14), randf_range(-26, 20)) * big; var first := rank[h[1]] == 0; var strong: bool = h[2]
 	match int(gang[rank[h[1]]].get("role", 0)):
@@ -112,8 +118,28 @@ func _lands(h: Array) -> void:
 		spot.position = to; spot.scale = Vector2.ONE * (105.0 if strong else 62.0) * big / 64.0; spot.modulate.a = 0.45 if strong else 0.32; hold = 0.08 if strong else 0.03; tower.beast.step(0.0)
 		for i in (6 if strong else 2): fx.dust(tower.position + Vector2(randf_range(-40, 46) * big, 2.0), Vector2(randf_range(10, 70), randf_range(-26, -6)) * big, 11.0 if strong else 7.0, 0.7)
 		fx.add("burst", to, Vector2.ZERO, 0.15, tint, 6.0 * big, (34.0 if strong else 17.0) * big).rot = randf() * TAU
+	if int(h[4]) >= 0: _special(int(h[4]), at_hand(p), to)
 	if strong: shake = 1.0; fx.add("ring", to, Vector2.ZERO, 0.5, Color("ffe9c4"), 8.0 * big, 120.0 * big)
 	if (h[3] as Callable).is_valid(): (h[3] as Callable).call()
+
+
+## The special attacks: a thick bright arrow that goes through it, a blast of blue fire, a blow that breaks stone.
+const LIGHT: Array[Color] = [Color("ffe08a"), Color("9a8cff"), Color("dfeaff")]
+func _special(role: int, from: Vector2, to: Vector2) -> void:
+	var way := (to - from).normalized(); hold = 0.13; shake = 1.4; spot.modulate.a = 0.8; spot.scale *= 1.5
+	match role:
+		0:
+			for i in 14: fx.add("spark", from.lerp(to + way * 60.0 * big, i / 13.0), way * 900.0 * big, 0.22 + 0.012 * i, LIGHT[0], 4.5)
+			for i in 16: fx.add("spark", to, way.rotated(randf_range(-0.5, 0.5)) * randf_range(260, 700) * big, randf_range(0.25, 0.5), LIGHT[0], 2.6)
+			fx.add("burst", to, Vector2.ZERO, 0.2, LIGHT[0], 8.0 * big, 46.0 * big)
+		1:
+			for i in 16: fx.add("jet", from.lerp(to, i / 15.0), Vector2(randf_range(-20, 20), randf_range(-20, 20)) * big, 0.2 + 0.02 * i, Color("7a6cff"), 10.0 * big, 3.0 * big)
+			for i in 12: var v := Vector2.from_angle(i * TAU / 12.0); fx.add("jet", to + v * 8.0 * big, v * 130.0 * big, 0.55, Color("8f7dff"), 6.0 * big, 24.0 * big, 0.0, 3.0)
+			for i in 2: fx.add("ring", to, Vector2.ZERO, 0.4 + 0.25 * i, LIGHT[1], 8.0 * big, (90.0 + 60.0 * i) * big)
+		_:
+			for i in 2: fx.add("slash", to, Vector2.ZERO, 0.3, Color("ffffff"), 50.0 * big, 50.0 * big).rot = -0.9 + 1.5 * i
+			for i in 12: var q := fx.add("rock", to, Vector2(randf_range(-220, 220), randf_range(-260, -60)) * big, 0.9, Color("8d8a94"), randf_range(2.0, 4.6), 1.0, 620.0 * big); q.foot = tower.position.y
+			for i in 8: fx.dust(tower.position + Vector2(randf_range(-60, 60) * big, 2.0), Vector2(randf_range(-80, 80), randf_range(-30, -8)) * big, 12.0, 0.9)
 
 
 ## It does not stand still: now and then it roars or strikes back, more often the weaker it is.

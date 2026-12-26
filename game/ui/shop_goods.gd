@@ -8,11 +8,12 @@ var r: Rules
 var clicks: Clicks
 var raid: Raid
 var perks: Perks
+var fest: Festival
 var words: Dictionary
 var pack := 1                    # training may come several at a time
 
 
-func _init(g: Game) -> void: game = g; r = g.rules; clicks = g.feature("clicks"); raid = g.feature("raid"); perks = g.feature("perks"); words = Shop.words; pack = int((raid.get_script() as Script).get_script_constant_map().get("PACK", 1))
+func _init(g: Game) -> void: game = g; r = g.rules; clicks = g.feature("clicks"); raid = g.feature("raid"); perks = g.feature("perks"); fest = g.feature("festival"); words = Shop.words; pack = int((raid.get_script() as Script).get_script_constant_map().get("PACK", 1))
 
 
 # ---- what is in the grid
@@ -109,6 +110,7 @@ static func num(x: float) -> String: return Kit.num(x) if x >= 1000.0 else Strin
 # ---- the cards
 
 func fill(c: ShopCard) -> void:
+	if fest: c.mark_event(fest.badge(c.kind, c.id))
 	match c.kind:
 		"business": _business(c)
 		"clicks": _click(c)
@@ -154,12 +156,14 @@ func _click(c: ShopCard) -> void:
 
 
 func _gear(c: ShopCard) -> void:
-	var b := RaidBits.ICONS.find(c.id); var have := raid.have(b); var step := int(GuildState.num.gear_every); var level: String = words.level % raid.lv[b]
+	var b := RaidBits.ICONS.find(c.id); var have := raid.have(b); var level: String = words.level % raid.lv[b]
 	if not raid.open(): c.put(ShopCard.LATER, "", "", "", 0.0, "", words.gear_later, 0.0); c.price("", "", false, 0.0); return
 	var n := count(c.kind, c.id, c.n); var p := raid.cost(b, n); c.n = n
-	c.put(ShopCard.OPEN, level, words.strength % have, "", 0.0, "+%d" % (raid.have(b, n) - have), words.gear_bonus % [num(float(GuildState.num.gear_times)), have + raid.to_bonus(b)], (have % step) / float(step)); c.price(words.more % n, Kit.cost(p), raid.can_train(b, n), r.bank / p)
+	c.put(ShopCard.OPEN, level, words.strength % have, "", 0.0, "+%d" % (raid.have(b, n) - have), _more_damage(words.gear_bonus, b, n), 0.0); c.price(words.more % n, Kit.cost(p), raid.can_train(b, n), r.bank / p)
 
 
+## What the training does in the raid that is on, or the next one. Nothing while there is no strength at all to compare with.
+func _more_damage(say: String, b: int, n: int) -> String: var x := raid.gain(b, n) * 100.0; return "" if x <= 0.0 or x > 999.0 else say % ("%.1f" % x if x < 9.95 else "%.0f" % x)
 func _perk(c: ShopCard) -> void:
 	var p := perks.perk(c.id); var l := int(perks.levels[p.id]); var most: int = p.price.size(); var say: String = words.perks.get(p.id, "%s"); var a := say % Perks._num(p.value[l]); c.n = 1; var level: String = words.perk_level % [l, most] if l > 0 else ""
 	if perks.full(p): c.put(ShopCard.DONE, level, a, "", 0.0, "", "", 1.0); c.price("", words.done, false, 0.0); return
@@ -186,7 +190,7 @@ func buy(c: ShopCard, wants: Signal) -> Dictionary:
 			return {x = game.click_worth() - was, say = pop.click, big = big, fresh = false} if c.id == "crowbar" else {x = 0.0, say = c.gain, big = big, fresh = false}
 		"gear":
 			var b := RaidBits.ICONS.find(c.id); var had := raid.have(b); var l := raid.lv[b]; wants.emit("train", [b, n]); if raid.lv[b] == l: return {}
-			return {x = 0.0, say = pop.gear % [raid.have(b) - had, c.title], big = pop.times % num(float(GuildState.num.gear_times)) if raid.have(b) / int(GuildState.num.gear_every) > had / int(GuildState.num.gear_every) else "", fresh = false, calm = true}
+			return {x = 0.0, say = pop.gear % [raid.have(b) - had, c.title], big = "", fresh = false, calm = true}
 	if not perks.learn(c.id): return {}
 	wants.emit("sound", "coin"); return {x = 0.0, say = pop.perk % int(perks.levels[c.id]), big = "", fresh = int(perks.levels[c.id]) == 1, calm = true}
 
@@ -196,6 +200,7 @@ func buy(c: ShopCard, wants: Signal) -> Dictionary:
 func tip(c: ShopCard) -> Control:
 	var w: Dictionary = words.tip; var v := Kit.col(3); v.custom_minimum_size.x = 268; var line := func(s: String, col := Pal.MUTED, kind := "sans") -> void: if s != "": var l := Kit.wrap(s, 14, col, kind); l.custom_minimum_size.x = 268; v.add_child(l)
 	var head := Kit.row(12); var t := Kit.text(c.title, 16, Pal.CREAM, "bold"); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(t); v.add_child(head); var cost := -1.0; var n: String = w.one if c.n == 1 else w.many % c.n
+	if c.event != "" and c.state in [ShopCard.OPEN, ShopCard.NEXT]: line.call(fest.tip(), Pal.EMBER)
 	match c.kind:
 		"business":
 			var k := int(c.id.substr(1)); var l := r.lv[k]; line.call(game.content.stations[k].line)
@@ -213,7 +218,7 @@ func tip(c: ShopCard) -> Control:
 			cost = clicks.price(c.id, c.n); line.call("%s: %s" % [w.buy_plain % [n, Kit.cost(cost) + " gold"], clicks.then_(c.id, c.n)], Pal.GOOD); if clicks.has_method("bonus_"): line.call(clicks.call("bonus_", c.id), Pal.GOLD_L)
 		"gear":
 			var b := RaidBits.ICONS.find(c.id); var u: Dictionary = raid.words.ui; line.call(raid.words.bars[b].use); if not raid.open(): line.call(words.gear_later, Pal.CREAM); return _edge(v)
-			v.add_child(Kit.gap(0, 3)); line.call(w.gear_bonus % [int(GuildState.num.gear_every), num(float(GuildState.num.gear_times))], Pal.CREAM)
+			v.add_child(Kit.gap(0, 3)); line.call(_more_damage(w.gear_bonus.replace("{boss}", str(game.content.weeks[raid.target()].tower)), b, c.n), Pal.GOOD)
 			line.call(u.from_training % raid.lv[b]); if raid.past(b) > 0: line.call(u.from_past % raid.past(b))
 			if raid.worn(b) > 0: line.call(u.from_worn % raid.worn(b))
 			if raid.yours(b) > 0: line.call(u.from_you % raid.yours(b))

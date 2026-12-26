@@ -14,8 +14,9 @@ static func _bare(b: Button) -> void:
 ## The small jobs: how many wait and what they pay, or how long until the next one. There is always something about to happen.
 class Job extends Button:
 	var a := ""; var b := ""; var v := 0.0; var n := 0; var small := false
-	func _init(strip := false) -> void: small = strip; Hud._bare(self); size_flags_vertical = SIZE_SHRINK_CENTER; custom_minimum_size = Vector2(212, 32) if small else Vector2(176, 56); tooltip_text = Hud.words.job_help % Rules.JOB_HOLD
+	func _init(strip := false) -> void: small = strip; Hud._bare(self); size_flags_vertical = SIZE_SHRINK_CENTER; custom_minimum_size = Vector2(212, 32) if small else Vector2(176, 56)
 	func put(g: Game) -> void:
+		var tip: String = Hud.words.job_help % int(g.rules.shift_room); if tip != tooltip_text: tooltip_text = tip
 		var r := g.rules; var c := int(r.charges); var left := (1.0 - fmod(r.charges, 1.0)) * Rules.JOB_HERE / g.job_speed(); var pays := Kit.cash(r.rate() * Rules.JOB_PAYS * r.shift_factor); var w := Hud.words
 		var one: String = w.job if c < 2 else w.jobs % c; var two: String = (w.each % pays if c > 1 else "+" + pays) if c > 0 else w.wait % Game.span(ceilf(left)); var x := snappedf(1.0 if c > 0 else fmod(r.charges, 1.0), 0.004)
 		if one == a and two == b and x == v and c == n: return

@@ -27,15 +27,22 @@ func _init(r: Raid, p: Panels) -> void:
 ## What the page is about. When this changes it is built again, once.
 func _now() -> Array:
 	var g := raid.state(); if g == null: return [raid.phase(), raid.open()]
-	return [raid.phase(), g.raid.get("at", 0.0), g.members.size() > 1, g.may_start(raid.guild().link.me, raid.guild().now()), g.level() if g.raid.is_empty() else 0, raid.game.road.size()]
-func _check() -> void: if not stale and was != _now(): stale = true; panels.open.call_deferred("raid")
+	return [raid.phase(), g.raid.get("at", 0.0), g.members.size() > 1, g.may_start(raid.guild().link.me, raid.guild().now()), g.level() if g.raid.is_empty() else 0, raid.game.road.size(), raid.lost(), raid.role() if g.members.has(raid.guild().link.me) else -1, raid.game.me.role]
+func _check() -> void:
+	var no := raid.trouble(); if not is_instance_valid(note): note = null
+	if note and note.text != no: note.text = no; note.visible = no != ""; if steps: steps.visible = no == ""
+	if not stale and was != _now(): stale = true; panels.open.call_deferred("raid")
 
 
+## Your class for this raid is the one you had when you first helped. After a change it is said that the bonuses stay.
+static func kept(raid: Raid, hero: RaidBits.Hero) -> void: if raid.role() != int(raid.game.me.role): hero.line(null, RaidBits.u.role_kept, Pal.MUTED, 15)
+var note: Label; var steps: Steps        # why something does not work stands in the place of the steps
 func _top(title: String, sub := "") -> void:
 	var h := Kit.row(16); h.custom_minimum_size.y = HEAD; add_child(h); var t := Kit.text(title, 26, Pal.CREAM, "serif"); t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t)
 	if sub != "" and not Phone.on: var s := RaidBits.grow(RaidBits.short(Kit.text(sub, 15, Pal.MUTED))); s.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(s)
 	else: h.add_child(Kit.push())
-	if raid.phase() in ["prepare", "fight"]: h.add_child(Steps.new(0 if raid.phase() == "prepare" else 1)); h.add_child(Kit.gap(6))
+	note = Kit.text("", 15, Pal.EMBER, "bold"); note.size_flags_vertical = SIZE_SHRINK_CENTER; note.visible = false; h.add_child(note)
+	if raid.phase() in ["prepare", "fight"]: steps = Steps.new(0 if raid.phase() == "prepare" else 1); h.add_child(steps); h.add_child(Kit.gap(6))
 	if raid.phase() in ["prepare", "fight"] and raid.state().officer(raid.guild().link.me): h.add_child(Off.new(raid, func() -> void: panels.wants.emit("guild", ["stop", {}]); panels.refresh()))
 	if panels.fixed == Vector2.ZERO: var x := Kit.Icon.new("close", "Close"); x.pressed.connect(panels.shut); h.add_child(x)
 
@@ -72,8 +79,12 @@ class Off extends HBoxContainer:
 	func _init(r: Raid, f: Callable) -> void: act = f; raid = r; add_theme_constant_override("separation", 8); _ask(false)
 	func _ask(sure: bool) -> void:
 		var u: Dictionary = GuildState.data.raid; for c in get_children(): remove_child(c); c.queue_free()
-		if get_parent(): for c in get_parent().get_children(): if c is Steps or (Phone.on and c is Label): c.visible = not sure        # the question needs the room
+		if get_parent(): for c in get_parent().get_children(): if c is Steps or (Phone.on and c is Label and c.text != ""): c.visible = not sure and (not c is Steps or raid.trouble() == "")        # the question needs the room
 		if not sure: var b := _one(u.stop, "quiet"); b.tooltip_text = u.stop_tip; b.pressed.connect(_ask.bind(true)); return
-		var g := raid.state(); var now := raid.guild().now(); var wait := 0.0 if int(g.raid.quarters) == 0 else g.next_raid(now); var after: String = u.stop_again if wait <= 0.0 else u.stop_wait % Perks.about(wait)
-		var l := Kit.text(u.stop_sure + "  " + after, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.tooltip_text = u.stop_tip; add_child(l); _one(u.stop, "soft").pressed.connect(act); _one(u.stop_keep, "soft").pressed.connect(_ask.bind(false))
+		var g := raid.state(); var wait := _wait(); asked = wait > 0.0; var after: String = u.stop_again if wait <= 0.0 else u.stop_wait % Perks.about(wait)
+		var l := Kit.text(u.stop_sure + "  " + after, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.tooltip_text = u.stop_tip; add_child(l); _one(u.stop, "soft").pressed.connect(_yes); _one(u.stop_keep, "soft").pressed.connect(_ask.bind(false))
+	## Until the next raid could start if this one is called off now. It changes when the first gold has been paid: then it asks again.
+	var asked := false
+	func _yes() -> void: _ask(true) if not raid.state().raid.is_empty() and (_wait() > 0.0) != asked else act.call()
+	func _wait() -> float: var g := raid.state(); return 0.0 if int(g.raid.get("quarters", 0)) == 0 else g.next_raid(raid.guild().now())
 	func _one(s: String, kind: String) -> Button: var b := Kit.button(s, kind, 14); b.size_flags_vertical = SIZE_SHRINK_CENTER; add_child(b); return b

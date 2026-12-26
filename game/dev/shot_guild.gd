@@ -8,7 +8,8 @@ func snap(n: String, t := 0.7) -> void:
 func _ready() -> void:
 	for x in OS.get_cmdline_user_args(): if x.contains("=") and not x.begins_with("--"): a[x.get_slice("=", 0)] = x.get_slice("=", 1)
 	var many := int(a.get("members", "1")); var only: Array = Array(str(a.get("only", "offline,find,create,first,clan,hall,up,members,person,invite,chat,shop,edit")).split(",")); for f in ["user://shotguild.json", "user://shotguild.json.bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
-	(load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); await wait(1.0); var g: Game = main.game; g.made = true; g.me.name = "Wren" if many < 2 else "Wren of the Long Meadow"; g.me.role = 1; g.met.append("grown"); for k in 9: g.rules.lv[k] = 60 - k * 5
+	(load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); await wait(1.0); if a.has("ui"): main._do("set", ["ui", int(a.ui)]); await wait(0.3)
+	var g: Game = main.game; g.made = true; g.me.name = "Wren" if many < 2 else "Wren of the Long Meadow"; g.me.role = 1; g.met.append("grown"); for k in 9: g.rules.lv[k] = 60 - k * 5
 	g.rules.best = 8; g.rules.life = 3e9; g.rules.bank = 4e7; g.clicks = 900; g.shifts_worked = 30; for q: Dictionary in g.first.goals: g.met.append(q.id)
 	g.feature("events").next = 1e9; g.boosts(); main._people(); var gl: Guild = g.feature("guild"); var own := gl.link.me; main._toggle("company"); if "offline" in only: await snap("offline")
 	if "find" in only: gl.link = load("res://dev/shot_guild_link.gd").new(); gl.link.me = own; page().turn("create"); gl.muted.x9 = "Loud Larry"; gl.waiting.append({what = "chest", n = 0, minutes = 30.0, at = 1.0}); page().turn("find"); await snap("find"); gl.muted.clear(); gl.waiting.clear(); gl.link = LocalGuild.new(); gl.link.me = own
@@ -43,5 +44,6 @@ func _ready() -> void:
 	if "members" in only: page().turn("members"); await snap("members")
 	if "person" in only and many > 1: page().turn("members"); (page().body as GuildMembers).open_("p2"); await snap("person", 0.4)
 	if "invite" in only: page().turn("members"); (page().body as GuildMembers)._invite(true); await snap("invite", 0.4)
+	if "ranking" in only: var l_: GuildLink = load("res://dev/shot_guild_link.gd").new(); l_.me = own; l_.guild = s; l_.own_place = int(a.get("place", "4")); gl.link = l_; page().refresh(); await wait(0.2); page().turn("ranking"); await snap("ranking")
 	if "edit" in only: s.patterns = ["split", "stripes", "checks"]; page().editing = true; page()._build(); await snap("edit")
 	get_tree().quit()

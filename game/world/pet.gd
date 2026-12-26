@@ -118,7 +118,7 @@ class Walker extends Node2D:
 		next -= d; if next <= 0.0 and main.inside: next = 1.0; pets.look()
 		_tell(pets)
 		if pets.with != (pet.kind if pet else ""): _change(pets.with)
-		visible = pet != null and not w.people.is_empty(); if not visible: placed = false; return
+		visible = pet != null and not w.people.is_empty() and not (main.game.feature("trips") as Trips).away(pet.kind); if not visible: placed = false; return
 		var you := w.people[0]; if not is_instance_valid(you) or you.is_queued_for_deletion(): return
 		var k := absf(you.scale.y) * 0.92; var goes: bool = w.motion and you.job in [Person.Job.WALK, Person.Job.HAUL, Person.Job.GREET] and absf(you.goal - you.position.x) > 1.5; if goes: side = -signf(you.scale.x)
 		var gap: float = (9.5 + pet.rig.wide * 0.5) * k; var to := you.position.x + side * gap; if to < 12.0: to = you.position.x + gap
@@ -133,7 +133,7 @@ class Walker extends Node2D:
 	func _tell(pets: Pets) -> void:
 		if pets.news.is_empty() or not main.inside or main.front != null or not main.watching.is_empty(): return
 		for q: Array in pets.news: 
-			main.note("paw", q[0], q[1], "goals"); if main.toasts and not main.toasts.all.is_empty(): (main.toasts.all[-1] as Button).button_down.connect(func() -> void: pets.ask = true)        # a click on it leads to the page of the pets
+			main.note("paw", q[0], q[1], "goals"); if main.toasts and not main.toasts.all.is_empty(): (main.toasts.all[-1] as Button).button_down.connect(func() -> void: pets.ask = true; (main.game.feature("trips") as Trips).ask = q.size() > 2)        # a click on it leads to the page of the pets
 		pets.news.clear(); main.sound.say("pet")
 
 

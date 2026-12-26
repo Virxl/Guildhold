@@ -6,7 +6,8 @@ var raid: Raid; var panels: Panels; var hero: RaidBits.Hero; var bar: RaidBits.T
 
 func _init(r: Raid, p: Panels, room: Vector2, small: bool) -> void:
 	raid = r; panels = p; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); var n := raid.target(); var foot := 48.0 if not small else 40.0; var card := clampf(floorf(room.y * 0.34), (150.0 if not Phone.on else 156.0) if small else 196.0, 236.0); var last := 58.0 if not small else 44.0; var tall := room.y - card - last - gap * 2.0
-	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, tall), 400.0, foot, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); cash = hero.line(Kit.Coin.new(20.0), "", RaidBits.GOLD, 20); if not raid.beaten(n): hero.line(RaidBits.Cup.new(22.0), u.trophy % roundi(Rules.TOOL_BONUS * 100.0), RaidBits.GOLD)
+	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, tall), 400.0, foot, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); cash = hero.line(Kit.Coin.new(20.0), "", RaidBits.GOLD, 20); if not raid.beaten(n) and not (Phone.on and raid.role() != int(raid.game.me.role)): hero.line(RaidBits.Cup.new(22.0), u.trophy % roundi(Rules.TOOL_BONUS * 100.0), RaidBits.GOLD)
+	RaidPanel.kept(raid, hero)
 	var l := Kit.row(14); l.mouse_filter = MOUSE_FILTER_IGNORE; l.set_anchors_preset(PRESET_FULL_RECT); hero.band.add_child(l); num = Kit.text("", 19 if not small else 16, Pal.CREAM, "bold"); num.size_flags_vertical = SIZE_SHRINK_CENTER; num.custom_minimum_size.x = 132 if not small else 112; l.add_child(num); bar = RaidBits.Track.new(22.0 if not small else 18.0); bar.thirds = true; l.add_child(bar)
 	var h := Kit.row(gap); add_child(h); for b in Raid.BARS: var c := Supply.new(raid, b, card); c.buy.act.connect(_bring.bind(c)); h.add_child(c); cards.append(c)
 	_quests(last, small); _live(true); panels.live.append(_live)
@@ -36,7 +37,7 @@ func _bring(c: Supply) -> void:
 class Supply extends PanelContainer:
 	var raid: Raid; var b := 0; var small := false; var thumb: Thumb; var num: Label; var track: RaidBits.Track; var from: HBoxContainer; var buy: RaidBits.Buy; var full: Control; var glow := 0.0; var was := false; var who := []
 	func _init(r: Raid, bar: int, tall: float) -> void:
-		raid = r; b = bar; small = tall < 180.0; custom_minimum_size = Vector2(0, tall); RaidBits.grow(self); mouse_filter = MOUSE_FILTER_PASS; var w: Dictionary = GuildState.data.supplies[b]; var u: Dictionary = RaidBits.u; var own: bool = raid.game.me.role == b; var y := 13 if not small else 8
+		raid = r; b = bar; small = tall < 180.0; custom_minimum_size = Vector2(0, tall); RaidBits.grow(self); mouse_filter = MOUSE_FILTER_PASS; var w: Dictionary = GuildState.data.supplies[b]; var u: Dictionary = RaidBits.u; var own: bool = raid.role() == b; var y := 13 if not small else 8
 		var v := Kit.col(0); add_child(Kit.pad(v, 14, y, 14, y)); var h := Kit.row(12); v.add_child(h)
 		var frame := PanelContainer.new(); frame.add_theme_stylebox_override("panel", Kit.flat(Color("111829"), 5, RaidBits.EDGE, 1, 1)); thumb = Thumb.new(w.pic, Vector2(84, 63) if not small else Vector2(56, 42)); thumb.radius = 4.0; frame.add_child(thumb); h.add_child(frame)
 		var t := RaidBits.grow(Kit.col(1)); t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t); var top := Kit.row(6); t.add_child(top); top.add_child(RaidBits.grow(Kit.text(w.name, 20 if not small else 17, Pal.CREAM, "bold"))); num = Kit.text("", 22 if not small else 18, Pal.CREAM, "bold"); top.add_child(num)

@@ -25,7 +25,7 @@ func _init() -> void:
 
 	# the second PC
 	var was := OnlineGuild.address; OnlineGuild.address = "ws://127.0.0.1:9"; var h := on("b"); var l := clan(h).link as OnlineGuild
-	ok(h.loaded and h.me.name == "Rowan" and h.clicks == 1500, "the same character"); ok(l != null and l.me == id and l.key == link.key and l.remote and l.has() and l.guild.name == "Iron Wolves", "the same member of the same clan, with the same key: %s" % [[l.me == id, l.key == link.key, l.remote, l.has(), l.guild.name if l.guild else "none"]]); ok(l.waiting.size() == 1 and l.waiting[0].a.rid == rid, "a request that was not answered keeps its number, so the server counts it once")
+	ok(h.loaded and h.me.name == "Rowan" and h.clicks == 1500, "the same character"); ok(l != null and l.me == id and l.key == link.key and l.remote and l.has() and l.guild.name == "Iron Wolves", "the same member of the same guild, with the same key: %s" % [[l.me == id, l.key == link.key, l.remote, l.has(), l.guild.name if l.guild else "none"]]); ok(l.waiting.size() == 1 and l.waiting[0].a.rid == rid, "a request that was not answered keeps its number, so the server counts it once")
 	ok((h.feature("achieve") as Achieve).has(Achieve.by_id.CLICKS_1000), "and what has been earned"); h.clicks = 1800; h.touch(); ok(h.save(), "played on"); ok(not FileAccess.file_exists(at("b") + ".lock"), "no lock comes along"); carry("b", "a")
 	g = on("a"); ok(g.loaded and g.clicks == 1800 and clan(g).link.me == id, "back on the first with what was done on the second")
 

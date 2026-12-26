@@ -70,3 +70,35 @@ func _bar() -> void: poly([-15, 9, -9, -4, 9, -8, 15, 4, 12, 9, -10, 13], GOLD_D
 func _candle() -> void: rr(-2.6, -13, 5.2, 12, 1.4, Color("f4ead0")); box(0.6, -12, 2, 11, Color("d3c29a")); _curve([0, -17, 2, -13.6, 0, -11.6, -2, -13.6], Color("ffb63c")); var s := Color("dfe7f5"); var d := Color("7f8ca6"); oval(0, -1, 7, 2.2, d); oval(0, -1.6, 6.6, 1.8, s); box(-1.7, 0, 3.4, 11, d); box(-1.7, 0, 1.8, 11, s); oval(0, 4.6, 3.4, 2.2, s); poly([-8.6, 15, 8.6, 15, 3, 10, -3, 10], s); poly([1, 15, 8.6, 15, 3, 10, 1, 10], d)
 func _ruby() -> void: gem(0, 0.6, 14, Color("d42c44")); glint(-6, -8, 4)
 func _crown() -> void: crown(0, 0, 12.4); box(-12.4, 7.4, 24.8, 5.4, GOLD_D); box(-12.4, 7.4, 24.8, 3.6, GOLD); gem(0, 9.6, 3.0, RED); for x: float in [-8.0, 8.0]: gem(x, 9.6, 2.4, BLUE)
+
+
+# ---- keepsakes of the town events
+
+func _fest_harvest() -> void:
+	ring(0, 0, 11.4, Color("6b4524"), 2.6, PI, TAU); ring(-0.4, -0.4, 11.4, PLANK, 1.4, PI, TAU); for q: Array in [[-7.0, -3.0, 4.6, RED], [6.6, -3.2, 4.8, Color("e0862c")], [0.0, -5.0, 5.2, GOLD], [-2.6, -1.6, 3.8, GREEN]]: dot(q[0], q[1], q[2], q[3].darkened(0.22)); dot(q[0] - 0.7, q[1] - 0.7, q[2] - 1.0, q[3])
+	poly([-13, 0, 13, 0, 9.6, 14, -9.6, 14], Color("b57a42")); poly([3, 0, 13, 0, 9.6, 14, 3, 14], Color("8d5a2e")); for y: float in [4.0, 8.6]: path([-12.0 + y * 0.24, y, 12.0 - y * 0.24, y], Color("6b4524"), 1.1)
+	for x: float in [-8.0, -3.0, 2.0, 7.0]: line(x, 1, x * 0.8, 13.6, Color("d9a566"), 1.2)
+	rr(-14, -1.6, 28, 3.6, 1.6, Color("d9a566")); rr(-14, 0.6, 28, 1.4, 0.7, Color("8d5a2e"))
+func _fest_hunt() -> void:
+	put(0, 0, 0.6); path([-3, -15, 5, -9, 7.6, 0, 5, 9, -3, 15], Color("5a3820"), 3.6); path([-3.6, -14.6, 4.2, -8.8, 6.8, 0, 4.2, 8.8, -3.6, 14.6], Color("a86f40"), 1.8); line(-3, -15, -3, 15, Color("efe6d0"), 0.9); path([6.6, -2.8, 7.2, 2.8], RED, 3.6)
+	line(-14, 0, 13, 0, Color("d9bd8c"), 1.7); poly([16, 0, 10.6, -3, 10.6, 3], STEEL.lightened(0.2)); poly([-15, -2.6, -9, -2.6, -7, 0, -9, 2.6, -15, 2.6, -13, 0], BLUE)
+func _fest_mining() -> void:
+	ring(0, -9.4, 5.6, STEEL, 1.8, PI, TAU); poly([-6.4, -9, 6.4, -9, 4, -13, -4, -13], IRON.lightened(0.15)); rr(-7.6, -9.6, 15.2, 3.4, 1.2, IRON); rr(-6.4, -6.4, 12.8, 14, 1.6, Color("ffd569")); oval(0, 1.4, 3.0, 5.0, Color("ff9c38")); oval(0, 2.8, 1.6, 3.0, Color("fff4c4"))
+	for x: float in [-6.4, 0.0, 6.4]: line(x, -7, x, 8, IRON, 1.5)
+	rr(-8.4, 7.4, 16.8, 6.6, 1.6, IRON); rr(-8.4, 7.4, 16.8, 2.0, 1.0, IRON.lightened(0.3)); rr(-10, 13, 20, 2.4, 1.0, DARK.lightened(0.1))
+func _fest_training() -> void:
+	put(0, 0, PI / 4); rr(-2.8, -18, 5.6, 25, 2.6, Color("8d5a2e")); rr(-2.8, -18, 3.4, 25, 1.7, Color("d2985c")); line(1.4, -14, 1.4, 5, Color("6b4524"), 0.8); rr(-8, 5.6, 16, 3.6, 1.6, Color("6b4524")); rr(-8, 5.6, 16, 1.8, 0.9, Color("b57a42")); rr(-1.8, 9, 3.6, 8, 1.4, RED); for y: float in [11.0, 13.6]: line(-1.8, y, 1.8, y - 1.0, Color("7c1f2c"), 0.9)
+	dot(0, 17.6, 2.4, Color("8d5a2e"))
+func _fest_fair() -> void:
+	path([-13, -4, -15.4, 6], BLUE, 1.8); path([13, -4, 15.4, 6], RED, 1.8); _curve([-13.6, -8, -5, -8.6, 0, -5.6, 5, -8.6, 13.6, -8, 12.4, 3, 6, 6.6, 0, 1.6, -6, 6.6, -12.4, 3], GOLD); _curve([0, -5.6, 5, -8.6, 13.6, -8, 12.4, 3, 6, 6.6, 0, 1.6], RED)
+	for s: float in [-1.0, 1.0]: oval(6.4 * s, -1.4, 3.6, 2.4, DARK, -0.25 * s); gem(0, -8.6, 2.8, BLUE)
+	for q: Array in [[-6.0, -13.0, -0.4, BLUE], [0.0, -14.6, 0.0, GREEN], [6.0, -13.0, 0.4, PURPLE]]: oval(q[0], q[1], 2.0, 4.6, q[3], q[2])
+func _fest_treasure() -> void:
+	rr(-12, -1, 24, 13, 1.6, PLANK.darkened(0.12)); box(-12, 4, 24, 1.0, TIMBER); box(-12, 8, 24, 1.0, TIMBER); _curve([-12.6, -1.6, -11, -9, 0, -11.4, 11, -9, 12.6, -1.6, 0, -1.8], PLANK); path([-10, -7.6, 0, -9.8, 10, -7.6], PLANK.lightened(0.25), 1.2)
+	for x: float in [-9.4, 7.0]: box(x, -9.0, 2.6, 21, GOLD_D); box(x, -9.0, 1.3, 21, GOLD)
+	rr(-13, -2.6, 26, 3.2, 1.0, GOLD); rr(-3.2, -3.6, 6.4, 7.6, 1.4, GOLD_L); dot(0, -0.6, 1.4, DARK); box(-0.6, -0.4, 1.2, 3, DARK)
+func _fest_trade() -> void:
+	line(0, -13, 0, 12, GOLD_D, 2.8); line(-0.6, -13, -0.6, 12, GOLD, 1.3); poly([-7, 15, 7, 15, 3.4, 11, -3.4, 11], GOLD); path([-11, -8.6, 0, -11, 11, -6.4], GOLD_D, 2.4); path([-11, -9.2, 0, -11.6, 11, -7.0], GOLD_L, 1.0); dot(0, -13.4, 2.2, GOLD)
+	for q: Array in [[-11.0, -8.6, 3.0], [11.0, -6.4, 5.2]]: line(q[0], q[1], q[0] - 4.6, q[2], STEEL, 0.9); line(q[0], q[1], q[0] + 4.6, q[2], STEEL, 0.9); _curve([q[0] - 5.4, q[2], q[0] + 5.4, q[2], q[0] + 2.6, q[2] + 3.6, q[0] - 2.6, q[2] + 3.6], GOLD)
+	coin(-11, 0.6, 2.9); coin(10, 3.2, 2.5); coin(12.4, 2.0, 2.5)
+func _fest_build() -> void: put(-6.4, 9.6, 0.62, 0.74); hammer(26.0)

@@ -18,7 +18,7 @@ var raw := {}; var waiting: Array = []     # what the server has said, and what 
 var q := 0; var taken := {}                # the mail that is in your save already, by its roll
 var done: Array = []                       # the last of it that the server has let go of: if it ever comes again, because the server lost a few seconds, it counts for nothing
 var knows: Array = []                      # what this server can do, see can()
-const LEVEL := 2                           # what this game understands: 2 is "owed" and "you"
+const LEVEL := 3                           # what this game understands: 2 is "owed" and "you", 3 the letter "rank"
 const DONE := 100
 const MANY := 600                          # so much of a task the server counts at once
 var pass_ := ""        # in an account: what this device is logged in with. It takes the place of the key
@@ -109,6 +109,7 @@ func _hear(d: Dictionary, t: float) -> void:
 		"hi": there = true; tries = 0; why = ""; _clock(d); pinged = t; found_for = "?"; raw = {}; knows = d.can if d.get("can") is Array else []; if remote or str(d.get("clan", "")) != "": flush(t)
 		"pong": _clock(d)
 		"found": found_for = str(d.get("text", "")); found = d.all if d.get("all") is Array else []; found_at = t; changed.emit()
+		"ranking": ranks = d if d.get("all") is Array else {}; changed.emit()
 		"mine": asked = d.asked if d.get("asked") is Array else []; called = d.called if d.get("called") is Array else []; changed.emit()
 		"told": joining = false; told.emit(str(d.get("what", "")), "" if d.get("ok") == true else str(d.get("why", "unknown")))
 		"re": 
@@ -192,6 +193,10 @@ func cancel(id: String, _t: float) -> Dictionary: return _later({t = "cancel", i
 func refuse(id: String, _t: float) -> Dictionary: return _later({t = "refuse", id = id})
 func invite(name_: String, _t: float) -> Dictionary: return _later({t = "invite", name = name_}) if remote else GuildState._no("no_connection")
 func report(kind: String, id: String, why_: String) -> Dictionary: return _later({t = "report", kind = kind, id = id, why = why_}) if can("report") else GuildState._no("offline")
+var ranks := {}; var ranks_at := -INF
+func ranking() -> Dictionary:
+	var t := Time.get_ticks_msec() / 1000.0; if there and t - ranks_at > 30.0: ranks_at = t; _say({t = "ranking"})
+	return ranks
 func search(text: String) -> Array:
 	var t := Time.get_ticks_msec() / 1000.0; if there and (text != found_for or t - found_at > 15.0): found_for = text; found_at = t; _say({t = "find", text = text})
 	return found

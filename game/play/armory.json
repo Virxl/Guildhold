@@ -5,7 +5,9 @@
 		"gem_chance": 0.15,
 		"drop_least": 0.7, "drop_most": 1.0,
 		"old_share": 0.5,
-		"least_price": 10
+		"least_price": 10,
+		"improve": {"share": 0.04, "main": 16, "more": 10, "gem": 6, "boss": 3, "boss_from": 3, "jewelry": 1.4, "minutes": 0.25, "second": ["leather", "leather", "leather", "iron", "iron", "iron", "steel", "steel", "steel", "gem"]},
+		"drop_melts": 10, "drop_gems": 5
 	},
 	"slots": [
 		{"id": "weapon", "name": "Weapon", "many": "Weapons", "price": 1.0},
@@ -87,6 +89,23 @@
 		"price": "Price: %s",
 		"materials": "Materials",
 		"replaces": "Replaces: %s",
-		"made": "%s crafted"
+		"made": "%s crafted",
+		"improve": "Improve",
+		"improve_new": "New: improve what you wear with materials and gold, up to +10.",
+		"improve_tip": "Improving always works. To +%d it gives:",
+		"improve_next": "The next item you craft here starts with half of its steps or more, so it is always better.",
+		"improve_top": "Improved as far as possible.",
+		"improve_done": "%s is now +%d",
+		"starts": "Starts at +%d",
+		"starts_tip": "Starts at +%d, because you improved your %s to +%d.",
+		"melted": "Melted",
+		"melt": "Melt old items",
+		"melt_short": "Melt old",
+		"melt_tip": "Turns items you no longer need into materials.",
+		"melt_title": ["Melt 1 old item?", "Melt %d old items?"],
+		"melt_says": "You own a better one of each. What you wear stays, and your collection log and achievements keep everything.",
+		"melt_gives": "You get",
+		"melt_do": "Melt",
+		"cancel": "Cancel"
 	}
 }

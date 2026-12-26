@@ -12,7 +12,7 @@ const SAVE_EVERY := 5.0
 const TICK_EVERY := 3.0
 const SEND_EVERY := 0.5                    # a clan sends its news at most this often
 const FROM_OUTSIDE: Array[String] = ["donate", "start", "stop", "supply", "hit", "progress", "take", "say", "unsay", "mute", "unmute", "buy", "title", "chest", "edit", "profile", "leave", "remove", "promote", "demote", "hand_over", "accept", "decline"]
-const CAN: Array[String] = ["owed", "mute", "report", "account"]        # what games from before 0.15 do not know of. They get nothing they would not understand
+const CAN: Array[String] = ["owed", "mute", "report", "account", "ranking", "skill"]        # what games from before 0.15 do not know of. They get nothing they would not understand
 const QUIET_CLAN := 1209600.0              # a clan nobody has played in for two weeks is not offered to anybody
 const REASONS: Array[String] = ["hate", "spam", "name", "other"]
 const REPORT_LINES := 20
@@ -50,7 +50,7 @@ func start(port: int, folder_: String, host := "127.0.0.1") -> bool:
 	for f: String in files:
 		var g := GuildState.from_dict(_read(folder + "/clans/" + f)); if g == null: push_error("%s cannot be read and is left as it is" % f); continue
 		_take_in(g, false); for x: String in g.members: if players.has(x) and players[x].has("had"): g.mail[x] = _not_had(x, g.mail[x])        # the clan may be a few seconds older than the players
-	_lists(); var e := tcp.listen(port, host); admin.start(self); if e != OK: push_error("Port %d: %s" % [port, error_string(e)])
+	accounts.mend(now()); _lists(); var e := tcp.listen(port, host); admin.start(self); if e != OK: push_error("Port %d: %s" % [port, error_string(e)])
 	saved_at = now(); return e == OK
 func stop() -> void: save(); for c in conns: c.ws.close(1001, "restart"); c.ws.poll()
 func stats() -> Dictionary: return {online = here.size(), players = players.size(), clans = clans.size(), accounts = accounts.all.size()}
@@ -87,7 +87,7 @@ func _clean(s: String) -> String: return filter.clean(s)
 # ---- the loop
 
 func poll() -> void:
-	var t := now()
+	var t := now(); _close_week(t)        # first of all: the next request may begin the new week in a guild
 	while tcp.is_connection_available():
 		var s := tcp.take_connection(); if conns.size() >= most: s.disconnect_from_host(); continue
 		var c := Conn.new(); c.ws.inbound_buffer_size = MOST_IN; c.ws.outbound_buffer_size = MOST_TEXT; c.ws.max_queued_packets = 256; c.since = t; c.heard = t; c.filled = t; s.set_no_delay(true); if c.ws.accept_stream(s) == OK: conns.append(c)
@@ -104,7 +104,7 @@ func poll() -> void:
 	if t - asked_at >= 1.0 or t < asked_at: asked_at = t; admin.poll(self)
 ## Time passes in the clans that somebody is looking at. The others catch up when somebody comes.
 func _tick(t: float) -> void:
-	var seen := {}
+	var seen := {}; _reward(t)
 	for c in conns: if clans.has(c.clan) and not seen.has(c.clan): seen[c.clan] = true; var k: Clan = clans[c.clan]; k.g.tick(t); _touched(k)
 func _bye(c: Conn) -> void:
 	accounts.gone(c)
@@ -130,6 +130,7 @@ func _packet(c: Conn, t: float) -> void:
 			_say(c, {t = "pong", now = now()})
 			if c.clan != "": var k: Clan = clans[c.clan]; if t - float(k.g.members[c.who].seen) > 60.0: k.g.there_(c.who, t); k.g.version += 1; _touched(k)        # the others see who is there
 		"find": if t - c.finds >= 0.3: c.finds = t; _find(c, GuildState.clean(str(m.get("text", ""))), t)
+		"ranking": if t - c.finds >= 0.3: c.finds = t; _ranking(c, t)
 		"act": _act(c, m, t)
 		"took": _took(c.who, m.get("rolls")); c.owes = true; _news(c)
 		"create", "join", "ask", "cancel", "refuse", "invite", "report": c.ack = maxi(c.ack, int(GuildState._n(m.get("q")))); c.owes = true; var why: String = call("_" + what, c, m, t); _say(c, {t = "told", what = what, ok = why == "", why = _known(c, why)}); _news(c); _mine(c.who)
@@ -203,13 +204,18 @@ func _touched(k: Clan) -> void:
 	for x: String in k.g.owed: _owe(x, k.g.owed[x])
 	k.g.owed.clear(); if k.version == k.g.version: return
 	k.last = k.g.members.values().reduce(func(a: float, m: Dictionary) -> float: return maxf(a, float(m.seen)), 0.0); k.version = k.g.version; k.dirty = true; var id := k.g.id; var m := k.g.members
-	for x: String in k.had: if not m.has(x) and players.has(x) and players[x].clan == id: players[x].clan = ""; _gone(x); _move(x, "")
-	for x: String in m: if not k.had.has(x) and players.has(x): players[x].clan = id; _move(x, id); _forget(x, id)
+	for x: String in k.had: if not m.has(x) and players.has(x) and players[x].clan == id: _chests_of(k, x); players[x].clan = ""; _gone(x); _move(x, "")
+	for x: String in m: if not k.had.has(x) and players.has(x): _chests_for(k, x); players[x].clan = id; _move(x, id); _forget(x, id)
 	k.had = {}; for x: String in m: k.had[x] = true
 	var l := str([k.g.asked.keys(), k.g.invited.keys()]); if l != k.lists: k.lists = l; _match(asked, k.g.asked, id); _match(called, k.g.invited, id)
 	var by := {}; for x: String in k.g.invited: by[x] = str([k.g.invited[x].by_id, k.g.invited[x].by])
 	for x: String in by: if k.by.get(x, by[x]) != by[x]: _mine(x)        # somebody else has invited them again
 	k.by = by
+## Every member may open the weekly chests, also somebody new. Each of them once a week, in whatever guild: so how many somebody has had goes with them.
+func _chests_of(k: Clan, x: String) -> void:
+	var n := int(k.g.chest.took.get(x, 0)); if n > 0: players[x].chests = {week = k.g.week, n = n}; players_dirty = true
+func _chests_for(k: Clan, x: String) -> void:
+	var h: Variant = players[x].get("chests"); if h is Dictionary and int(h.week) == k.g.week and int(h.n) > int(k.g.chest.took.get(x, 0)): k.g.chest.took[x] = int(h.n); k.dirty = true
 func _move(x: String, to: String) -> void: if here.has(x): var c: Conn = here[x]; c.clan = to; c.sent = 0; c.mail = ""; c.owes = true
 ## Whoever has a clan now no longer asks others.
 func _forget(x: String, but: String) -> void:
@@ -308,6 +314,7 @@ func _create(c: Conn, m: Dictionary, t: float) -> String:
 		if JSON.stringify(m.clan).length() > MOST_MOVED: return "unknown"
 		g = GuildState.from_dict(m.clan); if g == null or g.members.size() != 1 or not g.members.has(c.who): return "unknown"
 		g.id = "%x%08x" % [int(t), g.rng.randi()]; g.asked.clear(); g.invited.clear(); g.answers.clear(); g.quiet.clear(); g.barred.clear(); if c.level > 1 and filter.has(g.name): return "bad_name"
+		g.medals = [0, 0, 0]; g.best = 0; g.ranked_for = -1; g.chest.n = mini(int(g.chest.n), int(GuildState.num.chest[-1].need))        # its weekly chests stay, but nobody comes first with points the server has not seen
 		var own := func(e: Dictionary) -> bool: return e.who == c.who or (e.who in ["", GuildState.CLAN] and e.what != GuildState.SAY)        # nobody can bring words of others
 		g.chat = g.chat.filter(own); g.log_ = g.log_.filter(own)
 		g.name = _clean(g.name); g.about = _clean(g.about); if not g.notice.is_empty(): g.notice.text = _clean(g.notice.text)
@@ -347,6 +354,54 @@ func _find(c: Conn, text: String, t: float) -> void:
 		if text == "" and (k.g.entry == "closed" or k.g.members.size() >= k.g.room() or _ago(k, t) > QUIET_CLAN): continue
 		all.append([_worth(k, t), k]); if all.size() >= 400: break
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0]); _say(c, {t = "found", text = text, all = all.slice(0, 30).map(func(q: Array) -> Dictionary: return _card(q[1], t, c.who))})
+## The guilds of this week. The points are what fills the weekly chest: one for a finished task, three for a won raid. Tasks are as large as the guild that plays, so a small one can win.
+var ranked := []; var ranked_at := -INF
+static func _first(a: Dictionary, b: Dictionary) -> bool: return a.points > b.points if a.points != b.points else a.renown > b.renown if a.renown != b.renown else a.id < b.id
+func _ranking(c: Conn, t: float) -> void:
+	var w := GuildState.week_of(t)
+	if t - ranked_at > 20.0 or t < ranked_at or GuildState.week_of(ranked_at) != w:
+		ranked_at = t; ranked = clans.values().filter(func(k: Clan) -> bool: return k.g.week == w and int(k.g.chest.n) > 0).map(func(k: Clan) -> Dictionary: return {id = k.g.id, name = k.g.name, colour = k.g.colour, crest = k.g.crest, pattern = k.g.pattern, level = k.g.level(), members = k.g.members.size(), points = int(k.g.chest.n), renown = k.g.renown, medals = k.g.medals.duplicate()})
+		ranked.sort_custom(_first)
+		for i in ranked.size(): ranked[i].place = i + 1; ranked[i].erase("renown")
+	var mine := ranked.filter(func(x: Dictionary) -> bool: return x.id == c.clan); _say(c, {t = "ranking", week = w, all = ranked.slice(0, 20), mine = mine[0] if not mine.is_empty() else {}, count = ranked.size(), last = _last(c.clan)})
+
+
+# ---- the end of a week. league.json holds the final list of the last one, with who was in each guild that gets something. Only when it is on the disk are the rewards given.
+# Each guild remembers for which week it had them, in the same file as the coins: so after a crash nobody gets them twice, and nobody goes without.
+
+var league := {}                          # {week: up to which week it is settled, of: the week of the list, all: [{id, name, place, points, renown, who}]}
+var league_at := -INF; var due := []      # when it may be tried again after a full disk, and the guilds that still get their reward
+func _league() -> void:
+	var d: Variant = _read(folder + "/league.json"); league = {week = GuildState.week_of(now()) - 1, of = -1, all = []}        # without the file it begins with this week
+	if d is Dictionary and d.get("all") is Array and (d.get("week") is float or d.get("week") is int): league.week = int(d.week); league.of = int(GuildState._n(d.get("of"), -1.0)); league.all = d.all.filter(func(x: Variant) -> bool: return x is Dictionary and x.get("id") is String and x.get("who") is Array)
+	else: _write(folder + "/league.json", league)
+	due = league.all.duplicate(); _close_week(now()); _reward(now())
+## The week is over, or was while the server was off: then the guilds still have the points they had when it stopped.
+func _close_week(t: float) -> void:
+	if league.is_empty(): _league(); return        # the first time round, right after the start
+	var w := GuildState.week_of(t); if int(league.week) > w: league.week = w - 1        # the clock was far ahead and has been put right
+	if int(league.week) >= w - 1 or absf(t - league_at) < 60.0: return
+	var of := -1; for k: Clan in clans.values(): for q: Dictionary in _weeks(k): if int(q.week) < w and int(q.week) > int(league.week): of = maxi(of, int(q.week))
+	var all := []; var in_ := {}
+	for k: Clan in clans.values():
+		for q: Dictionary in _weeks(k):
+			if int(q.week) != of or of < 0: continue
+			var who: Array = q.who.filter(func(x: String) -> bool: return not in_.has(x) and players.get(x, {}).get("clan", k.g.id) == k.g.id) if GuildState.rank_coins(1, int(q.n)) > 0 else []; for x: String in who: in_[x] = true        # nobody in two guilds
+			all.append({id = k.g.id, name = k.g.name, points = int(q.n), renown = k.g.renown, who = who}); break
+	all.sort_custom(_first); for i in all.size(): all[i].place = i + 1
+	var d := {week = w - 1, of = of, all = all}; league_at = t; if not _write(folder + "/league.json", d): return        # tried again in a minute. Until then the guilds remember how their week ended
+	league = d; league_at = -INF; due = all.duplicate(); ranked_at = -INF
+## The points of a guild that have not been counted yet: of the week it is in, and of the one before if it is already in the next.
+func _weeks(k: Clan) -> Array: return [{week = k.g.week, n = int(k.g.chest.n), who = k.g.members.keys()}, k.g.ended].filter(func(q: Dictionary) -> bool: return int(q.get("n", 0)) > 0)
+## A hundred at a time, so that not all files are written in the same moment.
+func _reward(t: float) -> void:
+	for x: Dictionary in due.slice(0, 100): if clans.has(x.id): var k: Clan = clans[x.id]; if k.g.ranked_for != int(league.of): k.g.tick(t); k.g.ranked(int(league.of), int(x.place), int(x.points), x.who, t); _touched(k)
+	due = due.slice(100)
+## How the last week ended, for the page: the first three, and the guild of whoever asks. A guild that has another name now is shown with that.
+func _last(id: String) -> Dictionary:
+	if league.get("all", []).is_empty(): return {}
+	var mine: Array = league.all.filter(func(x: Dictionary) -> bool: return x.id == id)
+	return {week = league.of, all = league.all.slice(0, 3).map(func(x: Dictionary) -> Dictionary: var g: GuildState = clans[x.id].g if clans.has(x.id) else null; return {id = x.id, name = g.name if g else str(x.name), place = int(x.place), points = int(x.points), colour = g.colour if g else 0, crest = g.crest if g else 0, pattern = g.pattern if g else ""}), mine = {place = int(mine[0].place), points = int(mine[0].points), coins = GuildState.rank_coins(int(mine[0].place), int(mine[0].points))} if not mine.is_empty() else {}}
 func _on(k: Clan) -> int: return k.g.members.keys().filter(func(x: String) -> bool: return here.has(x)).size()
 ## Seconds since somebody of the clan was there.
 func _ago(k: Clan, t: float) -> float: return 0.0 if _on(k) > 0 else maxf(0.0, t - k.last)
@@ -382,7 +437,8 @@ func _news(c: Conn, all := false) -> void:
 		return
 	var k: Clan = clans.get(c.clan); if k == null: return
 	_look(k); if all: c.sent = 0
-	var letters := _mail(c.who, k); var mail := JSON.stringify(letters, "", true, true); if c.sent == k.stamp and mail == c.mail and not c.owes: return
+	var letters := _mail(c.who, k); if c.level < 3: letters = letters.filter(func(m: Dictionary) -> bool: return m.what != "rank")        # a game from before 0.18 does not know it. The coins are there all the same
+	var mail := JSON.stringify(letters, "", true, true); if c.sent == k.stamp and mail == c.mail and not c.owes: return
 	var d := {}; var whole := c.sent == 0; var full := k.g.to_dict(); for x: String in k.texts: if int(k.at[x]) > c.sent: d[x] = full[x]
 	if mail != c.mail or whole:
 		d.mail = {c.who: letters}; if c.level < 2: players[c.who].shown = letters.map(func(m: Dictionary) -> int: return int(m.roll)); players_dirty = true

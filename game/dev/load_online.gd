@@ -18,10 +18,10 @@ func _process(_d: float) -> bool:
 	for i in all.size():
 		var o := all[i]; if not o.there: continue
 		var boss := i - i % 20
-		if not o.has() and i == boss: o.create(who(i), "Clan %d" % boss, 1, 1, now)
+		if not o.has() and i == boss: o.create(who(i), "Guild %d" % boss, 1, 1, now)
 		elif not o.has() and all[boss].has(): o.join(all[boss].guild.id, who(i), now)
 		if not o.has(): continue
 		if randf() < 0.7: o.send("progress", {kind = "click", n = randi() % 9 + 1}, o.now(now)); acts += 1
 		if randf() < 0.3 and o.waiting.is_empty(): var k := randi() % 3; var r := o.send(["donate", "say", "donate"][k], [{k = randi() % 6}, {text = "Hello everybody"}, {k = randi() % 6}][k], o.now(now)); acts += 1; if r.ok: asked[i] = Time.get_ticks_msec()
 	if t < secs: return false
-	late.sort(); print("RESULT %d players, %d connected, %d in clans, %d requests, %d answers: half within %d ms, 99%% within %d ms" % [count, all.filter(func(o: OnlineGuild) -> bool: return o.there).size(), all.filter(func(o: OnlineGuild) -> bool: return o.has()).size(), acts, late.size(), late[late.size() / 2] if late.size() else -1, late[int(late.size() * 0.99)] if late.size() else -1]); return true
+	late.sort(); print("RESULT %d players, %d connected, %d in guilds, %d requests, %d answers: half within %d ms, 99%% within %d ms" % [count, all.filter(func(o: OnlineGuild) -> bool: return o.there).size(), all.filter(func(o: OnlineGuild) -> bool: return o.has()).size(), acts, late.size(), late[late.size() / 2] if late.size() else -1, late[int(late.size() * 0.99)] if late.size() else -1]); return true

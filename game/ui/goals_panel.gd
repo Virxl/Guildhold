@@ -1,5 +1,5 @@
 class_name GoalsPanel extends VBoxContainer
-## The page Goals. It has five tabs: the goals, the collection log (ui/log_page.gd), with the first pet the pets (ui/pets_page.gd), from the fifth prestige on the mastery (ui/mastery_page.gd), and the achievements (ui/achieve_page.gd).
+## The page Goals. It has six tabs: the goals, the collection log (ui/log_page.gd), with the first pet the pets (ui/pets_page.gd), from the fifth prestige on the mastery (ui/mastery_page.gd), the achievements (ui/achieve_page.gd), and the statistics (ui/stats_page.gd).
 ## The three goals that come first are large cards: what is done, then what is nearest. The others are short rows below them. While you look they stay where they are: only one that is done or collected changes places with another, so that the finished ones are always first.
 
 const FIRST := 3                     # how many are large
@@ -23,6 +23,7 @@ var found: Collection
 var pets: Pets
 var pets_: PetsPage
 var achieve_: AchievePage
+var stats_: StatsPage
 var skill: Improve                   # the fourth tab, from the fifth prestige on: ui/mastery_page.gd
 var skill_: MasteryPage
 
@@ -33,17 +34,18 @@ func setup(g: Goals, p: Panels) -> void:
 	var two := Kit.row(30 if p.page.x > 900.0 else 20); var names := head.get_child(0); names.get_child(0).queue_free(); names.add_child(two); names.move_child(two, 0); found = g.game.feature("collection"); pets = g.game.feature("pets"); skill = g.game.feature("improve"); if (tab == 2 and pets.have.is_empty()) or (tab == 3 and not skill.mastery_open()): tab = 0
 	if on_log and not found.mark("goals") and g.mark("goals"): on_log = false
 	if Phone.on: add_theme_constant_override("separation", 6); two.custom_minimum_size.y = 44; two.add_theme_constant_override("separation", 24); all.size_flags_horizontal = SIZE_SHRINK_END
-	for i in 5: var t := Tab.new([g.ui.title, Collection.ui.tab, Pets.ui.tab, Improve.mastery.ui.tab, Achieve.ui.tab][i], tab == i); t.pressed.connect(func() -> void: show_tab(i)); two.add_child(t); tabs.append(t)
-	log_ = LogPage.new(); log_.visible = false; add_child(log_); pets_ = PetsPage.new(); pets_.visible = false; add_child(pets_); skill_ = MasteryPage.new(); skill_.visible = false; add_child(skill_); achieve_ = AchievePage.new(); achieve_.visible = false; add_child(achieve_); show_tab(tab)
+	for i in 6: var t := Tab.new([g.ui.title, Collection.ui.tab, Pets.ui.tab, Improve.mastery.ui.tab, Achieve.ui.tab, Stats.data.tab][i], tab == i); t.pressed.connect(func() -> void: show_tab(i)); two.add_child(t); tabs.append(t)
+	log_ = LogPage.new(); log_.visible = false; add_child(log_); pets_ = PetsPage.new(); pets_.visible = false; add_child(pets_); skill_ = MasteryPage.new(); skill_.visible = false; add_child(skill_); achieve_ = AchievePage.new(); achieve_.visible = false; add_child(achieve_); stats_ = StatsPage.new(); stats_.visible = false; add_child(stats_); show_tab(tab)
 
 
 func show_tab(k: int) -> void:
-	tab = k; bar.visible = k == 0; sub.visible = k == 0 and not Phone.on; log_.visible = k == 1; pets_.visible = k == 2; skill_.visible = k == 3; achieve_.visible = k == 4; if k == 2: pets.ask = false
+	tab = k; bar.visible = k == 0; sub.visible = k == 0 and not Phone.on; log_.visible = k == 1; pets_.visible = k == 2; skill_.visible = k == 3; achieve_.visible = k == 4; stats_.visible = k == 5; if k == 2: pets.ask = false
 	var z := Vector2(panels.page.x - 10.0, panels.page.y - 60.0 - (16.0 if panels.fixed != Vector2.ZERO else 0.0)); if Phone.on: z.y = panels.page.y - 58.0
 	for i in tabs.size(): tabs[i].turn(k == i)
 	if k == 1 and log_.log_ == null: log_.setup(found, panels, z)
 	if k == 2 and pets_.pets == null: pets_.setup(pets, panels, z)
 	if k == 4 and achieve_.of == null: achieve_.setup(goals.game.feature("achieve"), panels, z)
+	if k == 5 and stats_.of == null: stats_.setup(goals.game.feature("stats"), panels, z)
 	if k == 3 and skill_.f == null: skill_.setup(skill, panels, z)
 	refresh()
 
@@ -57,9 +59,10 @@ func take(id_: String, from: Control) -> void:
 
 func refresh() -> void:
 	if pets.ask: show_tab(2); return        # the note about a new pet was clicked
-	tabs[0].put(tab != 0 and goals.mark("goals")); tabs[1].visible = found.open(); tabs[1].put(tab != 1 and found.mark("goals")); tabs[2].visible = not pets.have.is_empty(); tabs[2].put(tab != 2 and not pets.fresh.is_empty()); tabs[3].visible = skill.mastery_open(); tabs[3].put(tab != 3 and skill.news)
+	tabs[0].put(tab != 0 and goals.mark("goals")); tabs[1].visible = found.open(); tabs[1].put(tab != 1 and found.mark("goals")); tabs[2].visible = not pets.have.is_empty(); tabs[2].put(tab != 2 and (not pets.fresh.is_empty() or goals.game.feature("trips").mark("goals"))); tabs[3].visible = skill.mastery_open(); tabs[3].put(tab != 3 and skill.news)
 	tabs[4].put(tab != 4 and not (goals.game.feature("achieve") as Achieve).fresh.is_empty())
 	if tab == 4: all.visible = false; achieve_.refresh(); return
+	if tab == 5: all.visible = false; stats_.refresh(); return
 	if tab == 1: all.visible = false; log_.refresh(); return
 	if tab == 2: all.visible = false; pets_.refresh(); return
 	if tab == 3: all.visible = false; skill_.refresh(); return

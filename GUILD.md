@@ -1,7 +1,7 @@
-Note: this is the history of 0.5. There is no team any more, and guilds are called clans. CLANS.md replaces the parts of this file about raids, stars, members, the guild hall and prestige.
+Note: this is the history of 0.5. There is no team any more, and from 0.7 to 0.16 guilds were called clans. Since 0.17 they are called guilds again. CLANS.md replaces the parts of this file about raids, stars, members, the guild hall and prestige.
 
 # Version 0.5: Guildhold
-The user asked for: "think up a new theme that appeals to majority of peoples interests, make early game progression faster, and then scale it down later, however add a prestige system that rewards prestiges, we don't want prestiges to be something you can spam however." And: "use shop titans as an inspiration for what i want with the clan system, everyone has to chip in for upgrades etc that benefit everyone in the clan."
+The goals of this version: a theme for many people, a faster start and a slower late game, a prestige system that is worth it and cannot be repeated over and over, and a guild system in the manner of Shop Titans, where everybody pays into upgrades that help all members.
 Earlier wishes that still hold: relatively serious, very visually pleasing, little clutter, a really nice UI, a grid of upgrades like Melvor, plain realistic wording (no poetic or cute lines, no jokes), conventional menus, simple little characters with stickman faces, not overwhelming, somebody who hardly plays games sees at once what to do, raids are what you work towards, upgrades feel like upgrades, repetitive but rewarding. Never encourage leaving the game. Single player for now: the other members are played by the computer. Nothing online, nothing to pay for. No sleeping giants.
 
 ## The theme: a fantasy adventurers' guild

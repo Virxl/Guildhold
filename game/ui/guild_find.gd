@@ -66,13 +66,20 @@ static func lately(c: Dictionary) -> Array:
 class Clan extends PanelContainer:
 	func _init(of: GuildFind, c: Dictionary, asked: bool) -> void:
 		var u := of.u; add_theme_stylebox_override("panel", PageBits.lit(12, 8)); mouse_filter = MOUSE_FILTER_PASS; var all := Kit.col(6); all.mouse_filter = MOUSE_FILTER_PASS; add_child(all); var h := Kit.row(14); h.mouse_filter = MOUSE_FILTER_PASS; all.add_child(h); h.add_child(GuildCrest.new(Vector2(42, 60), int(c.colour), int(c.crest), false, str(c.get("pattern", "")))); var v := Kit.col(0); h.add_child(GuildBits.middle(GuildBits.wide(v))); var entry := str(c.entry) if str(c.entry) in GuildState.ENTRY else "closed"
-		var top := Kit.row(12); v.add_child(top); var n := RaidBits.short(Kit.text(c.name, 18, Pal.CREAM, "serif")); n.size_flags_horizontal = SIZE_EXPAND_FILL; top.add_child(n); var a := Kit.row(12); v.add_child(a); a.add_child(Kit.text(u.level % int(c.level), 14, GuildBits.YOU, "bold")); a.add_child(Kit.text(u.count % [int(c.members), int(c.get("room", GuildState.num.members))], 14, Pal.CREAM)); a.add_child(Kit.text(u.find_doors[entry], 14, Pal.GOOD if entry == "open" else Pal.MUTED))
+		var top := Kit.row(12); v.add_child(top); var n := RaidBits.short(Kit.text(c.name, 18, Pal.CREAM, "serif")); top.add_child(GuildMarks.Name.new(n, c.get("medals"))); var a: Container = Kit.row(12)
+		if Phone.on: a = HFlowContainer.new(); a.add_theme_constant_override("h_separation", 12); a.add_theme_constant_override("v_separation", 0)        # with large text it takes a second line
+		v.add_child(a); a.add_child(Kit.text(u.level % int(c.level), 14, GuildBits.YOU, "bold")); a.add_child(Kit.text(u.count % [int(c.members), int(c.get("room", GuildState.num.members))], 14, Pal.CREAM)); a.add_child(Kit.text(u.find_doors[entry], 14, Pal.GOOD if entry == "open" else Pal.MUTED))
 		var when := GuildFind.lately(c); if when[0] != "": top.add_child(GuildBits.middle(Kit.text(when[0], 14, when[1])))
 		if str(c.get("about", "")) != "": v.add_child(RaidBits.short(Kit.text(c.about, 14, Pal.MUTED)))
 		if of.link.can("report"):        # only while the mouse is on the clan
-			a.add_child(Kit.push()); var b := Kit.button(u.report, "quiet", 14); b.add_theme_stylebox_override("normal", Kit.flat(Color(0, 0, 0, 0), 5, Color.TRANSPARENT, 8, 0)); b.add_theme_stylebox_override("hover", Kit.flat(Color(0.75, 0.84, 1.0, 0.09), 5, Color.TRANSPARENT, 8, 0)); b.mouse_filter = MOUSE_FILTER_PASS; b.modulate.a = 0.0 if not Phone.on else 0.8; a.add_child(b); if not Phone.on: mouse_entered.connect(func() -> void: b.modulate.a = 1.0); mouse_exited.connect(func() -> void: b.modulate.a = 0.0)
+			if not Phone.on: a.add_child(Kit.push())
+			var b := Kit.button(u.report, "quiet", 14); b.add_theme_stylebox_override("normal", Kit.flat(Color(0, 0, 0, 0), 5, Color.TRANSPARENT, 8, 0)); b.add_theme_stylebox_override("hover", Kit.flat(Color(0.75, 0.84, 1.0, 0.09), 5, Color.TRANSPARENT, 8, 0)); b.mouse_filter = MOUSE_FILTER_PASS; b.modulate.a = 0.0 if not Phone.on else 0.8; a.add_child(b); if not Phone.on: mouse_entered.connect(func() -> void: b.modulate.a = 1.0); mouse_exited.connect(func() -> void: b.modulate.a = 0.0)
 			b.pressed.connect(func() -> void: if all.get_child_count() == 1: var r := GuildReport.new(of.page, "clan", c.id); all.add_child(r); r.closed.connect(r.queue_free))
-		if float(c.get("barred", 0.0)) > 0.0: var l := Kit.text(u.find_barred % Game.span(float(c.barred)), 14, Pal.MUTED); l.tooltip_text = GuildState.data.why.barred; l.mouse_filter = MOUSE_FILTER_PASS; h.add_child(GuildBits.middle(l)); return
+		if float(c.get("barred", 0.0)) > 0.0:
+			var l := Kit.text(u.find_barred % Game.span(float(c.barred)), 14, Pal.MUTED); l.tooltip_text = GuildState.data.why.barred; l.mouse_filter = MOUSE_FILTER_PASS; h.add_child(GuildBits.middle(l)); if Phone.on: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 120.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			return
 		var full: bool = int(c.members) >= int(c.get("room", GuildState.num.members)); if entry == "closed" and not asked: return
-		if asked: h.add_child(GuildBits.middle(Kit.text(u.asked, 14, Pal.MUTED))); of._small(h, u.take_back, "soft", "cancel", c.id).custom_minimum_size = Vector2(112, Phone.tall(38.0)); return
+		if asked:
+			var l := Kit.text(u.asked, 14, Pal.MUTED); h.add_child(GuildBits.middle(l)); if Phone.on: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 84.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			of._small(h, u.take_back, "soft", "cancel", c.id).custom_minimum_size = Vector2(112, Phone.tall(38.0)); return
 		var b := of._small(h, u.find_full if full else u.join if entry == "open" else u.ask, "wait" if full else "go" if entry == "open" else "soft", "join" if entry == "open" else "ask", c.id); b.custom_minimum_size = Vector2(112, Phone.tall(38.0)); b.disabled = full

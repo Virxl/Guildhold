@@ -182,11 +182,11 @@ func _base() -> String: return (get_parent() as Node).get("base")
 ## Asks before a character is deleted. Nothing else can be pressed meanwhile.
 func _sure(i: int) -> void:
 	var over := ColorRect.new(); over.color = Color(0.025, 0.045, 0.11, 0.62); var at := (stage.size - Vector2(440, 160)) / 2; over.position = -stage.position; over.size = size; stage.add_child(over)
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.panel()); var v := Kit.col(10); p.add_child(Kit.pad(v, 26, 22, 26, 22)); p.add_child(Kit.Trim.new()); v.add_child(Kit.text(words.title.sure % (cast[i].me.name if cast[i].made else words.title.this), 22, Pal.CREAM, "serif")); v.add_child(Kit.wrap(words.title.lost, 15, Pal.CREAM)); v.add_child(Kit.gap(0, 4)); var h := Kit.row(10); v.add_child(h); h.add_child(Kit.push())
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.panel()); var v := Kit.col(10); p.add_child(Kit.pad(v, 26, 22, 26, 22)); p.add_child(Kit.Trim.new()); v.add_child(Kit.text(words.title.sure % (cast[i].me.name if cast[i].made else words.title.this), 22, Pal.CREAM, "serif")); v.add_child(Kit.wrap(w_().lost if Account.owns(cast[i].path) else words.title.lost, 15, Pal.CREAM)); v.add_child(Kit.gap(0, 4)); var h := Kit.row(10); v.add_child(h); h.add_child(Kit.push())
 	var no := Kit.button(words.title.no, "soft", 15); no.pressed.connect(func() -> void: p.queue_free(); over.queue_free(); no_ = null); no_ = no; h.add_child(no)
 	var yes := Kit.button(words.title.delete, "go", 15); yes.pressed.connect(func() -> void:
 		if Account.owns(cast[i].path):
-			yes.disabled = true; var r := await Account.one.drop(i); if not r.ok: no.pressed.emit(); _tell(r.why); return
+			yes.disabled = true; var r := await Account.one.drop(i, (cast[i].feature("guild") as Guild).link.me); if not r.ok: no.pressed.emit(); _tell(r.why); return
 		if cast[i].remove(): page = "gone"; chosen.emit("deleted", {})
 		else: OS.alert(words.title.stuck, "Guildhold"))
 	h.add_child(yes); _at(p, at.x, at.y, 440, 0); (func() -> void: p.size = Vector2(440, 0)).call_deferred(); no.grab_focus.call_deferred()
@@ -224,6 +224,7 @@ class Role extends Button:
 		for n in ["normal", "hover", "pressed", "focus"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
 		mark_ = Kit.Mark.new(c.emblem, Pal.MUTED, 30); mark_.position = Vector2(z.x / 2 - 15, 14); add_child(mark_); label = Kit.text(c.name, 23, Pal.CREAM, "serif"); label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; label.position = Vector2(0, 48); label.size = Vector2(z.x, 32); add_child(label)
 		var l := Kit.wrap("%s\n%s" % [c.raid, c.daily], 14, Pal.CREAM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("line_spacing", 5); l.position = Vector2(6, 88); l.size = Vector2(z.x - 12, 60); add_child(l)
+		if z.y < 150.0: mark_.position = Vector2(10, 6); mark_.scale = Vector2(0.8, 0.8); label.position = Vector2(12, 2); l.position.y = 36        # on a short phone the sign stands beside the name
 		for sig: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: sig.connect(queue_redraw)
 	func put(yes: bool) -> void: on = yes; label.add_theme_color_override("font_color", Pal.EMBER if yes else Pal.CREAM); mark_.c = Pal.EMBER if yes else Pal.MUTED; mark_.queue_redraw(); queue_redraw()
 	func _draw() -> void:
@@ -357,7 +358,8 @@ func fetch_one(i: int) -> bool:
 		over_ = ask_over(w_().two, w_().two_line, [[w_().keep_here % here, func() -> void: said.append(true)], [w_().keep_there % short_of(r.r, game.content), func() -> void: said.append(false)]]); add_child(over_)
 		while said.is_empty() and is_inside_tree(): await get_tree().process_frame
 		if said.is_empty(): return false
-		over_.queue_free(); a.choose(i, r.r, said[0]); return true
+		over_.queue_free(); if a.choose(i, r.r, said[0]): return true
+		page = "title"; again(Game.characters(_base(), game.content)); _tell("disk"); return false
 	if r.how in ["ok", "newer"] or r.how == "offline" and not a.local(i).is_empty(): return true
 	page = "title"; again(Game.characters(_base(), game.content)); _tell("no_connection" if r.how == "offline" else r.how); return false
 
@@ -388,7 +390,9 @@ func _sheet(title: String, wide_ := 460.0) -> VBoxContainer:
 	var c := CenterContainer.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; _at(c, 0, 0, stage.size.x, stage.size.y); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", board()); p.custom_minimum_size.x = wide_; c.add_child(p)
 	var v := Kit.col(8 if low else 10); var y := 14 if low else 24; p.add_child(Kit.pad(v, 28, y, 28, y)); v.add_child(Kit.text(title, 28 if low else 32, Color("fff3d6"), "serif")); return v
 func _line(v: Control, k: String, name_: String, most: int, secret := false) -> LineEdit:
-	v.add_child(Kit.text(name_, 14, Pal.MUTED, "bold")); var f := GuildBits.field(most, "", 18, 42.0); f.secret = secret and not seen_; f.text = typed.get(k, ""); f.caret_column = f.text.length(); f.size_flags_horizontal = SIZE_EXPAND_FILL; f.text_changed.connect(func(s: String) -> void: typed[k] = s; _can_go()); f.text_submitted.connect(func(_s: String) -> void: if not main_.disabled: _send())
+	v.add_child(Kit.text(name_, 14, Pal.MUTED, "bold")); var f := GuildBits.field(most, "", 18, 42.0); f.secret = secret and not seen_; f.text = typed.get(k, ""); f.caret_column = f.text.length(); f.size_flags_horizontal = SIZE_EXPAND_FILL; f.text_changed.connect(func(s: String) -> void: typed[k] = s; _can_go()); f.text_submitted.connect(func(_s: String) -> void:
+		if form == "unmake": f.release_focus()        # nobody deletes everything with Enter
+		elif not main_.disabled: _send())
 	if secret:        # what you type can be looked at
 		var h := Kit.row(8); v.add_child(h); h.add_child(f); var b := Kit.button(w_().hide if seen_ else w_().show, "quiet", 14); b.focus_mode = FOCUS_NONE; b.custom_minimum_size = Vector2(64, Phone.tall(42.0)); h.add_child(b)
 		b.pressed.connect(func() -> void: seen_ = not seen_; f.secret = not seen_; b.text = w_().hide if seen_ else w_().show)
@@ -417,12 +421,15 @@ func _enter() -> void:
 	_line(v, "pass", w.new_pass if form in ["recover", "pass"] else w["pass"], 200, true)
 	err = Kit.wrap(w.why.get(wrong, w.why.unknown) if wrong != "" else w.short_pass if form in ["signup", "recover", "pass"] else "", 14, Pal.EMBER if wrong != "" else Pal.MUTED); err.visible = err.text != ""; v.add_child(err)
 	var h := Kit.row(10); v.add_child(h); var back := Kit.button(w.back, "soft", 15); back.custom_minimum_size = Vector2(110, Phone.tall(44.0)); back.pressed.connect(_back_from); back.disabled = waits; h.add_child(back)
-	main_ = Kit.button(w.waits if waits else w.goes[form], "go", 17); main_.custom_minimum_size.y = Phone.tall(44.0); main_.size_flags_horizontal = SIZE_EXPAND_FILL; main_.pressed.connect(_send); h.add_child(main_); _can_go()
+	main_ = Kit.button(w.waits if waits else w.goes[form], "go", 17); main_.custom_minimum_size.y = Phone.tall(44.0); main_.size_flags_horizontal = SIZE_EXPAND_FILL; main_.pressed.connect(_really if form == "unmake" else _send); h.add_child(main_); _can_go()
 	if form != "login": return
 	h = Kit.row(10); v.add_child(h)
 	for q: String in ["signup", "recover"]: var b := Kit.button(w.links[q], "quiet", 15); b.custom_minimum_size.y = Phone.tall(38.0); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.pressed.connect(_go_form.bind(q)); h.add_child(b)
 
 
+## Once more before an account is deleted.
+func _really() -> void:
+	over_ = ask_over(w_().sure, w_().lines.unmake, [[w_().keep, func() -> void: over_.queue_free(); over_ = null], [w_().unmake, func() -> void: over_.queue_free(); over_ = null; _send()]]); add_child(over_)
 ## Checks what can be checked here, and then asks the server.
 func _send() -> void:
 	if waits or page != "form": return

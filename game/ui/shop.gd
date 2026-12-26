@@ -43,12 +43,12 @@ var line_ := HEAD                # where the grid begins
 
 
 func setup(g: Game, p: Panels) -> void:
-	game = g; panels = p; goods = ShopGoods.new(g); room = p.page; if p.fixed == Vector2.ZERO: room.y = clampf(p.get_window().size.y / p.get_window().content_scale_factor - 170.0, 240.0, room.y)
+	ShopGoods.mode = (g.feature("stats") as Stats).buy; many.show_it(); game = g; panels = p; goods = ShopGoods.new(g); room = p.page; if p.fixed == Vector2.ZERO: room.y = clampf(p.get_window().size.y / p.get_window().content_scale_factor - 170.0, 240.0, room.y)
 	var beside := p.slim; custom_minimum_size = room; size = room; cols = int((room.x + GAP) / (LEAST + GAP)); cols = clampi(cols, 3 if Phone.on else 2, 3) if beside else maxi(4, cols); wide = (room.x - GAP * (cols - 1)) / cols; ShopCard.brief = false; ShopCard.across = wide - ShopCard.PAD * 2.0
 	head.size = Vector2(room.x, HEAD); head.mouse_filter = MOUSE_FILTER_IGNORE; head.draw.connect(_draw_head); roll.position = Vector2(-SIDE, HEAD); roll.size = Vector2(room.x + SIDE + 18.0, room.y - HEAD); roll.add_child(sheet); p._thin_bar(roll.get_v_scroll_bar()); sheet.mouse_filter = MOUSE_FILTER_PASS; sheet.draw.connect(_draw_sheet)
 	over.size = room; over.mouse_filter = MOUSE_FILTER_IGNORE; over.draw.connect(_draw_edges); sky.size = room
 	for c: Control in [roll, over, head, sky]: add_child(c)
-	many.chosen.connect(func() -> void: panels.wants.emit("sound", "tick"); refresh()); add_child(many); var right := room.x
+	many.chosen.connect(func() -> void: (game.feature("stats") as Stats).buy = ShopGoods.mode; panels.wants.emit("sound", "tick"); refresh()); add_child(many); var right := room.x
 	if p.fixed == Vector2.ZERO or beside: var x := Kit.Icon.new("close", "Close"); x.name = "Close"; x.pressed.connect(func() -> void: if beside: p.wants.emit("shop", false) else: p.shut()); add_child(x); x.size = x.custom_minimum_size; x.position = Vector2(room.x - 34.0, 0); right -= 46.0; if Phone.on: x.size = Vector2(48, 44); x.position = Vector2(room.x - 42.0, 0)
 	many.reset_size(); many.position = Vector2(right - many.size.x, 1.0); many.minimum_size_changed.connect(func() -> void: many.reset_size(); if Phone.on and beside: _low() else: many.position.x = right - many.size.x)
 	if beside: jump = ShopBits.Jump.new(); jump.position = Vector2(0, 1.0 if Phone.on else HEAD + 5.0); jump.chosen.connect(_jump); add_child(jump)

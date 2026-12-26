@@ -141,7 +141,42 @@ class Hit extends Held:
 		var s := Kit.flat((Color("ffd884") if is_hovered() else Color("f7b63e").lerp(Color("ffcc66"), g)).lerp(Color("fff4d8"), down * 0.7), 8, Color("8a5c14")); s.border_width_bottom = 4; draw_style_box(s, r); draw_rect(Rect2(8, r.position.y + 1, size.x - 16, 1.4), Color(1, 0.95, 0.82, 0.75))
 		if moves: var x := fmod(t, 3.4) / 0.9 * (size.x + 160.0) - 110.0; if x < size.x - 60.0: draw_colored_polygon(PackedVector2Array([Vector2(maxf(4, x + 26), 5), Vector2(maxf(5, x + 76), 5), Vector2(maxf(5, x + 50), size.y - 5), Vector2(maxf(4, x), size.y - 5)]), Color(1, 1, 1, 0.20))
 		var z := 30 if size.y > 74.0 else 24; var w := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; var up := size.y * 0.115; draw_string(f, Vector2(0, y - up + z * 0.33), word, mid, size.x, z, Color("231a05")); draw_string(f, Vector2(0, y - up + z * 0.33 + 22), line, mid, size.x, 16, Pal.ON_2)
-		for x: float in [-1.0, 1.0]: Kit.emblem(self, "sword", Vector2(size.x / 2 + x * (w / 2 + z * 1.1), y - up), z / 34.0, Color("7a4c10"))
+		if size.x > w + z * 3.4: for x: float in [-1.0, 1.0]: Kit.emblem(self, "sword", Vector2(size.x / 2 + x * (w / 2 + z * 1.1), y - up), z / 34.0, Color("7a4c10"))
+
+
+## The special attack of your class, beside the big button: its sign and name, what it does, and one mark for every attack that has charged it. Blue and lit when it can be used.
+class Skill extends Held:
+	var role := 0; var n := 0; var most := 5; var t := 0.0; var moves := true; var down := 0.0
+	func _init(h: float) -> void:
+		super(); first = INF; custom_minimum_size = Vector2(150, h); size_flags_horizontal = SIZE_EXPAND_FILL; for q in ["normal", "hover", "pressed", "disabled"]: add_theme_stylebox_override(q, StyleBoxEmpty.new())
+		var ring := Kit.flat(Color(0, 0, 0, 0), 8, Pal.CREAM); ring.draw_center = false; ring.set_border_width_all(2); ring.set_expand_margin_all(3.0); add_theme_stylebox_override("focus", ring); mouse_entered.connect(queue_redraw); mouse_exited.connect(queue_redraw); act.connect(func() -> void: if moves: down = 1.0)
+	func put(which: int, ok: bool, have: int, room: int, motion: bool) -> void:
+		if which == role and ok == can and have == n and room == most and motion == moves and tooltip_text != "": return
+		role = which; can = ok; n = have; most = room; moves = motion; tooltip_text = RaidBits.u.skills[role].tip % most; mouse_default_cursor_shape = CURSOR_POINTING_HAND if ok else CURSOR_ARROW; queue_redraw()
+	func _process(d: float) -> void: super(d); if can and moves or down > 0.0: t += d; down = maxf(0.0, down - d * 5.0); queue_redraw()
+	func _draw() -> void:
+		var r := Rect2(Vector2(0, 3.0 * down), size - Vector2(0, 3.0 * down)); var f := Kit.sans(true); var tall := size.y > 74.0; var w: Dictionary = RaidBits.u.skills[role]; var full := n >= most; var g := 0.5 - 0.5 * cos(t * 2.8) if moves else 0.6
+		if can: for i in 3: draw_style_box(Kit.flat(Color(0.45, 0.72, 1.0, 0.05 + 0.06 * g), 10 + i * 3), r.grow(2.0 + i * 3.0))
+		var s := Kit.flat((Color("3f74c4") if is_hovered() else Color("2f5da8").lerp(Color("3a6cbc"), g)).lerp(Color("bcdcff"), down * 0.7) if can else Color("111829"), 8, Color("9fccff") if can else RaidBits.EDGE); s.border_width_bottom = 3 if can else 1; draw_style_box(s, r)
+		var c := Color.WHITE if can else Pal.CREAM if full else Pal.MUTED; var z := 18 if tall else 16; var y := r.position.y + (28.0 if tall else 22.0); var wide := f.get_string_size(w.name, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; var from := (size.x - wide - z - 6.0) / 2.0
+		Kit.emblem(self, ["bow", "staff", "shield"][role], Vector2(from + z * 0.5, y - z * 0.34), z / 30.0, c); draw_string(f, Vector2(from + z + 6.0, y), w.name, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c); draw_string(Kit.sans(), Vector2(0, y + (21.0 if tall else 18.0)), w.says, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("dcebff") if can else Pal.MUTED)
+		var gap := 4.0; var room := minf(size.x - 24.0, 150.0); var one := (room - gap * (most - 1)) / most; var h := 8.0 if tall else 7.0
+		for i in most: draw_style_box(Kit.flat(Color("a9d4ff") if i < n else Color("0b1020"), 3, Color.TRANSPARENT if i < n else RaidBits.EDGE), Rect2((size.x - room) / 2.0 + i * (one + gap), size.y - (17.0 if tall else 13.0), one, h))
+
+
+## The weak spot on the boss: a mark that is easy to hit and stays for some seconds. The line around it runs out; without moving pictures it stays until you attack it.
+class Spot extends Button:
+	const LONG := 7.0
+	var left := LONG; var moves := true; var t := 0.0
+	func _init(motion: bool) -> void: moves = motion; size = Vector2(92, 92); custom_minimum_size = size; pivot_offset = size / 2; mouse_default_cursor_shape = CURSOR_POINTING_HAND; tooltip_text = RaidBits.u.spot_tip % int(GuildState.num.spot_more); for q in ["normal", "hover", "pressed", "disabled", "focus"]: add_theme_stylebox_override(q, StyleBoxEmpty.new())
+	func _process(d: float) -> void:
+		if not moves: return
+		t += d; left -= d; queue_redraw(); if left <= 0.0: queue_free()
+	func _draw() -> void:
+		var m := size / 2; var g := 0.5 - 0.5 * cos(t * 4.0) if moves else 0.5; var a := clampf(left * 2.0, 0.0, 1.0); var c := Color("ffd35c", a); var r := 27.0 + 2.5 * g
+		draw_circle(m, r + 8.0, Color(1.0, 0.72, 0.25, (0.16 + 0.14 * g) * a), true, -1, true); draw_circle(m, r, Color(0.08, 0.05, 0.10, 0.42 * a), true, -1, true); draw_arc(m, r, -PI / 2, -PI / 2 + TAU * (left / LONG if moves else 1.0), 48, c, 4.0, true); draw_circle(m, 6.0, c, true, -1, true)
+		for i in 4: var q := Vector2.from_angle(i * PI / 2); draw_line(m + q * 13.0, m + q * (r + 6.0), c, 3.0, true)
+		var f := Kit.sans(true); var s := "+%d%%" % int(GuildState.num.spot_more); var at := Vector2(0, size.y - 1.0); draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, 7, Color("1a1020", 0.9 * a)); draw_string(f, at, s, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, c)
 
 
 ## Your attacks: one mark each. The next one fills while it comes back.

@@ -3,36 +3,51 @@ class_name RaidFight extends VBoxContainer
 
 var raid: Raid; var panels: Panels; var hero: RaidBits.Hero; var health: RaidBits.Health; var hit: RaidBits.Hit; var pips: RaidBits.Pips; var left: Label; var next: Label; var go_on: Label; var sum: Label; var parts: Array = []; var links: Array[Button] = []; var ranks: Array = []; var none: Label; var u: Dictionary = GuildState.data.raid; var small := false; var waits := 0.0; var shown_ := 0
 const NOISE: Array[String] = ["arrow", "spell", "strike"]
+const THUD: Array[String] = ["roar", "blast", "fall"]        # what a special attack sounds like when it lands
+var skill: RaidBits.Skill; var mark: RaidBits.Spot; var opened: Label; var side: Control
 
 
 func _init(r: Raid, p: Panels, room: Vector2, less: bool, fresh: bool) -> void:
 	raid = r; panels = p; small = less; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); var n := raid.target(); var low := clampf(floorf(room.y * 0.30), 164.0 if small else 196.0, 236.0); var bar := 28.0 if not small else 24.0
-	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, room.y - low - gap), 0.0, bar + 40.0, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); hero.plate(); hero.pic.wild = true; hero.pic.steady = not raid.game.settings.shake; hero.pic.put(1.0); hero.mouse_filter = MOUSE_FILTER_STOP; hero.gui_input.connect(_on_boss)
+	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, room.y - low - gap), 0.0, bar + 40.0, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); opened = hero.line(RaidBits.Sign.new("shield", 22.0, Pal.EMBER), " ", Pal.EMBER); RaidPanel.kept(raid, hero); hero.plate(); hero.pic.wild = true; hero.pic.steady = not raid.game.settings.shake; hero.pic.put(1.0); hero.mouse_filter = MOUSE_FILTER_STOP; hero.gui_input.connect(_on_boss)
 	health = RaidBits.Health.new(bar); health.moves = raid.game.settings.motion; hero.band.add_child(health); health.set_anchors_and_offsets_preset(PRESET_TOP_WIDE); health.offset_top = 6; health.offset_bottom = 6 + health.custom_minimum_size.y
 	var h := Kit.row(gap); h.custom_minimum_size.y = low; add_child(h); _attack(h); _damage(h, n); if raid.state().members.size() > 1: _ranks(h, low)
 	_live(true); panels.live.append(_live); if fresh: _begin()
+	if raid.state().spot(raid.guild().link.me): hero.ready.connect(func() -> void: await get_tree().process_frame; await get_tree().process_frame; if is_inside_tree() and raid.phase() == "fight": _mark(), CONNECT_ONE_SHOT)
 
 
 # ---- your attack
 
 func _attack(h: Control) -> void:
-	var q := RaidBits.board(0, small); h.add_child(q[0]); var v: Control = q[1]; hit = RaidBits.Hit.new(84.0 if not small else 66.0); hit.act.connect(_strike); v.add_child(PageBits.down()); v.add_child(hit); v.add_child(PageBits.down()); var t := Kit.row(8); left = RaidBits.grow(Kit.text("", 17 if not small else 15, Pal.CREAM, "bold")); t.add_child(left); next = Kit.text("", 15, Pal.MUTED); t.add_child(next); v.add_child(t); v.add_child(Kit.gap(0, 5 if not small else 3)); pips = RaidBits.Pips.new(18.0 if not small else 14.0); v.add_child(pips)
+	var q := RaidBits.board(0, small); h.add_child(q[0]); var v: Control = q[1]; hit = RaidBits.Hit.new(84.0 if not small else 66.0); hit.act.connect(_strike); v.add_child(PageBits.down()); var two := Kit.row(gap_()); v.add_child(two); two.add_child(hit); skill = RaidBits.Skill.new(hit.custom_minimum_size.y); skill.act.connect(_strike.bind("skill")); two.add_child(skill); side = q[0]; v.add_child(PageBits.down()); var t := Kit.row(8); left = RaidBits.grow(Kit.text("", 17 if not small else 15, Pal.CREAM, "bold")); t.add_child(left); next = Kit.text("", 15, Pal.MUTED); t.add_child(next); v.add_child(t); v.add_child(Kit.gap(0, 5 if not small else 3)); pips = RaidBits.Pips.new(18.0 if not small else 14.0); v.add_child(pips)
 	go_on = PageBits.centred(Kit.text("", 14, Pal.MUTED)); if not small: v.add_child(Kit.gap(0, 6)); v.add_child(go_on)
 	v.add_child(PageBits.down())
 
 
 func _on_boss(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and hit.can: hit.bump(); _strike()
-func _strike() -> void:
+func gap_() -> int: return 10 if not small else 8
+## how: "" is a plain attack, "skill" the special one of your class, "spot" one on the weak spot.
+func _strike(how := "") -> void:
 	if not raid.ready(): return
-	var g := raid.state(); var hp: float = g.raid.hp; var quarters := int(g.raid.quarters); var usual := raid.damage(); var most: float = g.raid.most; hit.bump(); panels.wants.emit("attack", null); g = raid.state()
+	var g := raid.state(); var hp: float = g.raid.hp; var quarters := int(g.raid.quarters); var most: float = g.raid.most; var role := raid.role(); if how != "skill": hit.bump()
+	panels.wants.emit("attack", how); g = raid.state()
 	if raid.phase() != "fight" or not is_inside_tree(): return        # it has fallen
 	var dealt := hp - float(g.raid.hp); if dealt <= 0.0: return
-	var lucky := dealt > usual * 1.5; panels.wants.emit("sound", NOISE[raid.game.me.role]); if lucky: panels.wants.emit("sound", "roar")
-	hero.pic.weaken(1.0 - g.raid.hp / most); hero.pic.strike(lucky, _shown.bind(dealt, lucky)); panels.refresh()
+	var lucky: bool = raid.last.get("critical", false); how = raid.last.get("how", ""); panels.wants.emit("sound", NOISE[role if how == "skill" else int(raid.game.me.role)]); if lucky and how != "skill": panels.wants.emit("sound", "roar")
+	hero.pic.weaken(1.0 - g.raid.hp / most); hero.pic.strike(lucky, _shown.bind(dealt, lucky, how, role), role if how == "skill" else -1); if how == "spot" and is_instance_valid(mark): mark.queue_free()
+	if raid.last.get("spot", false): _mark()
+	panels.refresh()
 	for i in range(quarters, int(g.raid.quarters)): panels.wants.emit("sound", "coin"); hero.pop(u.quarter % [75 - 25 * i, Kit.cash(raid.pay(int(g.raid.n)) * float(GuildState.num.quarter))], Vector2(hero.size.x * (0.75 - 0.25 * i), hero.size.y - 120.0), 24, RaidBits.GOLD)
 ## The number rises before its face, each one a little beside the last, so that quick attacks can still be read.
-func _shown(dealt: float, lucky: bool) -> void:
-	shown_ += 1; if raid.game.settings.floats: hero.pop(Kit.num(dealt), hero.pic.beside() + Vector2([0, -52, -20][shown_ % 3], [0, 14, 34][shown_ % 3]) * (1.0 if not small else 0.7), (62 if lucky else 42) - (10 if small else 0), Pal.EMBER if lucky else Pal.CREAM, "bold", u.critical if lucky else "")
+func _shown(dealt: float, lucky: bool, how := "", role := 0) -> void:
+	if how == "skill": panels.wants.emit("sound", THUD[role])
+	var under: String = u.skills[role].name if how == "skill" else u.spot if how == "spot" else u.critical if lucky else ""; var large := lucky or how == "skill"
+	shown_ += 1; if raid.game.settings.floats: hero.pop(Kit.num(dealt), hero.pic.beside() + Vector2([0, -52, -20][shown_ % 3], [0, 14, 34][shown_ % 3]) * (1.0 if not small else 0.7), (62 if large else 50 if how == "spot" else 42) - (10 if small else 0), Color("a9d4ff") if how == "skill" else Pal.EMBER if under != "" else Pal.CREAM, "bold", under)
+## A weak spot on the body of the boss. It is there again when you come back to the page.
+func _mark() -> void:
+	if is_instance_valid(mark): mark.queue_free()
+	if not raid.skills(): return
+	mark = RaidBits.Spot.new(raid.game.settings.motion); mark.pressed.connect(_strike.bind("spot")); hero.add_child(mark); mark.position = (hero.pic.body() - mark.size / 2).clamp(Vector2.ZERO, (hero.size - Vector2(0, hero.pic.foot) - mark.size).max(Vector2.ZERO))
 
 
 # ---- what your damage is made of
@@ -71,7 +86,10 @@ func _live_ranks(g: GuildState, first: bool) -> void:
 func _process(d: float) -> void: waits += d; if waits > 0.2: waits = 0.0; _clock()
 func _clock() -> void:
 	if raid.phase() != "fight": return
-	var n := raid.hits(); var most := raid.hits_most(); var wait_ := raid.next_hit(); var share := 1.0 - wait_ / float(GuildState.num.hit_every) if n < most else 0.0; hit.put(n > 0, u.hit_for % Kit.num(raid.damage()) if n > 0 else u.hits_none % Game.span(ceilf(wait_)), share if n < 1 else 0.0, raid.game.settings.motion); pips.put(n, most, share)
+	var n := raid.hits(); var most := raid.hits_most(); var wait_ := raid.next_hit(); var share := 1.0 - wait_ / float(GuildState.num.hit_every) if n < most else 0.0; var can := raid.skills(); skill.visible = can; for i in side.get_parent().get_child_count(): (side.get_parent().get_child(i) as Control).size_flags_stretch_ratio = [1.3, 1.08, 0.82][i] if can else 1.0
+	skill.put(raid.role(), raid.skill_ready(), raid.charge(), int(GuildState.num.skill_every), raid.game.settings.motion); if is_instance_valid(mark): mark.visible = raid.ready()
+	var open := raid.state().opened(); opened.get_parent().visible = open > 0; if open > 0: RaidBits.say(opened, u.open_one % int(GuildState.num.open_more) if open == 1 else u.open % [open, int(GuildState.num.open_more)])
+	var can_hit := raid.ready(); hit.put(can_hit, u.hit_for % Kit.num(raid.damage_now()) if can_hit else GuildState.data.why.no_connection if n > 0 else u.hits_none % Game.span(ceilf(wait_)), share if n < 1 else 0.0, raid.game.settings.motion); pips.put(n, most, share)
 	RaidBits.say(left, u.hits % [n, most]); RaidBits.say(next, "" if n >= most or n < 1 else u.hits_next % Game.span(ceilf(wait_))); for b in links: var kind := "soft" if n > 0 else "go"; if b.get_meta("kind", "") != kind: b.set_meta("kind", kind); Kit.paint(b, kind)        # without attacks left, a better one is what you can work on
 
 
@@ -79,7 +97,7 @@ func _live(first := false) -> void:
 	if raid.phase() != "fight": return
 	var g := raid.state(); var n := int(g.raid.n); var pays: Array[String] = []; for i in 4: pays.append(Kit.num(raid.pay(n) * (float(GuildState.num.quarter) if i < 3 else 1.0)))
 	health.put(g.raid.hp / g.raid.most, u.health % [Kit.num(g.raid.hp), Kit.num(g.raid.most)], pays, int(g.raid.quarters), first); hero.pic.weaken(1.0 - g.raid.hp / g.raid.most); var more := RaidBits.attacks(raid, n, g.raid.hp); RaidBits.say(go_on, u.to_go_one if more == 1 else u.to_go_many % Kit.num(more) if more > 200 else u.to_go % more)
-	var have := raid.strengths(); var all := raid.damage(); var w := RaidBits.weak(n); var bare := maxf(1e-9, GuildState.damage_of(have, n)); RaidBits.say(sum, Kit.num(all))
+	var have := raid.strengths(); var all := raid.damage_now(); var w := RaidBits.weak(n); var bare := maxf(1e-9, GuildState.damage_of(have, n)); RaidBits.say(sum, Kit.num(all))
 	for b in Raid.BARS: var x := GuildState.gear_worth(have[b]) * float(w[b]) / bare; RaidBits.say(parts[b][0], str(have[b])); parts[b][1].put(x * 0.998, first or not raid.game.settings.motion); RaidBits.say(parts[b][2], Kit.num(x * all))
 	if none: _live_ranks(g, first)
 	_clock()

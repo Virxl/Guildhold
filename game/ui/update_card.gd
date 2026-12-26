@@ -21,7 +21,7 @@ func setup(on: Start) -> void:
 	box = PanelContainer.new(); box.add_theme_stylebox_override("panel", Start.board()); box.custom_minimum_size.x = 540; mid.add_child(box); var v := Kit.col(12); box.add_child(Kit.pad(v, 28, 22, 28, 24))
 	v.add_child(title); v.add_child(line); bar.custom_minimum_size.y = 16; bar.draw.connect(func() -> void: PageBits.bar(bar, Rect2(Vector2.ZERO, bar.size), u.share(), Pal.GOLD)); v.add_child(bar); v.add_child(small)
 	var h := Kit.row(12); v.add_child(h); h.add_child(Kit.push()); no = Kit.button("", "soft", 16); yes = Kit.button(w["get"], "go", 16); for b: Button in [no, yes]: b.custom_minimum_size = Vector2(130, 42); h.add_child(b)
-	no.pressed.connect(func() -> void: u.later = true; hide()); yes.pressed.connect(func() -> void: OS.shell_open(Updater.HOME + "/latest"))
+	no.pressed.connect(func() -> void: u.later = true; hide()); yes.pressed.connect(func() -> void: OS.shell_open(u.page()); if Updater.tells: u.later = true; hide())
 	u.changed.connect(_look); _look()
 
 
@@ -31,7 +31,7 @@ func _look() -> void:
 	var stuck := u.state == Updater.STUCK
 	if u.state not in [Updater.LOADING, Updater.READY, Updater.STUCK]: visible = false; return
 	if start.page != "title": u.later = true; visible = false; return
-	var was := visible; visible = true; yes.visible = stuck; bar.visible = not stuck; no.text = w.not_now if stuck else w.play; title.text = w.out if stuck else w.title; small.text = w.stuck if stuck else w.how
+	var was := visible; visible = true; yes.visible = stuck; bar.visible = not stuck; no.text = w.not_now if stuck else w.play; title.text = w.out if stuck else w.title; small.text = w.stuck_phone if stuck and Updater.tells else w.stuck if stuck else w.how
 	line.text = w.version % u.version; if not was: no.grab_focus.call_deferred()
 	if u.state == Updater.READY: leaving = true; line.text = w.restart; no.visible = false; small.visible = false; bar.queue_redraw(); await get_tree().create_timer(0.9).timeout; if u.restart(): get_tree().quit() 
 	if leaving and u.state == Updater.FAILED: leaving = false; visible = false

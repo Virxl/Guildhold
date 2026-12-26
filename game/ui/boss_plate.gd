@@ -34,14 +34,14 @@ func put(raid: Raid) -> void:
 		"": var short := maxi(1, Game.CLAN_FROM - g.upgrades()); l = Hud.words.gang_one if short == 1 else Hud.words.gang % short; a = Hud.words.next % a
 		"none": a = w.none_title; l = w.none_line; b = w.none; yes = true; does = "page"; with = "company"
 		"pick" when raid.next_start() > 0.0: a = w.next_title if raid.state().raid_won() else w.off_title; l = w.next_line % Perks.about(raid.next_start()); b = w.next; yes = true; does = "page"; with = "company"
-		"pick": a = w.pick; l = w.pick_line; b = w.choose; yes = true; does = "page"; with = "raid"
+		"pick": var mine := raid.may_start(); a = w.pick; l = w.pick_line if mine else w.pick_wait; b = w.choose if mine else w.view; yes = true; does = "page"; with = "raid"
 		"prepare":
 			x = raid.share(); r = w.supplies % int(x * 100.0); var k := next_supply(raid)
 			if k >= 0:
 				var s := raid.state(); var price := raid.supply_price(k); l = "%s %d / %d" % [GuildState.data.supplies[k].name, s.part(k), int(s.raid.need)]; b = w.bring % [raid.supply_count(k), Kit.cost(price)]; yes = raid.can_supply(k); does = "supply"; with = k
 				help = w.bring_tip % [GuildState.data.supplies[k].name, Kit.cash(price)] + ("" if yes else "\n" + ShopGoods.when(g.rules, price))
 		"fight":
-			x = 1.0 - raid.share(); r = "%d%%" % ceili(x * 100.0); yes = raid.ready(); l = w.hits % [raid.hits(), raid.hits_most()] if yes else w.wait % Game.span(ceilf(raid.next_hit())); var part: float = raid.damage() / float(raid.state().raid.most) * 100.0; b = w.attack; does = "attack"; help = w.attack_tip % [Kit.num(raid.damage()), ShopGoods.num(part)]
+			x = 1.0 - raid.share(); r = "%d%%" % ceili(x * 100.0); yes = raid.ready(); l = w.hits % [raid.hits(), raid.hits_most()] if yes else w.wait % Game.span(ceilf(raid.next_hit())); var part: float = raid.damage_now() / float(raid.state().raid.most) * 100.0; b = w.attack; does = "attack"; help = w.attack_tip % [Kit.num(raid.damage_now()), ShopGoods.num(part)]
 	disabled = not raid.open(); tooltip_text = Hud.words.gang_help if disabled else Hud.words.open; mouse_default_cursor_shape = CURSOR_ARROW if disabled else CURSOR_POINTING_HAND
 	x = snappedf(x, 0.002); var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [a, x, r, l, b, yes, at, help]; if key == had: return
 	had = key; var fresh := name_ != a or blood != (at == "fight"); name_ = a; v = x; right = r; line = l; go = yes; what = does; arg = with; blood = at == "fight"; if fresh or not motion or not is_visible_in_tree(): seen = v
@@ -52,10 +52,10 @@ func put(raid: Raid) -> void:
 	queue_redraw()
 
 
-## The supply that is furthest behind and can be brought now; if there is none, the one furthest behind.
+## The supply that is furthest behind and can be brought now; if you can pay for none, the cheapest one that is still needed.
 static func next_supply(raid: Raid) -> int:
 	var s := raid.state(); var all: Array = range(Raid.BARS).filter(func(b: int) -> bool: return not raid.supply_full(b)); if all.is_empty(): return -1
-	all.sort_custom(func(a: int, b: int) -> bool: return [not raid.can_supply(a), s.part(a), a] < [not raid.can_supply(b), s.part(b), b]); return all[0]
+	all.sort_custom(func(a: int, b: int) -> bool: return [not raid.can_supply(a), 0.0 if raid.can_supply(a) else raid.supply_price(a), s.part(a), a] < [not raid.can_supply(b), 0.0 if raid.can_supply(b) else raid.supply_price(b), s.part(b), b]); return all[0]
 
 
 ## The step you are on is done here.

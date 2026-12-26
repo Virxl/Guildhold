@@ -4,11 +4,11 @@ class_name GuildMembers extends HBoxContainer
 
 const TALL := 54.0
 const COLS: Array[String] = ["week", "all", "damage"]
-var page: GuildPage; var guild: Guild; var u: Dictionary; var room := Vector2.ZERO; var me := ""; var rows := {}; var was := ""; var opened := ""; var version := -1; var minute := -1; var left: VBoxContainer; var profile: Profile; var inviting := false; var list: ScrollContainer
+var page: GuildPage; var guild: Guild; var u: Dictionary; var room := Vector2.ZERO; var me := ""; var rows := {}; var was := ""; var opened := ""; var version := -1; var minute := -1; var left: VBoxContainer; var profile: Profile; var records: GuildRecords; var inviting := false; var list: ScrollContainer
 
 
 func setup(p: GuildPage, z: Vector2) -> void:
-	page = p; guild = p.guild; u = p.u; room = z; custom_minimum_size.y = z.y; me = guild.link.me; opened = me; add_theme_constant_override("separation", 12); var w := floorf(clampf(z.x * 0.33, 290.0, 420.0))
+	page = p; guild = p.guild; u = p.u; room = z; custom_minimum_size.y = z.y; me = guild.link.me; opened = me; add_theme_constant_override("separation", 12); var w := floorf(clampf(z.x * 0.33, 312.0, 420.0))
 	left = Kit.col(8); left.custom_minimum_size = Vector2(z.x - w - 12.0, z.y); add_child(left); profile = Profile.new(self, Vector2(w, z.y)); add_child(profile)
 
 
@@ -29,7 +29,7 @@ func refresh(first := false) -> void:
 	version = g.version; minute = at; if not g.members.has(opened): opened = me
 	var s := _shape(); if s != was or first: was = s; _build()
 	for x: String in rows: if g.members.has(x): (rows[x] as Row).refresh(g.members[x])
-	profile.refresh(first)
+	profile.refresh(first); records.refresh()
 
 
 func _build() -> void:
@@ -50,6 +50,7 @@ func _build() -> void:
 		v.add_child(Kit.gap(0, 2))
 	for x: String in _sorted(): var r := Row.new(self, x, g.members[x]); rows[x] = r; v.add_child(r)
 	if g.members.size() == 1: list.size_flags_vertical = SIZE_FILL; list.custom_minimum_size.y = TALL + (0.0 if asking.is_empty() else (TALL + 12.0) * mini(3, asking.size()) + 32.0); _alone()
+	records = GuildRecords.new(page); (v if Phone.on and g.members.size() > 1 else left).add_child(records)        # on a phone the list needs the room, and it stands at its end
 	v.add_child(Kit.gap(0, 4)); if top > 0: list.set_deferred("scroll_vertical", top)
 func _cell(s: String, c := Pal.CREAM) -> Label: var l := RaidBits.short(Kit.text(s, 14, c)); l.custom_minimum_size.x = 84; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.size_flags_vertical = SIZE_SHRINK_CENTER; return l
 
@@ -123,7 +124,7 @@ class Profile extends PanelContainer:
 		hushed = null; if g.quiet.has(x) and (you or may): hushed = Kit.text("", 14, GuildBits.BAD, "bold"); w.add_child(PageBits.centred(hushed))
 		w.add_child(PageBits.down())
 		var flow := HFlowContainer.new(); flow.add_theme_constant_override("h_separation", 8); flow.add_theme_constant_override("v_separation", 6); w.add_child(flow); var small := func(b: Button) -> void: b.custom_minimum_size.y = Phone.tall(32.0); flow.add_child(b)
-		if you: var last: bool = g.members.size() == 1; var b := GuildBits.Sure.new(u.disband if last else u.leave, u.disband_sure if last else u.leave_sure); b.tooltip_text = u.disband_tip if last else u.leave_tip; b.yes.connect(tab._ask.bind("leave", "")); small.call(b)
+		if you: var last: bool = g.members.size() == 1; var b := Kit.button(u.disband if last else u.leave, "soft", 14); b.tooltip_text = u.disband_tip if last else u.leave_tip; b.pressed.connect(_part.bind(w, flow, last)); small.call(b)
 		if you: if not g.leads(x) and tab.guild.link.can("report"): var b := Kit.button(u.report_clan, "quiet", 14); b.pressed.connect(_why.bind(w, flow, "clan", "")); small.call(b)
 		if you: return
 		if g.leads(tab.me):
@@ -135,3 +136,11 @@ class Profile extends PanelContainer:
 		if tab.guild.link.can("report"): var b := Kit.button(u.report, "quiet", 14); b.pressed.connect(_why.bind(w, flow, "player", x)); small.call(b)
 	## The buttons make room for the reasons of a report.
 	func _why(w: Control, flow: Control, kind: String, id: String) -> void: flow.visible = false; var r := GuildReport.new(tab.page, kind, id); w.add_child(r); r.closed.connect(func() -> void: r.queue_free(); flow.visible = true)
+	## Leaving takes coins and titles for good, so it is asked in full, and with a way back. Cancel stands where the first button was, so that a second tap in the same place does nothing.
+	func _part(w: Control, flow: Control, last: bool) -> void:
+		var u := tab.u; flow.visible = false; var v := Kit.col(8); w.add_child(v); v.add_child(Kit.wrap(u.disband_sure if last else u.leave_sure, 15, Pal.CREAM)); var h := Kit.row(8); v.add_child(h)
+		var no := Kit.button(u.cancel, "soft", 14); no.pressed.connect(func() -> void: v.queue_free(); flow.visible = true); var yes := Kit.button(u.disband if last else u.leave, "soft", 14); for n in ["normal", "hover", "pressed"]: yes.add_theme_stylebox_override(n, Kit.flat(Color("5a2430"), 7, Color("e08a7c"), 14, 6))
+		yes.pressed.connect(tab._ask.bind("leave", "")); for b: Button in [no, yes]: b.custom_minimum_size = Vector2(120, Phone.tall(34.0)); h.add_child(b)
+		for i in 2: await get_tree().process_frame
+		var up: Node = w; while up and not up is ScrollContainer and up != self: up = up.get_parent()
+		if up is ScrollContainer and is_instance_valid(v): (up as ScrollContainer).ensure_control_visible(v)

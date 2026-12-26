@@ -6,7 +6,7 @@ func _init() -> void:
 	var a := {port = "8420", host = "127.0.0.1", data = "user://clans"}; for x in OS.get_cmdline_user_args(): if x.contains("="): a[x.get_slice("=", 0).trim_prefix("--")] = x.substr(x.find("=") + 1)
 	Engine.max_fps = 50; data = a.data; if FileAccess.file_exists(data + "/stop"): DirAccess.remove_absolute(data + "/stop")
 	if not s.start(int(a.port), data, a.host): quit(1); return
-	print("Clan server on %s:%s, %s" % [a.host, a.port, s.stats()])
+	print("Guild server on %s:%s, %s" % [a.host, a.port, s.stats()])
 func _process(_d: float) -> bool:
 	s.poll(); var t := s.now(); if absf(t - told) < 1.0: return false
 	told = t; if FileAccess.file_exists(data + "/stop"): s.stop(); DirAccess.remove_absolute(data + "/stop"); print("Saved and stopped"); return true

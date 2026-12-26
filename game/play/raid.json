@@ -24,7 +24,7 @@
 		}
 	],
 	"ui": {
-		"small": "Clans open after %d more upgrades",
+		"small": "Guilds open after %d more upgrades",
 		"from_training": "From training: %d",
 		"from_past": "From earlier versions: %d",
 		"from_worn": "From what you wear: %d",

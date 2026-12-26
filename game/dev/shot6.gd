@@ -21,9 +21,11 @@ func _ready() -> void:
 		g.boosts(); r.rate(); r.bank = r.rate() * 500.0; for i in 4: g.feature("goals").collect_all() if g.feature("goals").has_method("collect_all") else null
 		if stage == "fight": s.raid.hp = s.raid.most * 0.56; s.raid.quarters = 1
 		s.chest.n = 9; s._count(s.goals[0].kind, gl.link.me, 5, g.now()); s._count(s.goals[1].kind, gl.link.me, 3, g.now()); s.act(gl.link.me, "edit", {notice = "Supplies first, then we attack together."}, g.now()); r.bank = r.rate() * 500.0
+	if a.has("event"): var fe: Festival = g.feature("festival"); for i in 8: if Festival.event_of(fe.slot_of(g.now()) + i).id == a.event: g.skip += Festival.start_of(fe.slot_of(g.now()) + i) - g.now() + 40000.0 if i > 0 else 0.0; g.visit(); fe.shifts(6); fe._count("click", 999); break
 	if a.has("tab"): GoalsPanel.tab = int(a.tab)        # which tab of the page Goals
 	if a.has("mastery"): r.rank = 6; g.yard_high = maxi(g.yard_high, 15); g.boosts(); (g.feature("improve") as Improve).learn(float(a.mastery) * 1440.0); (g.feature("improve") as Improve)._star(); g.boosts()        # so many days of it
 	g.save(); (load("res://main.gd") as GDScript).set("inside", true); var main: Node = load("res://main.tscn").instantiate(); add_child(main); await wait(1.4)
 	for p: String in str(a.get("pages", "yard,raid,gear,company,team,goals,settings")).split(","):
-		main._go(p); await wait(float(a.get("wait", "0.7"))); var f := "user://shot6_%s.png" % p; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(f); print("SHOT ", ProjectSettings.globalize_path(f))
+		main._go(p) if p != "festival" else main.panels.open(p); if a.has("card"): await wait(0.6); main.panels.shop.point(a.card)
+		await wait(float(a.get("wait", "0.7"))); var f := "user://shot6_%s.png" % p; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(f); print("SHOT ", ProjectSettings.globalize_path(f))
 	get_tree().quit()

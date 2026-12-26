@@ -2,7 +2,7 @@ class_name GuildPage extends VBoxContainer
 ## The page Clan. Without a clan it has two tabs: GuildFind and the form to create one. After that a header that is always there, and five tabs: GuildHome, GuildHall, GuildMembers, GuildChat and GuildShop.
 ## A tab has two functions: setup(page, room) once, and refresh(first) four times a second.
 
-const TABS: Array[String] = ["clan", "hall", "members", "chat", "shop"]
+const TABS: Array[String] = ["clan", "hall", "members", "chat", "ranking", "shop"]
 const DOORS: Array[String] = ["find", "create"]
 static var last := ""; static var last_at := -9999      # the tab you were on, so that a page that is built again stays where it was
 var guild: Guild; var hall: Hall; var game: Game; var panels: Panels; var u := GuildBits.words()
@@ -30,7 +30,7 @@ func _build() -> void:
 	if editing: return
 	if had: head = Head.new(self); add_child(head)
 	bar = Kit.row(28); bar.custom_minimum_size.y = Phone.tall(32.0); add_child(bar); if had and Phone.on: move_child(bar, 0)        # there the header is only on the first tab
-	var all := TABS if had else DOORS; _open(tab if tab in all else all[0])
+	var all := _tabs(); _open(tab if tab in all else all[0])
 
 
 func _form(g: GuildState, first: Dictionary, z: Vector2) -> GuildForm:
@@ -41,8 +41,9 @@ func _close(to: Control) -> void: var x := Kit.Icon.new("close", "Close"); x.siz
 
 func _saved(what: Dictionary) -> void:
 	if not had: guild.answer = {}; panels.wants.emit("found", [what.name, what.colour, what.crest]); refresh(); if not guild.has() and guild.answer.has("why"): tell(GuildState.data.why[guild.answer.why], guild.answer.why == "wait")
-	if not had or guild.answer.has("why"): return
-	editing = false; panels.wants.emit("guild", ["edit", what]); _build()
+	if not had: return
+	if ask("edit", what): editing = false; _build()
+	elif body is GuildForm: (body as GuildForm).no(str(GuildState.data.why.get(guild.answer.get("why", ""), GuildState.data.why.unknown)))        # the form stays, with what you have changed
 
 
 ## Ask the clan for something. Says in a line why not, if it does not work.
@@ -54,11 +55,13 @@ func ask(op: String, a := {}) -> bool:
 func tell(s: String, good := true) -> void: if is_instance_valid(told): told.text = s; told.add_theme_color_override("font_color", Pal.GOOD if good else GuildBits.BAD); told_for = Time.get_ticks_msec() + 5000
 
 
+## An older server, and a guild that is not online, have no ranking.
+func _tabs() -> Array: return DOORS if not had else TABS if guild.link.can("ranking") else TABS.filter(func(k: String) -> bool: return k != "ranking")
 func turn(to: String) -> void: if to != tab: panels.wants.emit("sound", "page"); _open(to)
 func _open(to: String) -> void:
 	tab = to; if body: remove_child(body); body.queue_free(); body = null
 	for c in bar.get_children(): bar.remove_child(c); c.queue_free()
-	words.clear(); for k: String in TABS if had else DOORS: var t := GuildBits.Tab.new(u[k], k == tab); t.pressed.connect(turn.bind(k)); bar.add_child(t); words[k] = t
+	words.clear(); for k: String in _tabs(): var t := GuildBits.Tab.new(u[k], k == tab); t.pressed.connect(turn.bind(k)); bar.add_child(t); words[k] = t
 	told = RaidBits.short(Kit.text("", 14)); told.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; bar.add_child(GuildBits.middle(GuildBits.wide(told))); told_for = 0
 	if had: var h := Kit.row(6); h.mouse_filter = MOUSE_FILTER_STOP; h.tooltip_text = u.coins_tip; bar.add_child(h); h.add_child(GuildBits.Token.new(20)); purse = GuildBits.middle(Kit.text("", 17, Pal.CREAM, "bold")); h.add_child(purse); h.add_child(GuildBits.middle(Kit.text(str(u.coins).to_lower(), 14, Pal.MUTED)))
 	elif panels.fixed == Vector2.ZERO: _close(bar)
@@ -69,6 +72,7 @@ func _open(to: String) -> void:
 		"hall": body = GuildHall.new()
 		"members": body = GuildMembers.new()
 		"chat": body = GuildChat.new()
+		"ranking": body = GuildRanking.new()
 		"shop": body = GuildShop.new()
 		"find": body = GuildFind.new()
 		"create": var n: String = game.me.name.strip_edges(); body = _form(null, {name = u.own_name % n if n != "" else str(u.no_name), colour = GuildCrest.COLOURS[0], crest = [2, 3, 0][clampi(game.me.role, 0, 2)]}, z); refresh(true); return
@@ -79,6 +83,7 @@ func refresh(first := false) -> void:
 	last = tab; last_at = Time.get_ticks_msec()
 	if guild.has() != had: editing = false; tab = ""; _build(); return
 	if editing or bar == null: return
+	if had and words.has("ranking") != guild.link.can("ranking"): var line := told.text; var col := told.get_theme_color("font_color"); var until := told_for; _open(tab if tab in _tabs() else "clan"); told.text = line; told.add_theme_color_override("font_color", col); told_for = until; return        # connected now, or no longer. What was just said stays
 	if told_for > 0 and Time.get_ticks_msec() > told_for: told_for = 0; told.text = ""
 	if told_for == 0 and guild.link is OnlineGuild: var on := guild.link as OnlineGuild; var s: String = "" if not on.remote or on.there else GuildState.data.why[on.why] if GuildState.data.why.has(on.why) else u.lost; if told.text != s: told.text = s; told.add_theme_color_override("font_color", GuildBits.BAD)
 	if not body is GuildForm: body.call("refresh", first)
@@ -93,16 +98,17 @@ func _news(what: String, arg: Variant) -> void:
 	match what:
 		"level": refresh()
 		"told": if arg.why != "" or u.done.has(arg.what): tell(u.done[arg.what] if arg.why == "" else str(GuildState.data.why.get(arg.why, GuildState.data.why.unknown)), arg.why == "")
+		"rank": tell(u.rank_got % [GuildMarks.place(int(arg.n)), int(arg.coins)])
 		"chest": tell(u.chest_got % [Kit.cash(arg.gold), arg.mats, Armory.name_of(arg.mat).to_lower(), arg.coins])
 		"shop": tell(u.shop_got[arg.id] % ([arg.mats, Armory.name_of(arg.mat).to_lower()] if arg.id == "materials" else [Kit.num(arg.gold)]))
 
 
 ## Banner, name, level and what it gives, the next boss, how many you are.
 class Head extends PanelContainer:
-	var page: GuildPage; var banner: GuildCrest; var name_: Label; var level: Label; var bar: PageBits.Meter; var renown: Label; var gives: Label; var for_: Label; var boss: Label; var opens: Label; var pic_box: Control; var pic_n := -9; var many: Label; var edit: Button; var up: Up; var version := -1
+	var page: GuildPage; var banner: GuildCrest; var name_: Label; var marks: GuildMarks; var level: Label; var bar: PageBits.Meter; var renown: Label; var gives: Label; var for_: Label; var boss: Label; var opens: Label; var pic_box: Control; var pic_n := -9; var many: Label; var edit: Button; var up: Up; var version := -1
 	func _init(p: GuildPage) -> void:
 		page = p; var small := p.tight(); var u := p.u; custom_minimum_size.y = 56 if Phone.on else 74 if small else 88; var s := PageBits.lit(0, 0); s.frame = Pal.GOLD_D; add_theme_stylebox_override("panel", s); clip_contents = true; var h := Kit.row(14); add_child(Kit.pad(h, 12, 6 if not Phone.on else 3, 12 if not Phone.on else 7, 6 if not Phone.on else 3)); mouse_filter = MOUSE_FILTER_PASS
-		banner = GuildCrest.new(Vector2(35, 48) if Phone.on else Vector2(44, 60) if small else Vector2(52, 74)); h.add_child(banner); var v := Kit.col(2 if not Phone.on else -3); v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(GuildBits.wide(v)); name_ = RaidBits.short(Kit.text("", 20 if Phone.on else 24 if small else 26, Pal.CREAM, "serif")); v.add_child(name_)
+		banner = GuildCrest.new(Vector2(35, 48) if Phone.on else Vector2(44, 60) if small else Vector2(52, 74)); h.add_child(banner); var v := Kit.col(2 if not Phone.on else -3); v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(GuildBits.wide(v)); name_ = RaidBits.short(Kit.text("", 20 if Phone.on else 24 if small else 26, Pal.CREAM, "serif")); var title := GuildMarks.Name.new(name_, null, 20.0); marks = title.marks; v.add_child(title)
 		var row := Kit.row(10); v.add_child(row); level = Kit.text("", 16, GuildBits.YOU, "bold"); row.add_child(level); bar = PageBits.Meter.new(11.0, GuildBits.YOU); bar.motion = p.motion(); GuildBits.wide(bar); bar.custom_minimum_size.x = 60; row.add_child(bar); renown = GuildBits.middle(Kit.text("", 14, Pal.MUTED)); row.add_child(renown); v.tooltip_text = u.level_tip % roundi((float(GuildState.num.level_times) - 1.0) * 100.0); v.mouse_filter = MOUSE_FILTER_PASS
 		gives = Kit.text("", 17, Pal.GOOD, "bold"); for_ = Kit.text("", 14, Pal.MUTED); h.add_child(_line()); h.add_child(GuildBits.pair(gives, for_)); h.add_child(_line())
 		var b := Kit.row(10); h.add_child(b); pic_box = Kit.gap(); pic_box.size_flags_vertical = SIZE_SHRINK_CENTER; b.add_child(pic_box); boss = Kit.text("", 16, Pal.CREAM, "bold"); opens = Kit.text("", 14, Pal.MUTED); b.add_child(GuildBits.pair(boss, opens)); h.add_child(_line())
@@ -113,7 +119,7 @@ class Head extends PanelContainer:
 	func _line() -> ColorRect: var r := ColorRect.new(); r.color = Color(Pal.LINE, 0.8); r.custom_minimum_size = Vector2(1, 44); r.mouse_filter = MOUSE_FILTER_IGNORE; r.size_flags_vertical = SIZE_SHRINK_CENTER; return r
 	func refresh(first := false) -> void:
 		var g := page.guild.state(); var more := g.bonus_income(page.guild.now()); var left := g.income_until - page.guild.now(); GuildBits.say(for_, page.u.level_more % [roundi(more * 100.0), Game.span(ceilf(left / 60.0) * 60.0)] if more > 0.0 else page.u.level_for if g.level() > 1 else page.u.level_first); for_.add_theme_color_override("font_color", Pal.GOOD if more > 0.0 else Pal.MUTED); if g.version == version and not first: return
-		version = g.version; var u := page.u; var l := g.level(); var top := l >= int(GuildState.num.level_most); banner.put(g.colour, g.crest, g.pattern); GuildBits.say(name_, g.name); name_.tooltip_text = g.name; GuildBits.say(level, u.level % l); bar.put(g.level_share(), first); GuildBits.say(renown, u.renown_top if top else u.renown % [g.renown - GuildState.renown_for(l), GuildState.renown_for(l + 1) - GuildState.renown_for(l)])
+		version = g.version; var u := page.u; var l := g.level(); var top := l >= int(GuildState.num.level_most); banner.put(g.colour, g.crest, g.pattern); GuildBits.say(name_, g.name); name_.tooltip_text = g.name; marks.put(g.medals); (name_.get_parent() as Container).queue_sort(); GuildBits.say(level, u.level % l); bar.put(g.level_share(), first); GuildBits.say(renown, u.renown_top if top else u.renown % [g.renown - GuildState.renown_for(l), GuildState.renown_for(l + 1) - GuildState.renown_for(l)])
 		GuildBits.say(gives, u.level_gives % percent(maxi(l, 2))); gives.add_theme_color_override("font_color", Pal.GOOD if l > 1 else Pal.CREAM); edit.visible = g.leads(page.guild.link.me); GuildBits.say(many, u.count_short % [g.members.size(), g.room()])
 		var n := next_boss(g); if n == pic_n: return
 		pic_n = n; for c in pic_box.get_children(): pic_box.remove_child(c); c.queue_free()

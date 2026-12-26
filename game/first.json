@@ -130,7 +130,7 @@
 		},
 		{
 			"id": "guild",
-			"title": "Join or create a clan",
+			"title": "Join or create a guild",
 			"help": "You can create your own, even alone."
 		},
 		{
@@ -197,6 +197,9 @@
 		"stone": "Click the chest. %d of 10.",
 		"pick": "You need %s gold for a better lockpick. Click the chest to get it.",
 		"gather": "Treasure chest  ·  click for gold",
+		"quit_title": "Couldn't save your game",
+		"quit_line": "If you quit now, you lose what you did since the last save. Check that your disk isn't full.",
+		"quit_again": "Try again", "quit_keep": "Keep playing", "quit_lose": "Quit without saving",
 		"not_saved": "Your game could not be saved. Check that your disk isn't full.",
 		"not_kept": "The old save file could not be backed up, so nothing was changed. Check that your disk isn't full.",
 		"twice": "Guildhold is already running."

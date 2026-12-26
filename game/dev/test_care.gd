@@ -39,7 +39,7 @@ func _files() -> void:
 	for q: Array in [["rules", "legacy_economy"], ["play", "guild", "link", "remote"]]:
 		var one: Dictionary = JSON.parse_string(whole); var in_: Dictionary = one; for k: String in q.slice(0, -1): in_ = in_[k]
 		in_[q[-1]] = 1e18; put(P, JSON.stringify(one, "", true, true)); var h := again(); ok(h.rules.lv[3] == 30 and h.feature("guild").has() and is_equal_approx(h.rules.life, life), "a number for yes or no in %s costs nothing else" % [q])
-	var odd: Dictionary = JSON.parse_string(whole); odd.play.guild.guild.chat[0].what = {}; put(P, JSON.stringify(odd, "", true, true)); ok(again().feature("guild").has(), "one damaged message does not cost the clan")
+	var odd: Dictionary = JSON.parse_string(whole); odd.play.guild.guild.chat[0].what = {}; put(P, JSON.stringify(odd, "", true, true)); ok(again().feature("guild").has(), "one damaged message does not cost the guild")
 	# every number in the file replaced by a mad one
 	var paths := []; _walk(JSON.parse_string(whole), [], paths)
 	var mad := [-1e300, 1e300, 1e18, -5.0, null, "x", [], {}]; note("%d places in the file" % paths.size())
@@ -88,7 +88,7 @@ func _numbers() -> void:
 ## A file that can be read, but has damage in what counts, never takes the place of a good backup. Without a better backup it is loaded as before.
 func _harm() -> void:
 	var g := grown(); g.save(); g.save(); var good := FileAccess.get_file_as_string(P); var lv := g.rules.lv.duplicate()
-	for q: Array in [["levels that are words", func(d: Dictionary) -> void: d.rules.lv = d.rules.lv.map(func(_x: Variant) -> String: return "x")], ["one level below nothing", func(d: Dictionary) -> void: d.rules.lv[3] = -4], ["no list of raids", func(d: Dictionary) -> void: d.road = 5], ["no clan", func(d: Dictionary) -> void: d.play.guild = "x"], ["nobody", func(d: Dictionary) -> void: d.me = null]]:
+	for q: Array in [["levels that are words", func(d: Dictionary) -> void: d.rules.lv = d.rules.lv.map(func(_x: Variant) -> String: return "x")], ["one level below nothing", func(d: Dictionary) -> void: d.rules.lv[3] = -4], ["no list of raids", func(d: Dictionary) -> void: d.road = 5], ["no guild", func(d: Dictionary) -> void: d.play.guild = "x"], ["nobody", func(d: Dictionary) -> void: d.me = null]]:
 		var d: Dictionary = JSON.parse_string(good); q[1].call(d); var harmed := JSON.stringify(d, "", true, true); put(P, harmed); put(P + ".bak", good); var h := again()
 		ok(h.loaded and h.rules.lv == lv and h.me.name == "Wren" and h.feature("guild").has(), "%s: the backup is taken" % q[0]); h.save(); ok(again().rules.lv == lv and Game._harm(JSON.parse_string(FileAccess.get_file_as_string(P + ".bak"))) == 0, "%s: and it is not overwritten" % q[0])
 		put(P, harmed); put(P + ".bak", harmed); h = again(); ok(h.loaded, "%s: loaded as before when there is nothing better" % q[0]); DirAccess.remove_absolute(P + ".bak"); put(P, harmed); ok(again().loaded, "%s: and without a backup" % q[0])

@@ -4,6 +4,7 @@ class_name Updater extends Node
 ## Only an update signed with our key is ever used: whoever could change the download page could still not change the game.
 ## server/release.sh makes update.json, and update-linux.json for Linux; both have to be on every release.
 ## The program is swapped by renaming, which both systems allow while it runs.
+## An Android app cannot replace itself. There it only says that a new version is out, and the button opens the download.
 
 signal changed                       # the state is another one
 
@@ -36,17 +37,21 @@ var net: HTTPRequest
 
 static func now_() -> String: return str(ProjectSettings.get_setting("application/config/version"))
 static func os_() -> String: return {"Windows": "windows", "Linux": "linux"}.get(OS.get_name(), "")
+static var tells := OS.get_name() == "Android"       # it only says so
+static func apk(v: String) -> String: return "%s/download/v%s/Guildhold-%s-android-test.apk" % [HOME, v, v]
+## Where to get the new version by hand.
+func page() -> String: return apk(version) if tells else HOME + "/latest"
 ## The program in the zip.
 static func inside(os: String) -> String: return "Guildhold.x86_64" if os == "linux" else "Guildhold.exe"
 static func list(os: String) -> String: return "update-linux.json" if os == "linux" else "update.json"
 ## On Steam the game is updated by Steam. The build for it has the feature "steam" (export_presets.cfg): there nothing here ever runs, nothing is asked of the download page, and the setting is not shown.
-static var steam := OS.has_feature("steam")
+static var steam := OS.has_feature("steam") or OS.has_feature("play")        # Google Play does the same
 static func just_done() -> bool: return "--updated" in OS.get_cmdline_user_args()
 
 
 ## Only the program people download updates itself: not the editor, and not the tests unless they bring their own address.
 static func begin(tree: SceneTree, on: bool) -> void:
-	if one or steam or not OS.has_feature("template") or os_() == "": return
+	if one or steam or not OS.has_feature("template") or os_() == "" and not tells: return
 	var a := OS.get_cmdline_user_args(); var own := ""; for x in a: if x.begins_with("--update-from="): own = x.trim_prefix("--update-from=")
 	if own == "" and "--offscreen" in a: return
 	one = Updater.new(); one.name = "Updater"; if own != "": one.from = own
@@ -77,11 +82,11 @@ func _ask(url: String, file: String, seconds: float, most: int, then: Callable) 
 func _heard(ok: bool, body: PackedByteArray) -> void:
 	news = read(body.get_string_from_utf8()) if ok else {}
 	if news.is_empty(): _say(FAILED); return
-	if news.file != "Guildhold-%s-%s.zip" % [news.version, os_()]: _say(FAILED); return        # signed, but for another system
+	if news.file != "Guildhold-%s-%s.zip" % [news.version, os_() if not tells else "windows"]: _say(FAILED); return        # signed, but for another system
 	version = news.version
 	if not newer(version, now_()): _say(NEWEST); return
 	if just_done(): _say(FAILED); return        # it was just put in place and still is not here: once is enough
-	if not _can_write(): _say(STUCK); return
+	if tells or not _can_write(): _say(STUCK); return
 	_say(LOADING); WorkerThreadPool.add_task(func() -> void: var there: bool = FileAccess.file_exists(_beside("new")) and FileAccess.get_sha256(_beside("new")) == news.exe; _fetch.call_deferred(there))
 
 

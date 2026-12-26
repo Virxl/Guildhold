@@ -5,7 +5,7 @@ signal saved(what: Dictionary)
 signal left
 
 var name_ := ""; var colour := 0; var crest := 0; var entry := "open"; var pattern := ""; var new_ := true; var ready_ := true
-var field: LineEdit; var banner: GuildCrest; var under: Label; var go: RaidBits.Go; var spots: Array[Swatch] = []; var signs: Array[Sign] = []; var doors: Array[Button] = []; var about: LineEdit; var cuts: Array[Button] = []; var motion := true; var u := GuildBits.words()
+var field: LineEdit; var banner: GuildCrest; var under: Label; var go: RaidBits.Go; var wrong: Label; var spots: Array[Swatch] = []; var signs: Array[Sign] = []; var doors: Array[Button] = []; var about: LineEdit; var cuts: Array[Button] = []; var motion := true; var u := GuildBits.words()
 
 
 ## g is null for a new clan.
@@ -33,7 +33,7 @@ func setup(g: GuildState, first: Dictionary, room: Vector2, moves: bool, may := 
 		for k: String in ["open", "ask", "closed"]: var b := Kit.button(u.entries[k], "soft", 15); b.custom_minimum_size.y = Phone.tall(38.0); b.set_meta("k", k); b.pressed.connect(func() -> void: entry = k; _show()); row.add_child(b); doors.append(b)
 	v = all; v.add_child(Kit.gap(0, 14 if tight and all.get_child_count() > 1 else 26 if not tight else 8)); row = Kit.row(14); v.add_child(row)
 	if not new_: var no := Kit.button(u.cancel, "soft", 16); no.custom_minimum_size = Vector2(130, 0); no.pressed.connect(left.emit); row.add_child(no)
-	go = RaidBits.Go.new(u.make_go if new_ else u.save, 52.0 if tight else 58.0); go.pressed.connect(_save); row.add_child(go); _show()
+	go = RaidBits.Go.new(u.make_go if new_ else u.save, 52.0 if tight else 58.0); go.pressed.connect(_save); row.add_child(go); wrong = Kit.wrap("", 15, GuildBits.BAD); wrong.visible = false; row.add_child(GuildBits.middle(wrong)); _show()
 
 
 ## On a phone the page has said already what this is, and what does not fit scrolls. The buttons stay below it.
@@ -42,7 +42,10 @@ func _phone(v: VBoxContainer, high: float) -> VBoxContainer:
 	return inner
 func _title(v: Control, s: String) -> void: v.add_child(Kit.text(s, 15, Pal.MUTED, "bold")); v.add_child(Kit.gap(0, 5))
 func _save() -> void: saved.emit({name = name_, colour = colour, crest = crest, entry = entry} if new_ else {name = name_, colour = colour, crest = crest, entry = entry, pattern = pattern, about = about.text})
+## Why it could not be saved, beside the button, until something is changed.
+func no(why: String) -> void: wrong.text = why; wrong.visible = true
 func _show() -> void:
+	wrong.visible = false
 	name_ = GuildState.clean(field.text); banner.put(colour, crest, pattern); under.text = name_; var z := 28; while z > 17 and Kit.serif().get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > under.size.x: z -= 1
 	under.add_theme_font_size_override("font_size", z); for b in spots: b.put(b.c == colour)
 	for b in signs: b.put(b.n == crest)

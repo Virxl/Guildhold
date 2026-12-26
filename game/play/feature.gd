@@ -23,6 +23,8 @@ func shift_factor() -> float: return 1.0
 ## Multiplies what a click on the chest earns / how many materials quests bring.
 func click_factor() -> float: return 1.0
 func material_factor() -> float: return 1.0
+## Multiplies what raid training costs.
+func training_factor() -> float: return 1.0
 ## Points this adds to one strength for raids: 0 attack, 1 magic, 2 defense. Read each time, so nothing has to be called when it changes.
 func raid_points(_bar: int) -> int: return 0
 

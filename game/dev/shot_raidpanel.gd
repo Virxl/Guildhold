@@ -1,5 +1,5 @@
 extends Node
-## Pictures of the Raid page as it is played: shot_raidpanel.tscn -- --offscreen --save=user://srp.json [members=20] [member] what=none,pick,locked,prepare,full,begin,fight,hit,empty,card [--strip] [--window=1280x720]. PNGs go to res://shots.
+## Pictures of the Raid page as it is played: shot_raidpanel.tscn -- --offscreen --save=user://srp.json [members=20] [member] what=none,pick,locked,prepare,full,begin,fight,hit,skill,empty,card [role=0..2] [--strip] [--window=1280x720]. PNGs go to res://shots.
 var main: Node; var g: Game; var raid: Raid; var gl: Guild; var tag := ""; var many := 1
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func snap(n: String, t := 0.7) -> void: await wait(t); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/p_%s%s.png" % [n, tag]); print("SHOT ", n)
@@ -37,6 +37,8 @@ func _ready() -> void:
 				for i in 3: gl.state().act("me", "hit", {gear = raid.strengths()}, g.now())
 				main.panels.open("raid"); await snap(what)
 			"hit": var f: RaidFight = main.panels.find_children("*", "", true, false).filter(func(x: Node) -> bool: return x is RaidFight)[0]; f._strike(); await snap("hit", 0.24); await snap("hit_b", 0.12); f.hero.pic.strike(true, f._shown.bind(raid.damage() * 2.0, true)); await snap("crit", 0.32)
+			"skill":        # charged, then used, with a weak spot on the boss
+				gl.state().members.me.charge = 5; gl.state().raid.open = 3 if raid.role() == 2 else 0; main.panels.refresh(); var f: RaidFight = main.panels.find_children("*", "", true, false).filter(func(x: Node) -> bool: return x is RaidFight)[0]; f._mark(); await snap("ready%d" % raid.role(), 0.5); f._strike("skill"); await snap("skill%d" % raid.role(), 0.52); await snap("skill%d_b" % raid.role(), 0.12)
 			"empty": gl.state().members.me.hits = 0.4; gl.state().members.me.hits_at = g.now(); gl.state().raid.hp = gl.state().raid.most * 0.42; gl.state().raid.quarters = 2; await snap(what)
 			"card":
 				var e := {n = 3, star = 1, cash = 1.23e9, bags = 7, at = g.now(), first = true, part = 0.23 if many > 1 else 1.0, drops = [{id = "troll_hide", n = 3}, {id = "stone_heart", n = 1}, {id = "iron_ore", n = 12}, {id = "ring_of_stone", n = 1}], roll = 5}; main.panels.open("lit", e); await snap("card_a", 0.8); await snap(what, 3.0); e.first = false; e.drops = []; e.bags = 0; main.over().shut(); main.panels.open("lit", e); await snap("card_plain", 3.0); main.over().shut()

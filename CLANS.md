@@ -1,3 +1,5 @@
+> **Since 0.17 the word on screen is guild again, not clan.** Everything else here still holds. In the code, the files and what the game and the server say to each other, "clan" stays, so that older games can go on playing.
+
 # Version 0.7: no team, clans at the center (read this first, it wins over everything below)
 The team of computer players goes, and a real clan system takes its place.
 - The eleven named people are gone: no Team page, nobody joins, nobody talks, no stories, no figures at work in town. You are one character. The only other people are real players: the members of your clan.

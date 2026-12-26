@@ -36,6 +36,7 @@ var n := 1                     # how many a press buys
 var key := []                  # what all of that was worked out from
 var stamp := -1
 var best := false
+var event := ""                # what the town event does here: "×2"
 var motion := true
 # what moves
 var seen_amount := 0.0
@@ -90,6 +91,7 @@ func price(count: String, s: String, yes: bool, have: float) -> void:
 
 
 func mark(yes: bool) -> void: if yes != best: best = yes; top.queue_redraw()
+func mark_event(s: String) -> void: if s != event: event = s; top.queue_redraw()
 func ask_for(yes: bool) -> void:
 	if yes == asked: return
 	asked = yes; t = 0.0; set_process(true); top.queue_redraw()
@@ -171,7 +173,8 @@ func _draw() -> void:
 	draw_string(bold if as_[0] else sans, Vector2(x, y), a, left, in_ - g - (x - PAD), as_[1], GAIN if state == NEXT or first else Pal.FAINT if state == LATER else Pal.MUTED if kind == "perks" else Color("f2e6c6"))
 	if g > 0.0: draw_string(bold, Vector2(w - PAD - g, y), gain, left, -1, 14, GAIN if state != LATER else Pal.FAINT)
 	# the way to the next bonus
-	if state in [OPEN, DONE] and kind != "perks" and (note != "" or part > 0.0):
+	if kind == "gear" and state == OPEN and note != "": draw_string(sans, Vector2(PAD, PIC + 53.5), note, left, -1, 14, Pal.GOOD)        # what it does in the raid, without a bar
+	elif state in [OPEN, DONE] and kind != "perks" and (note != "" or part > 0.0):
 		var tw := wide(note); var b := Rect2(PAD, PIC + 46.0, in_ - (tw + 9.0 if note != "" else 0.0), 6.0); draw_style_box(box("track", Pal.DEEP, 3), b)
 		if seen_part > 0.0: draw_style_box(box("bar_done" if state == DONE else "bar", Color("7cc277") if state == DONE else Color("7da6ec"), 3), Rect2(b.position, Vector2(maxf(6.0, b.size.x * minf(1.0, seen_part)), b.size.y)))
 		if note != "": draw_string(sans, Vector2(w - PAD - tw, PIC + 53.5), note, left, -1, 14, Color("adb9d8"))
@@ -221,6 +224,8 @@ func _over() -> void:
 		top.draw_string(bold, Vector2(13, 21.5), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.ON if flash > 0.4 else Pal.GOOD if how == "done" else Pal.CREAM)
 	if best and not asked and state in [OPEN, NEXT]:
 		var s: String = Shop.words.best; var tw := wide(s, true); var b := Rect2(w - tw - 34, 6, tw + 28, 21); top.draw_style_box(box("best", Pal.BEST, 6), b); top.draw_colored_polygon(Kit.star(b.position + Vector2(12, 10.8), 5.8), Color("0c2747")); top.draw_string(bold, Vector2(b.position.x + 21, 21.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("0c2747"))
+	if event != "" and state in [OPEN, NEXT]:        # a small red pennant at the foot of the picture
+		var tw := wide(event, true); var b := Rect2(w - tw - 21, PIC - 25, tw + 20, 20); top.draw_colored_polygon(PackedVector2Array([b.position + Vector2(-7, 0), Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x - 7, b.end.y), Vector2(b.position.x + 1, b.get_center().y)]), Color("b8402f")); top.draw_string(bold, Vector2(b.position.x + 9, b.end.y - 5), event, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff1cf"))
 	var blue := best and state in [OPEN, NEXT]; var frame := how + ("_best" if blue else "") + ("_over" if over else "")
 	var line := box("frame_" + frame, Color(0, 0, 0, 0), 8, Pal.BEST if blue else (Pal.EMBER if how == "can" else EDGES[how].lightened(0.25)) if over else EDGES[how]); line.draw_center = false; if blue or how == "can": line.set_border_width_all(2)
 	top.draw_style_box(line, r)

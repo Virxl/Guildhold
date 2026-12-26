@@ -2,6 +2,7 @@ class_name LocalGuild extends GuildLink
 ## A clan kept on this PC, inside the character's save. Its only member is the player: nobody is made up. Finding, joining and inviting wait for an online link.
 
 
+func can(what: String) -> bool: return what == "skill" or super(what)
 func send(op: String, a: Dictionary, now: float) -> Dictionary:
 	if guild == null: return GuildState._no("not_member")
 	var out := guild.act(me, op, a, now)

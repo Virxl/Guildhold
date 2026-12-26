@@ -6,7 +6,7 @@
 - Credits and licenses in Settings, "More settings".
 
 ## In the game, still to do
-1. A report button for the clan chat, and a test of online clans with real players. The server is `game/server`.
+1. A report button for the guild chat, and a test of online guilds with real players. The server is `game/server`.
 2. Steam connection: achievements (the goals and the collection log fit), cloud saves for `%APPDATA%\Guildhold`, the overlay. Needs an app ID.
 3. A playtest with 10 to 20 people who don't know the game, for at least two weeks, so that they see two or three weekly raids.
 4. A code signing certificate for downloads outside Steam. Steam itself does not need one.

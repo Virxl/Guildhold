@@ -31,9 +31,11 @@ static func line(p: GuildPage, e: Dictionary) -> String:
 		"start", "stop": return w[e.what] % [who, boss]
 		"supply": return w.supply % [who, n, w.things[clampi(k, 0, 2)][0 if n == 1 else 1]]
 		"hit": return w.hit % [who, boss] if n == 1 else w.hit_many % [who, boss, n]
+		"skill": var skill: String = GuildState.data.raid.skills[clampi(k, 0, 2)].name; return w.skill % [who, skill] if n == 1 else w.skill_many % [who, skill, n]
 		"fight", "won": return w[e.what] % boss
 		"goal": var kinds: Array = GuildState.data.goals.keys(); return w.goal % w.goals[kinds[clampi(k, 0, kinds.size() - 1)]]
 		"level", "chest": return w[e.what] % n
+		"rank": return w.rank % GuildMarks.place(n)
 		"pattern": return w.pattern % [who, GuildState.data.shop[clampi(k, 0, GuildState.data.shop.size() - 1)].name]
 	return w[e.what] % who
 
@@ -46,7 +48,7 @@ class Row extends HBoxContainer:
 		if e.who != "": f = GuildBits.face_of(of.page.guild, e.who, z)
 		elif e.what == "built": f = Thumb.new(GuildState.data.buildings[clampi(int(e.k), 0, Hall.N - 1)].pic, Vector2(z, z * 0.8))
 		elif e.what == "goal": f = PageBits.Medal.new(GuildState.data.goals.values()[clampi(int(e.k), 0, GuildState.data.goals.size() - 1)].icon, z)
-		else: f = PageBits.Medal.new({level = "moves", chest = "bags"}.get(e.what, "guns"), z)
+		else: f = PageBits.Medal.new({level = "moves", chest = "bags", rank = "gang"}.get(e.what, "guns"), z)
 		if f is Thumb: f.radius = 4.0
 		f.size_flags_vertical = SIZE_SHRINK_BEGIN; add_child(f); var t := Kit.col(-2); add_child(GuildBits.wide(t)); says = Kit.wrap("", 14, Pal.CREAM); says.add_theme_constant_override("line_spacing", -2); says.max_lines_visible = 3; says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; when = Kit.text("", 14, Pal.FAINT); t.add_child(says); t.add_child(when)
 	func put(e: Dictionary) -> void: GuildBits.say(says, GuildLog.line(tab.page, e)); GuildBits.say(when, GuildBits.ago(e.at, tab.page.guild.now()))

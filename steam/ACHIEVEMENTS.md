@@ -28,11 +28,11 @@ The pictures are made by `game/dev/achieve_icons.tscn`, 256 x 256 [check the siz
 | `PRESTIGE_1` | First prestige | Prestige once. |
 | `PRESTIGE_4` | Fourth prestige | Reach prestige rank 4. |
 | `PRESTIGE_8` | Highest prestige | Reach prestige rank 8, the last one. |
-| `CLAN` | In a clan | Create a clan or join one. |
-| `CLAN_LEVEL_5` | Clan level 5 | Be in a clan of level 5. |
-| `CLAN_LEVEL_15` | Clan level 15 | Be in a clan of level 15. |
-| `CLAN_HALL_5` | Clan hall level 5 | Get every clan hall building to level 5. |
-| `WEEKLY_CHEST` | Weekly chest | Open a weekly chest of your clan. |
+| `CLAN` | In a guild | Create a guild or join one. |
+| `CLAN_LEVEL_5` | Guild level 5 | Be in a guild of level 5. |
+| `CLAN_LEVEL_15` | Guild level 15 | Be in a guild of level 15. |
+| `CLAN_HALL_5` | Guild hall level 5 | Get every guild hall building to level 5. |
+| `WEEKLY_CHEST` | Weekly chest | Open a weekly chest of your guild. |
 | `RAIDS_1` | First raid win | Win a raid. |
 | `RAIDS_10` | 10 raids won | Win 10 raids. |
 | `RAIDS_50` | 50 raids won | Win 50 raids. |

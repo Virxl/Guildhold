@@ -47,13 +47,13 @@ func _words() -> void:
 
 
 func _pages() -> void:
-	var g := fresh(false); var c := log_of(g); ok(c.sets().size() == 12 + 2 + 5 and not c.sets().any(func(s: Dictionary) -> bool: return s.group == "gear"), "without equipment its pages are hidden: %d" % c.sets().size()); ok(c.page("boss3").entries.size() == 1, "and a boss is one entry")
-	g = fresh(); c = log_of(g); ok(c.sets().size() == 12 + 8 + 1 + 2 + 5, "all pages: %d" % c.sets().size()); var by := {}
+	var g := fresh(false); var c := log_of(g); ok(c.sets().size() == 12 + 2 + 6 and not c.sets().any(func(s: Dictionary) -> bool: return s.group == "gear"), "without equipment its pages are hidden: %d" % c.sets().size()); ok(c.page("boss3").entries.size() == 1, "and a boss is one entry")
+	g = fresh(); c = log_of(g); ok(c.sets().size() == 12 + 8 + 1 + 2 + 6, "all pages: %d" % c.sets().size()); var by := {}
 	for s: Dictionary in c.sets():
 		ok(not s.entries.is_empty() and s.name != "" and not by.has(s.id) and not Collection.reward_of(s.id).is_empty(), "page %s has something on it and gives something" % s.id); by[s.id] = s
 		for e: Dictionary in s.entries: ok(e.name != "" and not c.short(e).contains("%") and not c.where(e).contains("%") and c.where(e) != "", "words for %s: %s / %s" % [e.key, c.short(e), c.where(e)])
 	ok(by.boss6.entries.size() == 3 and by.boss0.entries.size() == 2, "a boss, its material and its ring"); ok(by.tier5.entries.size() == 6 and by.tier6.entries.size() == 4 and by.jewelry.entries.size() == 6, "what drops whole is not on the crafting pages"); ok(by.quest.entries.size() == 10 and by.chest.entries.size() == 6 and by.open10.entries.size() == 20 and by.open25.entries.size() == 12 and by.open60.entries.size() == 5, "finds and businesses")
-	ok(c.total() == 12 + 12 + 48 + 16 + 37 + 12 + 9, "everything counted once, also what is on two pages: %d" % c.total()); ok(c.total_found() == 0 and not c.mark("goals"), "nothing found yet")
+	ok(c.total() == 12 + 12 + 48 + 16 + 37 + 12 + 9 + 8, "everything counted once, also what is on two pages: %d" % c.total()); ok(c.total_found() == 0 and not c.mark("goals"), "nothing found yet")
 
 
 func _chances() -> void:
@@ -107,7 +107,7 @@ func _rewards() -> void:
 		ok(c.milestone() == i and c.ready("m%d" % i) and c.collect("m%d" % i) and not c.collect("m%d" % i), "milestone %d at %d" % [i, c.milestone_at(i)])
 	ok(c.milestone() == -1 and c.total_found() == c.total() and c.milestone_at(3) == c.total(), "the last one asks for everything")
 	while not c.waiting().is_empty(): c.collect(c.waiting()[0])
-	ok(near(c.rate_factor(0), 2.05) and near(c.price_factor(0), 0.85) and c.raid_points(2) == 31 and near(c.shift_factor(), 1.40) and near(c.click_factor(), 1.75) and near(c.material_factor(), 1.50), "at the very end: %s" % [c.bonuses()]); ok(c.titles().size() == 12 + 8 + 8 + 4, "every title")
+	ok(near(c.rate_factor(0), 2.05) and near(c.price_factor(0), 0.85) and c.raid_points(2) == 31 and near(c.shift_factor(), 1.45) and near(c.click_factor(), 1.75) and near(c.material_factor(), 1.65), "at the very end: %s" % [c.bonuses()]); ok(c.titles().size() == 12 + 8 + 9 + 4, "every title")
 
 
 ## Everything can be found by playing: nothing here writes into the log.
@@ -123,6 +123,7 @@ func _everything() -> void:
 	ok(GuildState.top_level() >= 10 and int(GuildState.num.level_most) >= 25, "the guild can get that far"); s.renown = GuildState.renown_for(25); c.passed(2.0, true); ok(c.full(c.page("hall")), "the guild hall")
 	while g.road.size() < 100: beat(g, g.road.size() % 12)
 	ok(c.full(c.page("guild")), "the guild: %s" % [c.page("guild").entries.filter(func(e: Dictionary) -> bool: return not c.has(e)).map(func(e: Dictionary) -> String: return e.key)])
+	for e: Dictionary in Festival.data.events: (g.feature("festival") as Festival).kept[e.id] = true
 	for i in 80: c.shifts(5); g.clicks += 1000; c.passed(1.0, true)
 	ok(c.total_found() == c.total(), "everything is found: %d of %d, missing %s" % [c.total_found(), c.total(), c._total.keys().filter(func(k: String) -> bool: return not c.have.has(k))]); ok(c.waiting().size() == c.sets().size() + 4, "and every reward waits")
 

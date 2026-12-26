@@ -15,9 +15,9 @@ static var one: Account
 static var settings := {}                  # of this device: they do not travel
 
 var plain := ""; var user := ""; var shown := ""; var token := ""        # plain: where the characters without an account are. shown: the name as you wrote it
-var ws: WebSocketPeer; var linked := false; var chars: Array = [null, null, null]; var answers := {}; var asking := 0; var wait := 0.0; var tries := 0; var born := 0.0; var heard := 0.0; var pinged := 0.0; var asked_in := false; var ended := ""
+var ws: WebSocketPeer; var linked := false; var chars: Array = [null, null, null]; var answers := {}; var asked := {}; var number := 0; var asking := 0; var wait := 0.0; var tries := 0; var born := 0.0; var heard := 0.0; var pinged := 0.0; var asked_in := false; var ended := ""
 var game: Game; var slot := -1; var holding := false; var opening := false; var fetching := false
-var sent: Array = []; var put_at := -1e9; var sent_at := 0.0        # what the server has not answered yet: {mark, acted, taken}
+var sent: Array = []; var put_at := -1e9; var sent_at := 0.0; var refused := 0        # what the server has not answered yet: {mark, acted, taken}
 
 
 static func begin(n: Node, path: String) -> void:
@@ -67,10 +67,10 @@ func fresh() -> void: if user != "": _lost(); wait = 0.0; tries = 0
 func _ready_for(op: String) -> bool: return ws != null and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and (linked or op in FREE)
 ## Sends a request and waits for the answer, with ok, and why if it is no.
 func ask(op: String, d := {}, seconds := 12.0) -> Dictionary:
-	var end := now() + seconds; asking += 1; answers.erase(op); if ws == null: wait = 0.0
+	var end := now() + seconds; asking += 1; number += 1; var q := number; answers.erase(op); asked[op] = {q = q, slot = d.get("slot", -1)}; if ws == null: wait = 0.0
 	while not _ready_for(op) and now() < end and not (ws == null and tries > 1 and wait > now() + 1.0): await get_tree().process_frame
 	if _ready_for(op):
-		_say(d.merged({op = op})); while not answers.has(op) and ws and now() < end: await get_tree().process_frame
+		_say(d.merged({op = op, q = q})); while not answers.has(op) and ws and now() < end: await get_tree().process_frame
 	asking -= 1; var out: Dictionary = answers.get(op, {ok = false, why = "old_server" if ended == "unknown" else "no_connection"}); answers.erase(op); return out
 
 
@@ -86,7 +86,8 @@ func _hear(d: Dictionary) -> void:
 		"taken": holding = false; sent.clear(); if game: called.emit("taken", {})
 		"put": _put_done(d, ok)
 		"": pass
-		_: answers[d.op] = d
+		_:        # only what was asked last: an answer that comes too late belongs to another question, and maybe to another character. A server before 0.18 says no number
+			var w: Dictionary = asked.get(d.op, {}); if not w.is_empty() and int(GuildState._n(d.get("q"), w.q)) == w.q and (not d.has("slot") or int(GuildState._n(d.slot, -1.0)) == int(GuildState._n(w.slot, -1.0))): answers[d.op] = d
 func _know(d: Dictionary) -> void: if d.get("chars") is Array: chars = d.chars.slice(0, 3).map(func(c: Variant) -> Variant: return {id = str(c.get("id", "")), rev = int(GuildState._n(c.get("rev")))} if c is Dictionary else null); chars.resize(3)
 func _linked() -> void:
 	if game: _again()
@@ -149,20 +150,25 @@ func fetch() -> void:
 		var l := local(i); var c: Variant = chars[i]
 		if c == null:
 			if l.is_empty(): continue
-			if l.rev > 0: _clear(i)        # deleted on another device
+			if l.rev > 0 and l.dirty and not _aside(i): continue
+			if l.rev > 0: _clear(i)        # deleted on another device. What was done here since then is kept as a file
 			else: await add(i, path(i))
 			continue
 		if not l.is_empty() and l.id == c.id and l.rev >= c.rev: continue
-		if not l.is_empty() and l.id != c.id and l.rev == 0: _aside(i)        # one made here without a connection, while another took its place
-		var r := await ask("get", {slot = i}); if not r.ok or game: continue
+		if not l.is_empty() and l.id != c.id and (l.dirty or l.rev == 0) and not _aside(i): continue        # one made or played here without a connection, while another took its place
+		var r := await ask("get", {slot = i}); if not r.ok or game or r.get("id") != c.id: continue
+		if not l.is_empty() and l.id == c.id and (_newer(r) or _undone(r, l)): continue        # settled when you open it
 		if l.is_empty() or l.id != c.id or not l.dirty or r.get("marks") is Array and l.mark in r.marks: _write(i, r)        # what you have done here without a connection stays
 	fetching = false; changed.emit()
 ## Kept beside the others, never thrown away.
-func _aside(i: int, text := "") -> void:
+func _aside(i: int, text := "") -> bool:
+	var from := Game._files(path(i)); if text == "" and from.is_empty(): return true
 	var at := int(Time.get_unix_time_from_system()); while FileAccess.file_exists("%s/other_%d.json" % [home().get_base_dir(), at]): at += 1
 	var to := "%s/other_%d.json" % [home().get_base_dir(), at]
-	if text != "": _put_file(to, text)
-	elif FileAccess.file_exists(path(i)): DirAccess.copy_absolute(path(i), to)
+	return _put_file(to, text if text != "" else FileAccess.get_file_as_string(from[0]))
+static func _newer(r: Dictionary) -> bool: return Updater.newer(str(r.get("ver", "")), Updater.now_())
+## The server had to go back to an older save, and what this device has is one of those it lost.
+static func _undone(r: Dictionary, l: Dictionary) -> bool: var g: Variant = r.get("gap"); return g is Array and g.size() == 2 and l.rev > GuildState._n(g[0]) and l.rev < GuildState._n(g[1])
 
 
 ## A character of this device goes into the account, at place i.
@@ -173,8 +179,10 @@ func add(i: int, from: String) -> Dictionary:
 	chars[i] = {id = r.id, rev = int(r.rev)}; if not _write(i, {data = data, rev = r.rev}): return {ok = false, why = "disk"}
 	if from != path(i): for e in ["", ".bak"]: if FileAccess.file_exists(from + e): DirAccess.rename_absolute(from + e, from + e + ".moved")
 	return r
-func drop(i: int) -> Dictionary:
-	var r := await ask("drop", {slot = i}); if r.ok: chars[i] = null
+## id: the character you see there. If it is another one by now, nothing is deleted.
+func drop(i: int, id := "") -> Dictionary:
+	var r := await ask("drop", {slot = i, id = id}); if r.ok: chars[i] = null
+	elif r.why in ["changed", "no_character"]: fresh()        # and get the list again
 	return r
 
 
@@ -185,19 +193,21 @@ func open(i: int) -> Dictionary:
 	opening = true; var l := local(i); if game and slot == i: l = {id = l.get("id", "")}.merged(game.sync)
 	var r := await ask("open", {slot = i, have = l.get("rev", -1)}); opening = false
 	if not r.ok: return {how = "offline" if r.why == "no_connection" else r.why}
-	if r.has("data") and Updater.newer(str(r.get("ver", "")), Updater.now_()): _say({op = "left", slot = i}); return {how = "old_game"}
+	if _newer(r): _say({op = "left", slot = i}); return {how = "old_game"}
 	var marks: Array = r.marks if r.get("marks") is Array else []; holding = true; slot = i; put_at = now() if not game else put_at; var out := {how = "ok", r = r}
 	if l.is_empty() or l.get("id") != r.id: out.how = "newer" if _write(i, r) else "disk"
 	elif int(r.rev) == l.rev: pass
 	elif str(r.get("data", "")) == "": _set_rev(i, int(r.rev))        # the server has lost it: this is the only one
 	elif not marks.is_empty() and (marks[-1] == l.mark or marks[-1] in (l.sent as String).split(",")): _set_rev(i, int(r.rev))        # it came from here, and only the answer was lost
+	elif _undone(r, l): out.how = "choose"
 	elif not l.dirty or l.mark in marks: out.how = "newer" if _write(i, r) else "disk"
 	else: out.how = "choose"
 	return out
 ## You have chosen which of the two goes on. The other one is kept as a file.
-func choose(i: int, r: Dictionary, here: bool) -> void:
-	if here: _aside(i, str(r.data)); _set_rev(i, int(r.rev))
-	else: _aside(i); _write(i, r)
+func choose(i: int, r: Dictionary, here: bool) -> bool:
+	if not (_aside(i, str(r.data)) if here else _aside(i)): return false        # nothing is replaced that could not be kept
+	if here: _set_rev(i, int(r.rev)); return true
+	return _write(i, r)
 func play(g: Game, i: int) -> void:
 	game = g; sent.clear(); if slot != i: holding = false
 	slot = i; _arm(); if linked and not holding: _again()
@@ -226,9 +236,10 @@ func _put_done(d: Dictionary, ok: bool) -> void:
 	if sent.is_empty(): return
 	var w: Dictionary = sent.pop_front(); sent_at = now(); if game == null: return        # put away meanwhile: its marks say that this has arrived
 	if ok:
-		game.sync.rev = int(d.rev); if w.acted == game.acted: game.sync.dirty = false
+		refused = 0; game.sync.rev = int(d.rev); if w.acted == game.acted: game.sync.dirty = false
 		(game.feature("guild") as Guild).link.saved(w.taken); return
-	sent.clear(); if d.get("why") in ["behind", "elsewhere", "no_character"]: holding = false; _again()
+	sent.clear(); if d.get("why") in ["behind", "elsewhere", "no_character"]: holding = false; _again(); return
+	refused += 1; if refused == 3: called.emit("unsent", {})        # it is safe here, but the other devices do not get it
 ## Send the last state and let go: the game is closed, or another device wants to go on.
 func leave(seconds := 1.5) -> void:
 	if game and linked and holding: push(true); if ws: _say({op = "left", slot = slot})

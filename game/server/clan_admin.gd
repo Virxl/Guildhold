@@ -5,7 +5,7 @@ extends RefCounted
 
 const MOST := 20000000               # bytes of reports. Then the file is put aside as reports_1.jsonl, reports_2.jsonl and so on, and a new one begins with those that are still open
 const AN_HOUR := 300                 # new reports, from everybody together
-const WORDS := {reports = 1, report = 1, done = 1, status = 0, find = 1, silence = 2, unsilence = 1, ban = 1, unban = 1, rename = 2, "rename-clan" = 2}        # how many belong to an order
+const WORDS := {reports = 1, report = 1, done = 1, status = 0, find = 1, silence = 2, unsilence = 1, ban = 1, unban = 1, rename = 2, "rename-clan" = 2, "rename-guild" = 2}        # how many belong to an order
 var last := 0                        # the number of the last report
 var hour := 0; var in_hour := 0; var most := MOST
 
@@ -48,7 +48,7 @@ func _reports(s: ClanServer, all := false) -> Array:
 	return out
 static func _when(t: float) -> String: return Time.get_datetime_string_from_unix_time(int(t), true).left(16)
 static func _head(r: Dictionary) -> String:
-	var what: String = {"line": "said: \"%s\"" % r.get("line", {}).get("text", ""), "player": "the player", "clan": "the clan %s" % r.clan_name}.get(r.kind, "?")
+	var what: String = {"line": "said: \"%s\"" % r.get("line", {}).get("text", ""), "player": "the player", "clan": "the guild %s" % r.clan_name}.get(r.kind, "?")
 	return "%d  %s  %s: %s (%s), %s. Reported by %s" % [int(r.n), _when(float(r.at)), {"hate": "INSULTS OR HATE", "spam": "SPAM", "name": "BAD NAME", "other": "SOMETHING ELSE"}.get(r.why, "?"), r.name, str(r.who).c_escape(), what, r.by_name]
 
 
@@ -63,7 +63,7 @@ func order(s: ClanServer, a: Array) -> String:
 		"done": return _done(s, x)
 		"status": return "%s\nOpen reports: %d" % [JSON.stringify(s.stats()), _reports(s).size()]
 		"find": return _find(s, x)
-		"rename-clan": return _rename_clan(s, x, y)
+		"rename-clan", "rename-guild": return _rename_clan(s, x, y)
 		"silence", "unsilence", "ban", "unban", "rename":
 			var id := player(s, x); if id == "" or not s.players.has(id): return id if id != "" else "No player \"%s\". Use find to look for the id." % x
 			return call("_" + what, s, id, y)
@@ -84,12 +84,12 @@ func _who(id: String, s: ClanServer) -> String:
 func _find(s: ClanServer, x: String) -> String:
 	if x == "": return "Find what?"
 	var out := []; for id: String in s.players: if id == x or str(s.players[id].name).containsn(x): out.append("player  " + _who(id, s)); if out.size() >= 30: break
-	for id: String in s.clans: var g: GuildState = s.clans[id].g; if id == x or g.name.containsn(x): out.append("clan    %s  %s  %d members" % [id, g.name, g.members.size()]); if out.size() >= 60: break
+	for id: String in s.clans: var g: GuildState = s.clans[id].g; if id == x or g.name.containsn(x): out.append("guild    %s  %s  %d members" % [id, g.name, g.members.size()]); if out.size() >= 60: break
 	return "Nothing found." if out.is_empty() else "\n".join(out)
 func _show(s: ClanServer, n: int) -> String:
 	for r: Dictionary in _reports(s, true):
 		if int(r.n) != n: continue
-		var out := [_head(r), "Clan: %s (%s)" % [r.clan_name, r.clan], "Description: %s" % r.about, "Notice: %s%s" % [r.notice, " (by %s)" % r.notice_by if r.notice != "" else ""], "Last messages:"]; for e: Dictionary in r.chat: out.append("  %s  %s: %s%s" % [_when(float(e.at)), e.name, e.text, "   [deleted]" if e.has("deleted") else ""])
+		var out := [_head(r), "Guild: %s (%s)" % [r.clan_name, r.clan], "Description: %s" % r.about, "Notice: %s%s" % [r.notice, " (by %s)" % r.notice_by if r.notice != "" else ""], "Last messages:"]; for e: Dictionary in r.chat: out.append("  %s  %s: %s%s" % [_when(float(e.at)), e.name, e.text, "   [deleted]" if e.has("deleted") else ""])
 		return "\n".join(out)
 	return "No report %d." % n
 func _done(s: ClanServer, x: String) -> String:
@@ -116,7 +116,7 @@ func _ban(s: ClanServer, id: String, _y: String) -> String:
 	return out
 func _unban(s: ClanServer, id: String, _y: String) -> String:
 	if not s.banned.has(id): return "%s is not banned." % s.players[id].name
-	var keep_ := Array(FileAccess.get_file_as_string(s.folder + "/banned.txt").split("\n", false)).filter(func(l: String) -> bool: return l.strip_edges().get_slice(" ", 0) != id); var out := _put(s.folder + "/banned.txt", "".join(keep_.map(func(l: String) -> String: return l + "\n")), "%s can play in clans again." % s.players[id].name); s._lists(); return out
+	var keep_ := Array(FileAccess.get_file_as_string(s.folder + "/banned.txt").split("\n", false)).filter(func(l: String) -> bool: return l.strip_edges().get_slice(" ", 0) != id); var out := _put(s.folder + "/banned.txt", "".join(keep_.map(func(l: String) -> String: return l + "\n")), "%s can play in guilds again." % s.players[id].name); s._lists(); return out
 ## The name stays, whatever their game says. Without a new name they get back their own.
 func _rename(s: ClanServer, id: String, y: String) -> String:
 	var n := GuildState.clean(y); var was: String = s.players[id].name
@@ -133,6 +133,6 @@ func _rename(s: ClanServer, id: String, y: String) -> String:
 func _rename_clan(s: ClanServer, x: String, y: String) -> String:
 	var n := GuildState.clean(y); var about := _report_(s, x) if _number(x) else {}; if _number(x) and about.is_empty(): return "No report %s." % x.substr(1)
 	var all: Array = ([about.clan] if s.clans.has(about.clan) else []) if not about.is_empty() else [x] if s.clans.has(x) else s.clans.keys().filter(func(id: String) -> bool: return s.clans[id].g.name.to_lower() == x.to_lower())
-	if all.size() != 1: return "No clan \"%s\"." % x if all.is_empty() else "Several clans have that name. Use the id: " + ", ".join(all)
+	if all.size() != 1: return "No guild \"%s\"." % x if all.is_empty() else "Several guilds have that name. Use the id: " + ", ".join(all)
 	if n == "": return "Which name?"
 	var k: ClanServer.Clan = s.clans[all[0]]; var was := k.g.name; k.g.name = n; k.g.version += 1; s._touched(k); return "%s is now called %s." % [was, n]
