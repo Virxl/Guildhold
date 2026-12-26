@@ -39,7 +39,7 @@ func _room() -> void:
 class Card extends PanelContainer:
 	var page: PerksPanel; var p: Dictionary; var pips: Pips; var line: Label; var buy := Kit.Buy.new(); var done: Control; var had := -1; var shine := 0.0
 	func _init(of: PerksPanel, perk: Dictionary) -> void:
-		page = of; p = perk; set_process(false); mouse_filter = MOUSE_FILTER_PASS; add_theme_stylebox_override("panel", PageBits.board(12, 11, Pal.CARD, Pal.LINE)); var v := Kit.col(0); add_child(v); var h := Kit.row(11); v.add_child(h); var pic := Thumb.new(p.id, Vector2(72, 54)); pic.radius = 3.0; h.add_child(pic)
+		page = of; p = perk; set_process(false); mouse_filter = MOUSE_FILTER_PASS; add_theme_stylebox_override("panel", Kit.level("card", 12, 11)); var v := Kit.col(0); add_child(v); var h := Kit.row(11); v.add_child(h); var pic := Thumb.new(p.id, Vector2(72, 54)); pic.radius = 3.0; h.add_child(pic)
 		var t := Kit.col(4); t.size_flags_horizontal = SIZE_EXPAND_FILL; t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t); var name_ := Kit.wrap(p.name, 15, Pal.CREAM, "bold"); name_.add_theme_constant_override("line_spacing", -2); t.add_child(name_); pips = Pips.new(p.price.size()); t.add_child(pips); v.add_child(Kit.gap(0, 7)); line = Kit.wrap("", 14, Pal.MUTED); line.add_theme_constant_override("line_spacing", -1); v.add_child(line); v.add_child(PageBits.down())
 		buy.custom_minimum_size = Vector2(0, 34); buy.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_child(buy); done = PageBits.mark(Hud.words.move.perk_spent, true); v.add_child(done); buy.pressed.connect(_take)
 	func _take() -> void:

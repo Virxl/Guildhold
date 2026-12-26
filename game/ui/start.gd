@@ -24,6 +24,9 @@ var go: Button
 var line_n := 0
 var told: Label
 var busy := false
+var telling: Tween
+var no_: Button                      # the way out of the question whether to delete
+var back_: Button; var again_: Button
 
 
 func setup(g: Game, all: Array) -> void:
@@ -61,7 +64,8 @@ func _title() -> void:
 	var t := Kit.text("Guildhold", 76, Color("fff3d6"), "serif"); var wide := Kit.serif().get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 76).x; var x := (1280.0 - wide) / 2; t.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.12, 0.75)); t.add_theme_constant_override("shadow_outline_size", 3); t.add_theme_constant_override("shadow_offset_y", 3); t.add_theme_constant_override("shadow_offset_x", 0); _at(t, x, 14)
 	_at(Rule.new(), 440, 114, 400, 16)
 	var here := range(cast.size()).filter(func(i: int) -> bool: return cast[i] != null); here.sort_custom(func(a: int, b: int) -> bool: return cast[a].last_seen > cast[b].last_seen)        # played last comes first
-	var sub := Kit.text("%s  ·  %s" % [words.title.choose, words.title.count % [here.size(), cast.size()]] if not here.is_empty() else words.title.none, 19, Pal.CREAM); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(sub, 340, 140, 600, 28)
+	var sub := Kit.text("%s  ·  %s" % [words.title.choose, words.title.count % [here.size(), cast.size()]] if not here.is_empty() else words.title.none, 19, Pal.CREAM); if _broken(): sub.text = words.title.broken; sub.add_theme_color_override("font_color", Pal.EMBER)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _at(sub, 240, 140, 800, 28)
 	var n := here.size() + int(here.size() < cast.size()); var left := (1280.0 - n * CARD.x - (n - 1) * 24.0) / 2; var first_: Button
 	if here.size() < cast.size(): first_ = _new_card(left); left += CARD.x + 24
 	for k in here.size(): var b := _card(here[k], left); left += CARD.x + 24; if k == 0: first_ = b
@@ -153,6 +157,8 @@ func _new() -> void:
 	open("maker")
 
 
+## A place that looks empty, but has a file that cannot be read. Nobody should think that their character was never there.
+func _broken() -> bool: return range(cast.size()).any(func(i: int) -> bool: var p := Game.slot_path(_base(), i); return cast[i] == null and (FileAccess.file_exists(p) or FileAccess.file_exists(p + ".bak")))
 func _base() -> String: return (get_parent() as Node).get("base")
 
 
@@ -160,7 +166,7 @@ func _base() -> String: return (get_parent() as Node).get("base")
 func _sure(i: int) -> void:
 	var over := ColorRect.new(); over.color = Color(0.025, 0.045, 0.11, 0.62); over.position = -stage.position; over.size = size; stage.add_child(over)
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.panel()); var v := Kit.col(10); p.add_child(Kit.pad(v, 26, 22, 26, 22)); p.add_child(Kit.Trim.new()); v.add_child(Kit.text(words.title.sure % (cast[i].me.name if cast[i].made else words.title.this), 22, Pal.CREAM, "serif")); v.add_child(Kit.wrap(words.title.lost, 15, Pal.CREAM)); v.add_child(Kit.gap(0, 4)); var h := Kit.row(10); v.add_child(h); h.add_child(Kit.push())
-	var no := Kit.button(words.title.no, "soft", 15); no.pressed.connect(func() -> void: p.queue_free(); over.queue_free()); h.add_child(no)
+	var no := Kit.button(words.title.no, "soft", 15); no.pressed.connect(func() -> void: p.queue_free(); over.queue_free(); no_ = null); no_ = no; h.add_child(no)
 	var yes := Kit.button(words.title.delete, "go", 15); yes.pressed.connect(func() -> void:
 		if cast[i].remove(): page = "gone"; chosen.emit("deleted", {})
 		else: OS.alert(words.title.stuck, "Guildhold"))
@@ -220,7 +226,7 @@ func _maker() -> void:
 	people.clear(); for i in 6: var b := Little.new(); b.pressed.connect(func() -> void: picked = i; _dress()); _at(b, 486 + i * 108, 174, Little.Z.x, Little.Z.y); people.append(b)
 	_at(Kit.text(m.get("role", "Class"), 18, Pal.CREAM, "bold"), 486, 302)
 	littles.clear(); for i in 3: var b := Role.new(m.classes[i]); b.pressed.connect(func() -> void: who.role = i; _dress(true)); _at(b, 486 + i * 217.5, 338, Role.Z.x, Role.Z.y); littles.append(b)
-	var back := Kit.button(m.back, "soft", 16); back.pressed.connect(func() -> void: open("title")); _at(back, 486, 546, 140, 54); go = Kit.button(m.go, "go", 20); go.pressed.connect(_set_out); _at(go, 824, 546, 300, 54); _dress(true)
+	var back := Kit.button(m.back, "soft", 16); back_ = back; again_ = again; back.pressed.connect(func() -> void: open("title")); _at(back, 486, 546, 140, 54); go = Kit.button(m.go, "go", 20); go.pressed.connect(_set_out); _at(go, 824, 546, 300, 54); _dress(true)
 
 
 ## Show who is chosen. again also draws the six again, in the clothes of the class.
@@ -233,11 +239,12 @@ func _dress(again := false) -> void:
 
 
 func _person(q: Dictionary) -> Person: return Person.new().setup("", Pal.CLOAKS[q.cloak], Pal.FLAMES[q.flame], 0, q)
-func _ready_() -> void: go.disabled = who.name.strip_edges() == ""
+func _ready_() -> void: go.disabled = GuildState.clean(who.name) == ""        # signs that cannot be seen are no name
 
 
 func _set_out() -> void:
-	who.name = who.name.strip_edges()
+	if page != "maker" or busy or go.disabled: return
+	who.name = GuildState.clean(who.name)
 	who.slot = slot
 	if keep: page = "gone"; chosen.emit("keep", who)
 	else: open("opening")
@@ -251,11 +258,11 @@ func _opening() -> void:
 
 
 func _say_next() -> void:
-	if busy: return
+	if busy: if telling and telling.is_valid(): telling.kill(); told.modulate.a = 1.0; busy = false        # a click while a line fades in goes on at once
 	line_n += 1
 	if line_n >= words.opening.size(): _leave(); return
 	if line_n == 1: darkness.emit()
-	busy = true; var t := create_tween(); if told.modulate.a > 0.0: t.tween_property(told, "modulate:a", 0.0, 0.25)
+	busy = true; var t := create_tween(); telling = t; if told.modulate.a > 0.0: t.tween_property(told, "modulate:a", 0.0, 0.25)
 	t.tween_callback(func() -> void: told.text = str(words.opening[line_n]).replace("{name}", who.name)); t.tween_property(told, "modulate:a", 1.0, 0.6); t.tween_callback(func() -> void: busy = false)
 
 
@@ -268,9 +275,14 @@ func _gui_input(e: InputEvent) -> void:
 	if page == "opening" and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _say_next(); accept_event()
 
 
+## Enter goes on, whatever was clicked last: only Back and Shuffle keep it for themselves. Space picks a look or a class.
+func _input(e: InputEvent) -> void:
+	if page != "maker" or not (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ENTER, KEY_KP_ENTER]) or get_viewport().gui_get_focus_owner() in [back_, again_]: return
+	_set_out(); get_viewport().set_input_as_handled()
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo(): return
 	if page == "opening":
-		if e.keycode in [KEY_SPACE, KEY_ENTER]: _say_next(); get_viewport().set_input_as_handled()
+		if e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: _say_next(); get_viewport().set_input_as_handled()
 		elif e.keycode == KEY_ESCAPE: _leave(); get_viewport().set_input_as_handled()
+	elif page == "title" and e.keycode == KEY_ESCAPE and is_instance_valid(no_): no_.pressed.emit(); get_viewport().set_input_as_handled()
 	elif page == "maker" and e.keycode == KEY_ESCAPE: open("title"); get_viewport().set_input_as_handled()

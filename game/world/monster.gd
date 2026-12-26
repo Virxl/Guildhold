@@ -3,7 +3,7 @@ class_name Monster extends Node2D
 ## Every part is drawn once and only moved. do() starts a move: "roar", "strike", "breath", "hurt", "fall". step() runs it.
 
 const BLOW := 0.55                       # when a strike lands, in seconds after it starts
-const LONG := {roar = 1.5, strike = 1.25, breath = 2.2, hurt = 0.35, fall = 2.6}
+const LONG := {roar = 1.5, strike = 1.25, breath = 2.2, hurt = 0.5, fall = 2.6}
 const TOPS := {goblin = 106.0, spider = 88.0, serpent = 118.0, troll = 118.0, skeleton = 134.0, dragon = 136.0}
 const SPAN := {goblin = Vector2(-50, 62), spider = Vector2(-80, 78), serpent = Vector2(-66, 74), troll = Vector2(-62, 66), skeleton = Vector2(-60, 54), dragon = Vector2(-86, 92)}
 const HEART := {goblin = Vector2(2, -44), spider = Vector2(-4, -36), serpent = Vector2(4, -44), troll = Vector2(2, -58), skeleton = Vector2(0, -62), dragon = Vector2(4, -46)}
@@ -45,16 +45,24 @@ func step(d: float) -> void:
 	t += d; u += d; var tired := smoothstep(0.50, 0.58, weak) * float(act != "fall"); var cuts := 0 if weak < 0.5 else 2 if weak < 0.75 else 3; if cuts != cut: _wound(cuts)
 	if act != "" and u > LONG[act]: act = "" if act != "fall" else "fall"
 	var s := swing(); var roar := (up(0.0, 0.3) * (1.0 - up(1.1, 1.5))) if act == "roar" else ((up(0.0, 0.45) * (1.0 - up(1.7, 2.2))) if act == "breath" else 0.0); var shiver := roar * sin(t * 46.0) * 0.5
-	var hurt := (1.0 - u / 0.35) if act == "hurt" else 0.0; var f := up(0.0, 1.15) if act == "fall" else 0.0; var b := sin(t * lerpf(1.7, 3.4, weak)); var kick := hurt * hurt * (0.4 + 0.9 * power)
-	paint.set_shader_parameter("flash", hurt * hurt * power * 0.72); rig.scale = Vector2(1.0 + 0.02 * tired + 0.03 * kick, 1.0 - 0.035 * tired - 0.03 * kick + 0.012 * b * tired); rig.position = Vector2(9.0 * kick - 11.0 * maxf(0.0, s) + 4.0 * minf(0.0, s) * -1.0 + shiver, 0); rig.rotation = 0.07 * kick - 0.035 * tired - 0.05 * s + 0.03 * roar + f * f * (0.24 if kind in ["goblin", "troll", "skeleton"] else 0.05)
-	if f > 0.0: rig.position.y = f * f * 9.0
-	call("_move_" + kind, b, s, roar, f); j.head.rotation -= 0.13 * tired * (1.0 - 0.8 * roar) - 0.10 * kick
+	var hurt := maxf(0.0, 1.0 - u / 0.35) if act == "hurt" else 0.0; var f := up(0.22, 1.05) if act == "fall" else 0.0; var home := sin(clampf((u - 0.26) / 0.24, 0.0, 1.0) * PI) if act == "hurt" else 0.0        # it leans back in after a hit
+	var reel := up(0.0, 0.12) * (1.0 - up(0.22, 0.62)) if act == "fall" else 0.0; var thud := sin(clampf((u - 1.0) / 0.26, 0.0, 1.0) * PI) if act == "fall" else 0.0; var load_up := maxf(0.0, -s) * 3.1; var b := sin(t * lerpf(1.7, 3.4, weak)); var kick := hurt * hurt * (0.4 + 0.9 * power)
+	paint.set_shader_parameter("flash", hurt * hurt * power * 0.72); rig.scale = Vector2(1.0 + 0.02 * tired + 0.05 * kick + 0.035 * load_up - 0.02 * maxf(0.0, s) + 0.05 * thud, 1.0 - 0.035 * tired - 0.05 * kick + 0.012 * b * tired - 0.05 * load_up + 0.03 * maxf(0.0, s) + 0.025 * roar - 0.07 * thud)
+	rig.position = Vector2(12.0 * kick - 3.0 * power * home - 14.0 * maxf(0.0, s) + 5.0 * load_up + shiver + 10.0 * reel, 0); rig.rotation = 0.10 * kick - 0.025 * power * home - 0.035 * tired - 0.07 * s + 0.03 * roar + 0.012 * sin(t * 0.8) + 0.10 * reel + f * f * (0.42 if kind in ["goblin", "troll", "skeleton"] else 0.09)
+	if f > 0.0: rig.position.y = f * f * (-4.0 if kind in ["goblin", "troll", "skeleton"] else 9.0)
+	call("_move_" + kind, b, s, roar, f); j.head.rotation -= 0.13 * tired * (1.0 - 0.8 * roar) - 0.16 * kick - 0.18 * reel; if act == "": j.head.rotation += 0.05 * smoothstep(0.55, 0.9, sin(t * 0.43)) - 0.04 * smoothstep(0.6, 0.9, sin(t * 0.43 + 2.6))        # it looks at one, then at another
 	var blink := lerpf(1.0, 0.66, tired) if f < 0.5 else 0.12; if moves and f == 0.0 and act == "": var w := fmod(t, 4.3); if w < 0.14: blink *= absf(w - 0.07) / 0.07
 	for e in eyes: e.scale.y = maxf(0.12, blink)
 	for g in lights: g.modulate.a = float(g.get_meta("a")) * (0.8 + 0.2 * sin(t * 2.3) + 0.6 * roar) * (1.0 - f)
 	if act == "fall":
-		var gone := clampf((u - 0.85) / 1.65, 0.0, 1.0); if is_inside_tree(): var sc := global_scale.y; paint.set_shader_parameter("foot", global_position.y + 6.0 * sc); paint.set_shader_parameter("tall", TOPS[kind] * sc)
+		var gone := clampf((u - 1.1) / 1.4, 0.0, 1.0)
 		paint.set_shader_parameter("gone", gone); shade.modulate.a = 0.55 * (1.0 - gone); rig.visible = gone < 1.0
+
+
+## The shader has to know where the ground is: it is darker down there, and it turns to dust from the top.
+func _ready() -> void: set_notify_transform(true); _placed()
+func _notification(w: int) -> void: if w == NOTIFICATION_TRANSFORM_CHANGED: _placed()
+func _placed() -> void: if is_inside_tree(): var sc := global_scale.y; paint.set_shader_parameter("foot", global_position.y + 6.0 * sc); paint.set_shader_parameter("tall", TOPS[kind] * sc); paint.set_shader_parameter("ground", 1.0)
 
 
 ## Cuts on its body: they come as its health goes down, and are gone when it is well again.
@@ -227,7 +235,7 @@ func _move_troll(b: float, s: float, r: float, f: float) -> void: j.body.scale =
 
 func _skeleton() -> void:
 	var bone := Color("e6dcc0") if not grim else Color("b8b3ae"); var robe := Color("53407a") if not grim else Color("23222e"); var g := grim; var steel := Color("a9b4c6") if not grim else Color("5b5f73"); var gold := Color("dcae4e") if not grim else Color("8f7bd0"); var cold := Color("6fe3ff") if not grim else Color("c06bff"); var inside := Color("241b30")
-	limb("cape", 6, -84, func(o: Limb) -> void: o.hard([-16, -82, 2, -90, 22, -84, 32, -56, 40, -26, 48, -2, 40, -8, 34, 0, 27, -9, 19, 0, 10, -8, 0, -2, -6, -20, -8, -50], robe.darkened(0.18), 6.0); for q: Array in [[20, -68, 28, -34, 34, -12], [10, -60, 14, -30, 18, -10], [28, -56, 40, -14]]: o.scratch(q, robe.darkened(0.5), 1.4))
+	limb("cape", 6, -84, func(o: Limb) -> void: o.hard([-14, -84, -25, -108, -20, -110, -9, -97, 8, -97, 25, -114, 30, -111, 24, -86, 37, -62, 45, -30, 55, -3, 46, -9, 40, 0, 32, -9, 24, 0, 14, -8, 4, -1, -5, -8, -14, 0, -21, -9, -30, -1, -36, -7, -40, 0, -36, -30, -29, -60, -24, -80], robe.darkened(0.24), 6.0); o.scratch([-22, -106, -13, -86], robe.lightened(0.25), 1.6); o.scratch([26, -109, 21, -88], robe.lightened(0.1), 1.6); o.scratch([-24, -60, -28, -10], robe.darkened(0.5), 1.4); for q: Array in [[20, -68, 28, -34, 34, -12], [10, -60, 14, -30, 18, -10], [28, -56, 40, -14]]: o.scratch(q, robe.darkened(0.5), 1.4))
 	limb("fararm", -14, -80, func(o: Limb) -> void:
 		for q: Array in [[-14, -80, 2.4, -28, -66, 1.9], [-28, -66, 2.4, -36, -48, 1.8]]: o.tube(q, bone.darkened(0.16))
 		o.ball(-28, -66, 3.2, bone.darkened(0.12), 1.2)

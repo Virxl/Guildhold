@@ -74,7 +74,7 @@ void fragment() {
 	if (moon_a > 0.0) {
 		vec2 m = (p - moon) / 23.0; float d = length(m); c += vec3(0.30, 0.42, 0.72) * (exp(-d * 0.42) * 0.55 + exp(-d * 1.5) * 0.35) * moon_a;
 		float sea = smoothstep(0.42, 0.66, n2(m * 1.7 + 4.2)); vec3 face = mix(vec3(0.985, 0.970, 0.890), vec3(0.800, 0.830, 0.860), sea * 0.75) * (1.0 - 0.16 * smoothstep(0.1, 1.2, m.x + m.y * 0.6));
-		c = mix(c, face, smoothstep(1.02, 0.97, d) * moon_a);
+		c = mix(c, face, smoothstep(1.02, 0.97, d) * smoothstep(0.30, 1.0, moon_a));        // no pale disc at dusk or behind rain clouds
 	}
 	// the sun and the warm air round it
 	float far = length(p - sun);

@@ -27,7 +27,7 @@ func _init(r: Raid, p: Panels) -> void:
 ## What the page is about. When this changes it is built again, once.
 func _now() -> Array:
 	var g := raid.state(); if g == null: return [raid.phase(), raid.open()]
-	return [raid.phase(), g.raid.get("at", 0.0), g.members.size() > 1, g.officer(raid.guild().link.me), g.level() if g.raid.is_empty() else 0, raid.game.road.size()]
+	return [raid.phase(), g.raid.get("at", 0.0), g.members.size() > 1, g.may_start(raid.guild().link.me, raid.guild().now()), g.level() if g.raid.is_empty() else 0, raid.game.road.size()]
 func _check() -> void: if not stale and was != _now(): stale = true; panels.open.call_deferred("raid")
 
 
@@ -35,6 +35,7 @@ func _top(title: String, sub := "") -> void:
 	var h := Kit.row(16); h.custom_minimum_size.y = HEAD; add_child(h); var t := Kit.text(title, 26, Pal.CREAM, "serif"); t.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(t)
 	if sub != "": var s := RaidBits.grow(RaidBits.short(Kit.text(sub, 15, Pal.MUTED))); s.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(s)
 	else: h.add_child(Kit.push())
+	if raid.phase() in ["prepare", "fight"]: h.add_child(Steps.new(0 if raid.phase() == "prepare" else 1)); h.add_child(Kit.gap(6))
 	if raid.phase() in ["prepare", "fight"] and raid.state().officer(raid.guild().link.me): h.add_child(Off.new(raid, func() -> void: panels.wants.emit("guild", ["stop", {}]); panels.refresh()))
 	if panels.fixed == Vector2.ZERO: var x := Kit.Icon.new("close", "Close"); x.pressed.connect(panels.shut); h.add_child(x)
 
@@ -48,13 +49,31 @@ func _none(left: Vector2) -> void:
 		var q := RaidBits.board(3, small); h.add_child(q[0]); var r := Kit.row(14); r.size_flags_vertical = SIZE_EXPAND_FILL; q[1].add_child(r); r.add_child(PageBits.Medal.new(["horses", "bags", "guns"][i], 46.0)); var v := Kit.col(1); v.size_flags_vertical = SIZE_SHRINK_CENTER; RaidBits.grow(v); r.add_child(v); v.add_child(Kit.text("%d. %s" % [i + 1, u.none_steps[i][0]], 17, Pal.CREAM, "bold")); var w := Kit.wrap(u.none_steps[i][1], 14, Pal.MUTED); w.custom_minimum_size.x = floorf((left.x - gap * 2) / 3.0) - 96.0; v.add_child(w)        # its width is known at once: a narrow first try would be so tall that the page scrolls
 
 
+## The way of a raid: supplies, the attack, the rewards. A tick on what is done, bright what is on now.
+class Steps extends Control:
+	var at := 0
+	func _init(n: int) -> void: at = n; mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER; custom_minimum_size = Vector2(_wide(3), 28)
+	func _word(i: int) -> String: return RaidBits.u.steps[i]
+	func _wide(n: int) -> float:
+		var x := 0.0; for i in n: x += 32.0 + Kit.sans(true).get_string_size(_word(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + (38.0 if i < 2 else 0.0)
+		return x
+	func _draw() -> void:
+		for i in 3:
+			var x := _wide(i); var m := Vector2(x + 12, 14); var now := i == at; var done := i < at; var c := Pal.GOOD if done else Pal.EMBER if now else Color("66739f"); draw_circle(m, 11.0, c if now else Pal.DEEP, true, -1, true); draw_arc(m, 11.0, 0, TAU, 36, c, 1.6, true)
+			if done: draw_polyline(PackedVector2Array([m + Vector2(-5, 0), m + Vector2(-1.2, 4), m + Vector2(5.4, -4)]), c, 2.2, true)
+			elif i == 2: Kit.coin(self, m, 6.5, 1.0 if now else 0.7)
+			else: draw_string(Kit.sans(true), Vector2(m.x - 11, 19.5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 22, 15, Pal.ON if now else Pal.MUTED)
+			draw_string(Kit.sans(true), Vector2(x + 30, 19.5), _word(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Pal.CREAM if now else Pal.GOOD if done else Pal.MUTED); if i < 2: var e := _wide(i + 1); draw_line(Vector2(e - 29, 14), Vector2(e - 8, 14), Color(Pal.GOOD if done else Color("66739f"), 0.8), 1.6, true)
+
+
 ## Ends the raid, but only when you say so twice.
 class Off extends HBoxContainer:
 	var act: Callable; var raid: Raid
 	func _init(r: Raid, f: Callable) -> void: act = f; raid = r; add_theme_constant_override("separation", 8); _ask(false)
 	func _ask(sure: bool) -> void:
 		var u: Dictionary = GuildState.data.raid; for c in get_children(): remove_child(c); c.queue_free()
+		if get_parent(): for c in get_parent().get_children(): if c is Steps: c.visible = not sure        # the question needs the room
 		if not sure: var b := _one(u.stop, "quiet"); b.tooltip_text = u.stop_tip; b.pressed.connect(_ask.bind(true)); return
-		var g := raid.state(); var now := raid.guild().now(); var after: String = u.stop_again if int(g.raid.quarters) == 0 else u.stop_wait % Perks.about(GuildState.week_start(maxi(GuildState.week_of(now), g.raid_week) + 1) - now)
+		var g := raid.state(); var now := raid.guild().now(); var wait := 0.0 if int(g.raid.quarters) == 0 else g.next_raid(now); var after: String = u.stop_again if wait <= 0.0 else u.stop_wait % Perks.about(wait)
 		var l := Kit.text(u.stop_sure + "  " + after, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.tooltip_text = u.stop_tip; add_child(l); _one(u.stop, "soft").pressed.connect(act); _one(u.stop_keep, "soft").pressed.connect(_ask.bind(false))
 	func _one(s: String, kind: String) -> Button: var b := Kit.button(s, kind, 14); b.size_flags_vertical = SIZE_SHRINK_CENTER; add_child(b); return b

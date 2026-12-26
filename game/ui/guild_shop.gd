@@ -50,9 +50,9 @@ class Buy extends Button:
 	func _init(n: int) -> void: cost = n; custom_minimum_size = Vector2(80, 36); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.paint(self, "wait")
 	func put(s: String, ok: bool, tip: String) -> void:
 		tooltip_text = tip; if s == word and ok == can: return
-		word = s; can = ok; Kit.paint(self, "soft" if s != "" else "go" if ok else "wait"); queue_redraw()
+		word = s; can = ok; Kit.paint(self, "soft" if s != "" else "pay" if ok else "wait"); queue_redraw()
 	func _draw() -> void:
-		var f := Kit.sans(true); var c := Pal.CREAM if word != "" else Pal.ON if can else Pal.MUTED; var y := size.y / 2 + 5.5; if word != "": draw_string(f, Vector2(0, y), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, c); return
+		var f := Kit.sans(true); var c := Pal.CREAM if word != "" or can else Pal.MUTED; var y := size.y / 2 + 5.5; if word != "": draw_string(f, Vector2(0, y), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, c); return
 		var s := GuildMembers.number(cost); var a: String = GuildBits.words().shop_buy + "  "; var w := f.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x; var all := w + 22.0 + f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x; var x := (size.x - all) / 2.0; draw_string(f, Vector2(x, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, c); GuildBits.coin(self, Vector2(x + w + 8.0, y - 5.5), 8.5, 1.0 if can else 0.7); draw_string(f, Vector2(x + w + 22.0, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, c)
 
 

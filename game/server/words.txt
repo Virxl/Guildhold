@@ -1,0 +1,120 @@
+# The words the clan server does not let through. filter.txt in the data folder adds to them, see README.md.
+# word: a word of its own (also with an s)   word*: the beginning of one   *word*: anywhere in one   +word: always allowed
+*fuck*
+fuk
+fuker*
+fuking
+fck
+fcking
+fcuk*
+fvck*
+phuck*
+*nigger*
+*nigga*
++snigger*
+*faggot*
+fag
+cunt
+cunty
+shit*
+bullshit*
+holyshit*
+horseshit*
+batshit*
+apeshit*
+*shithead*
+dipshit*
+shitty
++shitake
++shittake
++shiitake
++shittim*
+ass
+asses
+asshole*
+arse
+arsehole*
+dumbass*
+jackass*
+fatass*
+bitch*
+cock
+cocksuck*
+cumshot*
+dicks
+my dick
+your dick
+his dick
+suck dick
+dickhead*
+dildo*
+blowjob*
+blow job
+handjob*
+jizz*
+penis
+penises
+porn*
+pussy
+pussies
+rape
+raped
+raping
+rapist
+slut
+slutty
+tits
+titties
+twat
+vagina
+wank*
++wankel*
+whore*
+gook
+kike
+wetback*
+towelhead*
+retard
+retarded
++en retard
++de retard
++du retard
++un retard
++le retard
+hitler*
+nazi*
+heil hitler
+sieg heil
+white power
+kill yourself
+kill your self
+kys
+arschloch*
+fotze*
+hurensohn*
+wichser*
+schlampe*
+missgeburt*
+ficker
+puta
+puto
+maricon*
+pendejo*
+mierda
+connard*
+encule*
+salope*
++salopette*
+kurwa*
+pizda*
+blyat*
+blyad*
+cyka
+caralho*
+сука
+блять
+блядь
+пидор*
+пидар*
+хуй*
+пизд*

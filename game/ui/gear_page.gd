@@ -40,7 +40,7 @@ func setup(a: Armory, p: Panels) -> void:
 
 ## All materials in one line.
 func _stock() -> Control:
-	var box := Control.new(); box.custom_minimum_size = Vector2(room.x, STOCK); box.draw.connect(func() -> void: box.draw_style_box(PageBits.lit(0, 0), Rect2(Vector2.ZERO, box.size))); var list: Array = Armory.data.materials; var gap := 16.0; var w := (room.x - 16.0 - gap) / list.size()
+	var box := Control.new(); box.custom_minimum_size = Vector2(room.x, STOCK); box.draw.connect(func() -> void: box.draw_style_box(Kit.level("inset"), Rect2(Vector2.ZERO, box.size))); var list: Array = Armory.data.materials; var gap := 16.0; var w := (room.x - 16.0 - gap) / list.size()
 	for i in list.size(): var c := Cell.new(arm, list[i].id); box.add_child(c); c.position = Vector2(roundf(8.0 + i * w + (gap if i >= 6 else 0.0)), 3); c.size = Vector2(floorf(w), STOCK - 6.0); cells.append(c)
 	box.draw.connect(func() -> void: var x := roundf(8.0 + 6 * w + gap / 2.0); box.draw_line(Vector2(x, 12), Vector2(x, STOCK - 12), Pal.LINE, 1.0)); return box
 
@@ -51,14 +51,17 @@ func look_at_place(s: String, clicked := false) -> void:
 	if clicked and s == slot: return
 	slot = s; doll.try_on({}); for c in cards: sheet.remove_child(c); c.queue_free()
 	cards.clear(); var list := Armory.in_place(s); list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tier < b.tier if a.tier != b.tier else a.kind < b.kind)
-	var rows := ceili(list.size() / 4.0); var h := roll.size.y - 6.0; var tall := floorf((h - GAP) / 2.0) if rows <= 2 else clampf(floorf((h - GAP * 2.0) / (2.12 if h < 460.0 else 3.0)), 168.0, 230.0); tall = minf(tall, 420.0); var w := (wide - GAP * 3) / 4.0
+	var rows := ceili(list.size() / 4.0); var h := roll.size.y - 6.0; var tall := floorf((h - GAP) / 2.0) if rows <= 2 else floorf((h - GAP - 16.0) / 2.0) if h < 640.0 else floorf((h - GAP * 2.0) / 3.0); tall = clampf(tall, 190.0, 420.0); var w := (wide - GAP * 3) / 4.0
+	for i in list.size(): var c := Card.new(self, list[i]); sheet.add_child(c); c.pressed.connect(press.bind(c)); cards.append(c)
+	if cards.any(func(c: Card) -> bool: return c.stats().size() > 2): tall = maxf(tall, 234.0)        # three lines of what it gives, a name on two lines and a bar
 	for i in list.size():
-		var c := Card.new(self, list[i]); sheet.add_child(c); c.position = Vector2(6.0 + (i % 4) * (w + GAP), 6.0 + i / 4 * (tall + GAP)).round(); c.size = Vector2(floorf(w), tall); c.pressed.connect(press.bind(c)); cards.append(c)
+		var c := cards[i]; c.position = Vector2(6.0 + (i % 4) * (w + GAP), 6.0 + i / 4 * (tall + GAP)).round(); c.size = Vector2(floorf(w), tall)
 	sheet.custom_minimum_size = Vector2(wide + 12.0, rows * (tall + GAP) - GAP + 8.0); refresh(); _to_next.call_deferred()
 
 
 ## With more rows than fit, begin where there is something to do.
 func _to_next() -> void:
+	if not is_inside_tree(): return        # the page is gone again already
 	await get_tree().process_frame; if not is_instance_valid(roll) or not roll.is_inside_tree(): return
 	var y := 0.0; for c in cards: if c.item.id == arm.worn_id(slot) or (arm.can_craft(c.item.id) and arm.better(c.item.id)): y = c.position.y - 6.0
 	roll.go(y, false)
@@ -149,7 +152,7 @@ class Doll extends Control:
 		var me: Dictionary = page.game.members()[0]; var side := niche.position.x; var wide_ := niche.size.x; var above: Array = [] if trying.is_empty() else Card._split(trying.name, 14, wide_); var c := Pal.MUTED if trying.is_empty() else Armory.tier_color(trying.tier).lerp(Pal.CREAM, 0.25)
 		if above.size() < 2: draw_string(Kit.serif(), Vector2(side, box.position.y + 32.0), me.name, HORIZONTAL_ALIGNMENT_CENTER, wide_, 18, Pal.CREAM); above = ["", me.trade if trying.is_empty() else trying.name]
 		for i in 2: draw_string(Kit.sans(), Vector2(side, box.position.y + 32.0 + 18.0 * i), above[i], HORIZONTAL_ALIGNMENT_CENTER, wide_, 14, c)
-		draw_line(Vector2(14, foot), Vector2(z.x - 14, foot), Pal.LINE, 1.0); var w := (z.x - 20.0) / 3.0; var names: Array = page.ui.bars
+		draw_line(Vector2(14, self.foot), Vector2(z.x - 14, self.foot), Pal.LINE, 1.0); var w := (z.x - 20.0) / 3.0; var names: Array = page.ui.bars; var foot := self.foot + (0.0 if bonus != "" else 10.0)
 		for i in 3:
 			var x := 10.0 + w * (i + 0.5); var s := "+%d" % maxi(0, sums[i]); var tw := Kit.sans(true).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; Kit.emblem(self, ["sword", "staff", "shield"][i], Vector2(x - tw / 2.0 - 4.0, foot + 22.0), 0.74, PageBits.GOLD); draw_string(Kit.sans(true), Vector2(x - tw / 2.0 + 13.0, foot + 30.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Pal.CREAM); draw_string(Kit.sans(), Vector2(x - w / 2.0, foot + 50.0), names[i], HORIZONTAL_ALIGNMENT_CENTER, w, 14, Pal.MUTED)
 		if bonus != "": draw_string(Kit.sans(true), Vector2(4, foot + 78.0), bonus if Kit.sans(true).get_string_size(bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x < z.x - 8 else bonus.replace("  ·  ", "  "), HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 14, ShopCard.GAIN)
@@ -242,39 +245,59 @@ class Card extends Button:
 	func _get_tooltip(_at: Vector2) -> String: return GearPage.tip(page.arm, item)        # counts and prices move on
 	## Whether you have come across everything it takes.
 	func _known() -> bool: var a := page.arm; return a.owned(item.id) or (a.wins[item.boss] > 0 if int(item.boss) >= 0 else item.needs.keys().all(func(m: String) -> bool: return a.found_material(m)))
+	const PAD := 10.0
+	const FOOT := 32.0
+	## What it gives: [[the number, what of, how much more or less than what you wear]].
+	func stats() -> Array:
+		var a := page.arm; var u := page.ui; var out := []; var c := a.change(item.id); var free: bool = state == "worn" or a.worn_id(item.slot) == ""; var p: Array = item.points; var d: Array = c.points; var word := func(s: String) -> String: return s.replace("%s", "").strip_edges()
+		var alike: bool = p[0] == p[1] and p[1] == p[2] and d[0] == d[1] and d[1] == d[2]
+		if alike and (p[0] != 0 or d[0] != 0): out.append([Armory.signed(p[0]) if p[0] != 0 else "", word.call(u.all), 0 if free else int(d[0]), ""])
+		if not alike: for i in 3: if p[i] != 0 or d[i] != 0: out.append([Armory.signed(p[i]) if p[i] != 0 else "", u.bars[i], 0 if free else int(d[i]), ""])
+		for b in Armory.BONUS: if int(item[b]) != 0 or int(c[b]) != 0: out.append([Armory.signed(item[b]) + "%" if int(item[b]) != 0 else "", word.call(u[b]), 0 if free else int(c[b]), "%"])
+		out.sort_custom(func(x: Array, y: Array) -> bool: return x[0] != "" and y[0] == ""); return out.slice(0, 3)
 	func _draw() -> void:
-		var a := page.arm; var z := size; var known := _known(); var over := is_hovered() and state in ["craft", "wear"]; var s := Kit.Plate.new(); s.shade = 0; s.radius = 8; var bright := up and state == "craft"
-		s.bg = Color("2b3a68") if state == "worn" else Color("26345e") if over else Pal.CARD if known else Color("171f38"); s.frame = Pal.GOLD if state == "worn" or bright else Pal.MUTED if over else Pal.LINE; s.thick = 2 if state == "worn" else 1; s.up = Color(0.60, 0.74, 1.0, 0.10 if known else 0.04); draw_style_box(s, Rect2(Vector2.ZERO, z))
-		if has_focus(true): var f := Kit.flat(Color(0, 0, 0, 0), 9, Pal.CREAM); f.draw_center = false; f.set_border_width_all(2); f.set_expand_margin_all(3); draw_style_box(f, Rect2(Vector2.ZERO, z))
-		var big := z.y >= 255.0; var p := 13.0 if big else 9.0; var icon := clampf(z.y * 0.31, 50.0, 124.0) if big else clampf(minf(z.y * 0.30, z.x * 0.30), 44.0, 60.0); var way := HORIZONTAL_ALIGNMENT_CENTER if big else HORIZONTAL_ALIGNMENT_LEFT; GearIcon.tile(self, Rect2(roundf((z.x - icon) / 2.0) if big else p, p, icon, icon), item.id, not known)
-		var says := Armory.lines(item if state == "worn" else a.change(item.id)); var fs := 17 if big else 14; var ns := 17 if big and z.x > 190.0 else 15 if big else 14; var y := p + icon + (23.0 if big else 17.0)
-		if z.y >= 300.0: y += 4.0; draw_string(Kit.sans(), Vector2(p, y), page.ui.tier % item.tier, way, z.x - p * 2.0, 14, Armory.tier_color(item.tier).lerp(Pal.MUTED, 0.2 if known else 0.7)); y += 21.0
-		for l: String in _split(item.name, ns, z.x - p * 2.0): draw_string(Kit.sans(true), Vector2(p, y), l, way, z.x - p * 2 + (0.0 if big else 4.0), ns, Pal.CREAM if known else Pal.MUTED); y += ns + 3.0
-		# what it does: below on a tall card, beside the picture on a low one
-		var x := p if big else p + icon + 7.0; var gy := y + 2.0 if big else p + icon / 2.0 - 18.0 * (mini(3, says.size()) - 1) / 2.0 + 5.0
-		for q: Array in says.slice(0, 3): draw_string(Kit.sans(true), Vector2(x, gy), q[0], way, z.x - x - (p if big else 2.0), fs, (Pal.CREAM if state == "worn" else ShopCard.GAIN if q[1] > 0 else LOSS) if known else Pal.MUTED); gy += fs + 4.0
-		if big: y = gy
-		var foot := Rect2(p - 2, z.y - p - 28.0, z.x - p * 2 + 4, 30)
-		if state == "drop":
-			var q := a.sure(item.boss); var t: String = "" if not known else page.ui.sure % [q.now, q.of]; draw_string(Kit.sans(), Vector2(p, foot.position.y - 20.0), t, HORIZONTAL_ALIGNMENT_LEFT, z.x - p * 2, 14, Pal.MUTED); if known: PageBits.bar(self, Rect2(p, foot.position.y - 14.0, z.x - p * 2, 8), float(q.now) / q.of, Color("6f9be0"))
-		elif state in ["need", "wait", "craft"]: _needs(a, p, y - (4.0 if not big else 2.0), foot.position.y - 5.0, big, known)
-		_foot(a, foot, over, known)
-	## Each material: enough of it, or how much there is so far.
-	func _needs(a: Armory, p: float, top: float, low: float, big: bool, known: bool) -> void:
-		var w := size.x - p * 2; var x := p; var tall := 24.0 if big else 21.0; var rows := []; var row := []; var used := 0.0; var full: bool = big and w >= 190.0 and low - top >= tall * item.needs.size()
-		for m: String in item.needs:
-			var n := int(item.needs[m]); var ok := a.count(m) >= n; var t := str(n) if ok and not full else "%d/%d" % [mini(a.count(m), n), n]; var tw := 23.0 + Kit.sans(true).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 7.0
-			if (full or used + tw - 7.0 > w) and not row.is_empty(): rows.append(row); row = []; used = 0.0
-			row.append([m, t, ok, tw]); used += tw
-		rows.append(row); var y := low - tall * rows.size()
-		for r: Array in rows:
-			x = p; if big and not full: x += (w + 7.0 - r.reduce(func(sum: float, q: Array) -> float: return sum + q[3], 0.0)) / 2.0
-			for q: Array in r:
-				GearIcon.paint(self, q[0], Vector2(x + 10.0, y + tall / 2), 21.0, not a.found_material(q[0])); var c := (Pal.CREAM if q[2] else LOSS) if known else Pal.FAINT
-				if full: draw_string(Kit.sans(), Vector2(x + 27.0, y + tall / 2 + 5), Armory.name_of(q[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 27.0 - 48.0, 14, Pal.MUTED if known else Pal.FAINT); draw_string(Kit.sans(true), Vector2(p, y + tall / 2 + 5), q[1], HORIZONTAL_ALIGNMENT_RIGHT, w, 14, c)
-				else: draw_string(Kit.sans(true), Vector2(x + 23.0, y + tall / 2 + 5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
-				x += q[3]
-			y += tall
+		var a := page.arm; var z := size; var known := _known(); var over := is_hovered() and state in ["craft", "wear"]; var bright := up and state in ["craft", "wear"]; var tier := Armory.tier_color(item.tier); var in_ := z.x - PAD * 2.0; var bold := Kit.sans(true); var mid := HORIZONTAL_ALIGNMENT_CENTER
+		var s := Kit.level("raised" if state == "worn" or bright else "card" if known else "off"); if over: s.bg = s.bg.lightened(0.07); s.frame = Pal.GOLD
+		s.thick = 2 if state == "worn" else 1; draw_style_box(s, Rect2(Vector2.ZERO, z)); if has_focus(true): var f := Kit.flat(Color(0, 0, 0, 0), 9, Pal.CREAM); f.draw_center = false; f.set_border_width_all(2); f.set_expand_margin_all(3); draw_style_box(f, Rect2(Vector2.ZERO, z))
+		# the picture, in the light of its tier. It is as tall as the longest card of this place leaves it, so all are alike
+		var tall := z.y >= 300.0; var ns := 17 if tall else 15; var set_: bool = item.kind == Armory.SET; var need := 52.0 if set_ else 32.0; var stage := Rect2(s.thick, 1.0, z.x - s.thick * 2.0, clampf(z.y - FOOT - need - (54.0 if set_ else 94.0), 58.0, z.y * 0.50)); _stage(stage, tier, known)
+		var y := stage.end.y + ns + 5.0; for l: String in _split(item.name, ns, in_): draw_string(bold, Vector2(PAD, y), l, mid, in_, ns, Pal.CREAM if known else Pal.MUTED); y += ns + 3.0
+		var foot := Rect2(8.0, z.y - FOOT - 7.0, z.x - 16.0, FOOT); var low := foot.position.y
+		if state == "drop" and known: var q := a.sure(item.boss); draw_string(Kit.sans(), Vector2(PAD, low - 20.0), page.ui.sure % [q.now, q.of], mid, in_, 14, Pal.MUTED); PageBits.bar(self, Rect2(PAD, low - 14.0, in_, 8), float(q.now) / q.of, Color("7da6ec")); low -= 36.0
+		elif state in ["need", "wait", "craft"]: low = _needs(a, low - 5.0, known, tall)
+		_stats(y - ns + 1.0, low - 2.0, known); _foot(a, foot, over, known)
+	## Behind the picture: the colour of its tier, darker towards the foot, and a line of it below.
+	func _stage(r: Rect2, c: Color, known: bool) -> void:
+		var dark := Color("111930"); var up_ := dark.lerp(c, 0.46 if known else 0.10); var low := dark.lerp(c, 0.13 if known else 0.03); var b := Kit.flat(up_, 7); b.corner_radius_bottom_left = 0; b.corner_radius_bottom_right = 0; draw_style_box(b, r)
+		draw_polygon(PackedVector2Array([Vector2(r.position.x, r.position.y + 8), Vector2(r.end.x, r.position.y + 8), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([up_, up_, low, low])); var m := r.get_center() + Vector2(0, 1); var k := r.size.y
+		if known: draw_texture_rect(Pal.glow_tex(), Rect2(m - Vector2(k, k) * 0.72, Vector2(k, k) * 1.44).intersection(r), false, Color(c.lightened(0.35), 0.42))
+		draw_rect(Rect2(r.position.x, r.end.y - 2.0, r.size.x, 2.0), Color(c, 0.95 if known else 0.32)); GearIcon.paint(self, item.id, m, minf(k - 14.0, r.size.x * 0.62), not known)
+		var t: String = page.ui.tier % item.tier; var w := Kit.sans(true).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; draw_style_box(Kit.flat(Color(0.03, 0.05, 0.11, 0.66), 6), Rect2(r.position.x + 5, r.position.y + 5, w + 12, 21)); draw_string(Kit.sans(true), Vector2(r.position.x + 11, r.position.y + 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c.lerp(Pal.CREAM, 0.45) if known else Pal.FAINT)
+	## What it gives, and beside that an arrow with how much more or less that is.
+	func _stats(top: float, low: float, known: bool) -> void:
+		var list := stats(); var n := list.size(); if n == 0: return
+		var fs := clampi(int((low - top) / n * 0.62), 15, 22 if size.y >= 300.0 or n == 1 else 18); var bold := Kit.sans(true); var in_ := size.x - PAD * 2.0; var step := minf((low - top) / n, fs + 9.0); var y := (top + low) / 2.0 - step * (n - 1) / 2.0 + fs * 0.36; var left := HORIZONTAL_ALIGNMENT_LEFT
+		while fs > 14 and list.any(func(q: Array) -> bool: return _wide(q, fs) > in_): fs -= 1
+		for q: Array in list:
+			var x := (size.x - _wide(q, fs)) / 2.0; var c := Pal.MUTED if not known else Pal.CREAM
+			if q[0] != "": draw_string(bold, Vector2(x, y), q[0], left, -1, fs, c); x += bold.get_string_size(q[0], left, -1, fs).x + 5.0
+			draw_string(Kit.sans(), Vector2(x, y), q[1], left, -1, 14, Pal.MUTED if known else Pal.FAINT); x += Kit.sans().get_string_size(q[1], left, -1, 14).x + 9.0
+			if q[2] != 0:
+				var g := (ShopCard.GAIN if q[2] > 0 else LOSS) if known else Pal.FAINT; var d := -1.0 if q[2] > 0 else 1.0; draw_colored_polygon(PackedVector2Array([Vector2(x, y - 5 - 3.6 * d), Vector2(x + 9, y - 5 - 3.6 * d), Vector2(x + 4.5, y - 5 + 4.4 * d)]), g); draw_string(bold, Vector2(x + 12, y), _more(q), left, -1, 15, g)
+			y += step
+	static func _more(q: Array) -> String: return "%d%s" % [absi(q[2]), q[3]]
+	static func _wide(q: Array, fs: int) -> float: var f := Kit.sans(true); var l := HORIZONTAL_ALIGNMENT_LEFT; return (f.get_string_size(q[0], l, -1, fs).x + 5.0 if q[0] != "" else 0.0) + Kit.sans().get_string_size(q[1], l, -1, 14).x + (21.0 + f.get_string_size(_more(q), l, -1, 15).x if q[2] != 0 else 0.0)
+	## Each material: a tick when there is enough of it, or how much there is so far. In one line if that fits, or else with the numbers below. Returns where it begins.
+	func _needs(a: Armory, low: float, known: bool, tall: bool) -> float:
+		var w := size.x - 16.0; var bold := Kit.sans(true); var list := []; var sum := 0.0; var n: int = item.needs.size()
+		for m: String in item.needs: var of := int(item.needs[m]); var ok := a.count(m) >= of; var t := str(of) if ok else "%d/%d" % [mini(a.count(m), of), of]; var tw := bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; list.append([m, t, ok, tw]); sum += 23.0 + tw
+		var flat: bool = sum + 6.0 * (n + 1) <= w and item.kind != Armory.SET; var h := 26.0 if flat else 58.0 if tall else 47.0; var r := Rect2(8.0, low - h, w, h); draw_style_box(Kit.level("inset"), r); var gap := (w - sum) / (n + 1); var x := r.position.x + gap
+		for i in n:
+			var q: Array = list[i]; var c := (Pal.CREAM if q[2] else LOSS) if known else Pal.FAINT; var dim: bool = not a.found_material(q[0])
+			if flat: GearIcon.paint(self, q[0], Vector2(x + 10.0, r.get_center().y), 21.0, dim); draw_string(bold, Vector2(x + 23.0, r.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c); x += 23.0 + q[3] + gap; continue
+			var one := w / n; var m := r.position.x + one * (i + 0.5); if i > 0: draw_line(Vector2(r.position.x + one * i, r.position.y + 8), Vector2(r.position.x + one * i, r.end.y - 8), Color(Pal.SOFT, 0.8), 1.0)
+			GearIcon.paint(self, q[0], Vector2(m, r.position.y + (18.0 if tall else 14.5)), 32.0 if tall else 25.0, dim); draw_string(bold, Vector2(r.position.x + one * i, r.end.y - (8.0 if tall else 6.0)), q[1], HORIZONTAL_ALIGNMENT_CENTER, one, 14, c)
+		return r.position.y
 	## What a click does, or where to get what is missing.
 	func _foot(a: Armory, r: Rect2, over: bool, known: bool) -> void:
 		var mid := r.get_center().y + 5.0; var c := HORIZONTAL_ALIGNMENT_CENTER; var u := page.ui
@@ -288,7 +311,7 @@ class Card extends Button:
 			_:
 				var s: String = u.from % Armory.boss_name(item.boss) if state == "drop" else ""
 				if s == "": var l := a.missing(item.id); l.sort_custom(func(m: String, n: String) -> bool: return _rank(a, m) > _rank(a, n)); s = a.source(l[0], true)
-				var f := 14; draw_style_box(Kit.flat(Color("0d1427", 0.55), 7), r); draw_string(Kit.sans(), Vector2(r.position.x + 2, mid), s, c, r.size.x - 4, f, Pal.CREAM if known else Pal.MUTED)
+				var f := 14; draw_style_box(Kit.flat(Color(0.75, 0.84, 1.0, 0.07 if known else 0.035), 7), r); draw_string(Kit.sans(), Vector2(r.position.x + 2, mid), s, c, r.size.x - 4, f, Pal.CREAM if known else Pal.MUTED)
 	## A boss is the first thing to say, then a business that is not there yet.
 	static func _rank(a: Armory, m: String) -> int: return 2 if Armory.mats[m].has("boss") else 1 if not a.opened(m) else 0
 	static func _split(s: String, z: int, w: float) -> Array:

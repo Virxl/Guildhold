@@ -79,12 +79,14 @@ func _pill() -> void:
 	goods.fill(c); var w: Dictionary = Hud.words.next_buy; pill.put((w.open if c.state == ShopCard.NEXT else w.up) % c.title, "" if c.state == ShopCard.NEXT else c.many, c.cost, c.fill, c.can)
 
 
-func _back() -> void: await get_tree().process_frame; if is_instance_valid(roll) and roll.is_inside_tree(): roll.go(left_at, false)
+func _back() -> void:
+	if not is_inside_tree(): return
+	await get_tree().process_frame; if is_instance_valid(roll) and roll.is_inside_tree(): roll.go(left_at, false)
 
 
 # ---- the grid
 
-func _now() -> Array: return [0 if not (game.feature("raid") as Raid).open() and game.rules.rank == 0 else 2 if game.can_prestige() else 1 if game.prestige_need() > 0.0 else 0, (game.feature("raid") as Raid).open(), goods.businesses(cols, jump != null), game.rules.begun_again()]
+func _now() -> Array: return [0 if not game.prestige_shown() else 2 if game.can_prestige() else 1 if game.prestige_need() > 0.0 else 0, (game.feature("raid") as Raid).open(), goods.businesses(cols, jump != null), game.rules.begun_again(), game.training_open()]
 
 
 ## Puts every card in its place. Sections that fit beside each other share a row.
@@ -100,8 +102,8 @@ func _build() -> void:
 		var kind: String = s[0]; var ids: Array = s[1]; var joins := at > 0 and at + ids.size() <= cols
 		if not joins:
 			if at > 0: y += ShopCard.TALL
-			at = 0; var top_ := bands.is_empty() and move == null; if not top_: y += SECTION
-			bands.append({y = y - (SECTION if not top_ else TOP), heads = [], first = top_})
+			at = 0; var top_ := bands.is_empty() and (move == null or jump != null); if not top_: y += SECTION
+			bands.append({y = y - (SECTION if not top_ else TOP if move == null else 0.0), heads = [], first = top_})
 		bands[-1].heads.append({x = at * (wide + GAP), title = words.heads[kind], kind = kind, note = ""})
 		for id: String in ids:
 			if at == cols: at = 0; y += ShopCard.TALL + GAP
@@ -121,7 +123,9 @@ func _build() -> void:
 	if not first and from > 4 and stay != 0.0: _stay.call_deferred(from + stay)        # what you were looking at does not move away
 
 
-func _stay(y: float) -> void: await get_tree().process_frame; if is_instance_valid(roll): roll.go(y, false)
+func _stay(y: float) -> void:
+	if not is_inside_tree(): return
+	await get_tree().process_frame; if is_instance_valid(roll): roll.go(y, false)
 
 
 func _neighbours(order: Array[ShopCard]) -> void:

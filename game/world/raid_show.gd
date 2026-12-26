@@ -173,8 +173,8 @@ func hit(at: Vector2, strong := 0.0, c := Color("fff0b0")) -> void:
 	hp = minf(hp, _cap()); beast.weak = 1.0 - hp
 	beast.power = 0.35 + strong * 0.65
 	if beast.act in ["", "hurt"]: beast.do("hurt")
-	for i in 6 + int(strong * 14.0): front.add("spark", at, Vector2.from_angle(randf_range(-PI * 1.2, PI * 0.2)) * randf_range(90, 300 + 260 * strong) * m, randf_range(0.2, 0.5), c, randf_range(1.4, 2.6), 1, 420.0 * m)
-	front.add("burst", at, Vector2.ZERO, 0.16, c, 6.0 * m, (15.0 + 22.0 * strong) * m).rot = randf() * TAU
+	for i in 9 + int(strong * 14.0): front.add("spark", at, Vector2.from_angle(randf_range(-PI * 1.2, PI * 0.2)) * randf_range(90, 300 + 260 * strong) * m, randf_range(0.2, 0.5), c, randf_range(1.4, 2.6), 1, 420.0 * m)
+	front.add("burst", at, Vector2.ZERO, 0.16, c, 10.0 * m, (25.0 + 26.0 * strong) * m).rot = randf() * TAU
 func _cap() -> float:
 	for i in range(1, CAP.size()): if clock < CAP[i][0]: return START * lerpf(CAP[i - 1][1], CAP[i][1], inverse_lerp(CAP[i - 1][0], CAP[i][0], clock))
 	return 0.0
@@ -253,7 +253,7 @@ func _play() -> void:
 
 ## Everything lands at once: it staggers, and gold falls out of its hoard.
 func _big() -> void:
-	hit(door, 1.0); beast.act = ""; beast.do("hurt"); held = 0.85; shake(12.0); flash.a = 0.55; cue("blast", "blast"); glow.position = door; glow.modulate = Color("fff0c0", 0.9); tween().tween_property(glow, "modulate:a", 0.0, 1.2)
+	hit(door, 1.0); beast.act = ""; beast.do("hurt"); held = 0.85; shake(12.0); flash.a = 0.42; cue("blast", "blast"); glow.position = door; glow.modulate = Color("fff0c0", 0.9); tween().tween_property(glow, "modulate:a", 0.0, 1.2)
 	front.add("ring", door, Vector2.ZERO, 0.6, Color("fff3d0"), 14.0 * m, 230.0 * m)
 	for i in 30: front.add("spark", door, Vector2.from_angle(randf() * TAU) * randf_range(200, 700) * m, randf_range(0.4, 0.9), Color("fff0b0"), randf_range(1.6, 3.0), 1, 480.0 * m, 0.6)
 	_coins(26, 1.0); after(0.2, func() -> void: cue("cheer", "cheer"))
@@ -284,8 +284,12 @@ func z_near() -> float: return minf(close_up * 1.12, 1.8)
 
 
 func _last() -> void:
-	hit(door, 1.0, Color("ffe28a")); hp = 0.0; beast.do("fall"); held = 1.05; shake(14.0); flash.a = 0.8; cue("blast", "blast"); cue("roar", "wood"); front.add("ring", door, Vector2.ZERO, 0.7, Color("fff3d0"), 14.0 * m, 280.0 * m); glow.position = door; glow.modulate = Color("ffd27a", 1.0); tween().tween_property(glow, "modulate:a", 0.16, 2.0); look(edge + 10.0 * m, 480, close_up, 0.5)
+	hit(door, 1.0, Color("ffe28a")); hp = 0.0; beast.do("fall"); held = 1.05; shake(14.0); flash.a = 0.62; cue("blast", "blast"); cue("roar", "wood"); after(0.2, func() -> void: cue("fall", "blast")); front.add("ring", door, Vector2.ZERO, 0.7, Color("fff3d0"), 14.0 * m, 280.0 * m); glow.position = door; glow.modulate = Color("ffd27a", 1.0); tween().tween_property(glow, "modulate:a", 0.16, 2.0); look(edge + 10.0 * m, 480, close_up, 0.5)
 	for i in 40: front.add("spark", door, Vector2.from_angle(randf() * TAU) * randf_range(200, 800) * m, randf_range(0.4, 1.1), Color("ffe28a"), randf_range(1.6, 3.2), 1, 520.0 * m, 0.6)
+	# its full weight comes down on the road
+	after(0.95, func() -> void:
+		var p := Vector2(w.tower_x, w.ground + 4.0 * deep); shake(10.0); cue("blast", "blast"); front.add("ring", p, Vector2.ZERO, 0.6, Color("ffe9c4"), 20.0 * m, 300.0 * m)
+		for i in 22: var way := -1.0 if i % 2 == 0 else 1.0; front.dust(p + Vector2(way * randf_range(40, 130), 0) * m, Vector2(way * randf_range(80, 320), randf_range(-70, -6)) * m, randf_range(12, 24), 1.2))
 	# it turns to dust from the top down
 	var tall := w.tower.top() * w.ts; var wide := w.tower.span() * w.ts; var foot := w.tower.position
 	for i in 46: after(0.85 + 0.034 * i, func() -> void: var u := i / 46.0; var p := foot + Vector2(randf_range(wide.x, wide.y) * 0.7, -tall * (1.0 - u) * randf_range(0.5, 0.9)); back.add("smoke", p, Vector2(randf_range(20, 80), randf_range(-70, -10)) * m, randf_range(0.8, 1.5), Color("c9bfb4", 0.5), 6.0 * m, randf_range(16, 30) * m, 0.0, 1.2); front.add("spark", p, Vector2(randf_range(-20, 90), randf_range(-120, -20)) * m, 0.8, Color("ffd27a"), 1.8, 1, -30.0 * m))
@@ -298,7 +302,8 @@ func _last() -> void:
 
 # three: gold for everybody
 func _home() -> void:
-	part(2, info.tower); w.town.set_lit(24); tween().tween_method(w.set_lit, w.lit, 1.0, 2.0); tween().tween_method(w.set_front, w.front, w.W + 260.0, 2.0); look(edge - 20.0 * m, 500, 1.55, 0.8)
+	part(2, info.tower); w.town.set_lit(24); if w is Vista: (w as Vista).clear_veil()
+	tween().tween_method(w.set_lit, w.lit, 1.0, 2.0); tween().tween_method(w.set_front, w.front, w.W + 260.0, 2.0); look(edge - 20.0 * m, 500, 1.55, 0.8)
 	for a in gang: _arm(a, a.n % 3 != 1); a.web = 0.0
 	var i := 0
 	for a: Actor in gang:

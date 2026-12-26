@@ -11,7 +11,7 @@ static func words() -> Dictionary: return GuildState.data.ui
 static func say(l: Label, s: String) -> void: if l.text != s: l.text = s
 static func middle(c: Control) -> Control: c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return c
 static func wide(c: Control) -> Control: c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return c
-static func pane(inner: Control, px := 14, py := 11) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.flat(Pal.PANEL, 8, Pal.LINE, px, py)); p.mouse_filter = Control.MOUSE_FILTER_PASS; p.add_child(inner); return p
+static func pane(inner: Control, px := 14, py := 11) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.level("card", px, py)); p.mouse_filter = Control.MOUSE_FILTER_PASS; p.add_child(inner); return p
 ## A line above and a smaller one below it.
 static func pair(a: Label, b: Label) -> VBoxContainer: var v := Kit.col(-1); v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(a); v.add_child(b); return v
 static func scroll(p: Panels, inner: Control) -> ScrollContainer: var s := p._scroll(inner, 0.0); s.size_flags_vertical = Control.SIZE_EXPAND_FILL; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return s

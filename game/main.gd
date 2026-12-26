@@ -114,7 +114,8 @@ func _ready() -> void:
 	game.start(); if fresh and "--strip" in args: game.settings.strip = true
 	if not inside and game.loaded and not game.made: game.settings.strip = false        # somebody from before: ask who they are first
 	sound = Sound.new(); add_child(sound); sound.setup(game, "--offscreen" in args); big = not game.settings.strip; _window(); _build(); _apply(); arrived = _due(); if big: get_window().size_changed.connect(_sized); vista.set_road(game.road.size())
-	Updater.begin(get_tree(), game.settings.updates); if Updater.one and not Updater.one.changed.is_connected(_update): Updater.one.changed.connect(_update)
+	sound.hour = func() -> float: return vista.day.at if vista and vista.day and vista.day.on else -1.0
+	Platform.begin(get_tree()); Updater.begin(get_tree(), game.settings.updates); if Updater.one and not Updater.one.changed.is_connected(_update): Updater.one.changed.connect(_update)
 	if big and not inside: _front(); return
 	inside = true; if big: _layout(); _icons()
 	_people(); world.set_yard(_owned(), true, game.rules.lv); _week()
@@ -164,6 +165,7 @@ func _chosen(what: String, who: Dictionary) -> void:
 	if what == "deleted": slot = -1; get_tree().reload_current_scene(); return
 	slot = int(who.slot); who.erase("slot"); game.use(Game.slot_path(base, slot))
 	if what == "new" and not game.begin(who): OS.alert(game.first.ui.not_kept, NAME); front.page = ""; front.open("title"); return
+	if what == "new": game.save()        # at once: the game may be closed during the next second
 	inside = true; var dark := create_tween().set_parallel(); dark.tween_property(pic, "modulate", Color.BLACK, 0.5); dark.tween_property(front, "modulate:a", 0.0, 0.4); await dark.finished
 	front.queue_free(); front = null; sound.title(false); opener = "yard"
 	if what == "keep": game.me = who.duplicate(); game.made = true
@@ -178,7 +180,7 @@ func _welcome() -> void:
 	game.goal_step()        # an older hideout has done much of it already
 	_unlock(); _returned(game.visit()); if dock: dock.settled = true
 	var g: Guild = game.feature("guild"); if not g.news.is_connected(_news): g.news.connect(_news)
-	for q: Array in [["armory", "got", _got], ["collection", "found", _found]]: var f := game.feature(q[0]); if f and f.has_signal(q[1]) and not f.is_connected(q[1], q[2]): f.connect(q[1], q[2])
+	for q: Array in [["armory", "got", _got], ["collection", "found", _found], ["achieve", "earned", _earned]]: var f := game.feature(q[0]); if f and f.has_signal(q[1]) and not f.is_connected(q[1], q[2]): f.connect(q[1], q[2])
 
 
 # ---- what has happened, in a small note
@@ -198,9 +200,13 @@ func _news(what: String, arg: Variant) -> void:
 		"level": note("moves", w.level % int(arg), GuildState.data.ui.level_gives % roundi(((game.feature("guild") as Guild).state().level_factor() - 1.0) * 100.0), "company"); sound.say("level")
 		"quarter": if float(arg.left) > 0.0: note("e:sword", w.quarter % [game.week_info(int(arg.n)).tower, 25 * roundi(ceilf(float(arg.left) * 4.0 - 1e-6))], w.quarter_line % Kit.cash(arg.gold), "raid"); sound.say("bag")
 func _got(id: String) -> void:
-	if big and opener == "gear": return        # there you see it
+	if Armory.by_id.has(id): sound.say("level")
+	if (big and opener == "gear") or not game.page_open("gear"): return        # there you see it
 	note("e:shield" if Armory.by_id.has(id) else "bags", Hud.words.toast.got if Armory.by_id.has(id) else Hud.words.toast.material, Armory.name_of(id), "gear")
-func _found(name_: String) -> void: if not big or opener != "goals": note("bags", Hud.words.toast.found, name_, "goals")
+func _found(name_: String) -> void:
+	sound.say("find")
+	if not big or opener != "goals": note("bags", Hud.words.toast.found, name_, "goals")
+func _earned(l: Array) -> void: note(l[0].sign, Achieve.ui.toast if l.size() == 1 else Achieve.ui.toast_many % l.size(), l[0].name if l.size() == 1 else "", "achieve" if game.page_open("goals") else ""); sound.say("goal")
 
 
 func _due() -> bool: return game.quests_open()
@@ -271,9 +277,13 @@ func _frame() -> void:
 	seen_to = Rect2(640.0 - wide / 2, 720.0 - h, wide, h)
 
 
+## Minimized. Without a screen Godot says so of every window, and then the tests would run asleep and never change size.
+static func _low(w: Window) -> bool: return w.mode == Window.MODE_MINIMIZED and DisplayServer.get_name() != "headless"
+
+
 func _sized() -> void:
 	var w := get_window()
-	if w.mode == Window.MODE_MINIMIZED or w.size.x < 64 or w.size.y < 64: return
+	if _low(w) or w.size.x < 64 or w.size.y < 64: return
 	if not settling and not "--offscreen" in args:
 		game.settings.screen = w.current_screen
 		if w.mode == Window.MODE_MAXIMIZED: game.settings.maxed = true
@@ -338,7 +348,7 @@ func _build_window() -> void:
 	caption.modulate.a = 0; caption.mouse_filter = MOUSE_FILTER_IGNORE; add_child(caption); _veil(cap_title, func() -> Rect2: return Rect2(cap_title.size.x / 2 - 620, -70, 1240, 230))
 	hud = Control.new(); hud.mouse_filter = MOUSE_FILTER_IGNORE; add_child(hud); bar = hud; bar_row = hud; act = Control.new(); act.mouse_filter = MOUSE_FILTER_IGNORE; hud.add_child(act)
 	tap = Hud.Tap.new(); tap.button_down.connect(func() -> void: held_for = 0.0; _gather()); act.add_child(tap); head = BossPlate.new(); head.pressed.connect(func() -> void: _go("raid")); head.act.connect(func(what: String, arg: Variant) -> void: _do(what, arg)); act.add_child(head); clan = ClanCard.new(); clan.act.connect(func(what: String, arg: Variant) -> void: _do(what, arg)); act.add_child(clan)
-	plaque = StationCard.Plaque.new(); plaque.pressed.connect(_lead); act.add_child(plaque); shifts = Hud.Job.new(); shifts.pressed.connect(func() -> void: _do("shifts", null)); act.add_child(shifts); tracker = GoalsTracker.new(); tracker.setup(self)
+	plaque = StationCard.Plaque.new(); plaque.pressed.connect(_lead); plaque.later.pressed.connect(func() -> void: game.touch(); game.put_off("guild"); sound.say("tick"); _goals()); act.add_child(plaque); shifts = Hud.Job.new(); shifts.pressed.connect(func() -> void: _do("shifts", null)); act.add_child(shifts); tracker = GoalsTracker.new(); tracker.setup(self)
 	side = Panels.new(); side.slim = true; hud.add_child(side); side.setup(game); side.wants.connect(_do); dim = ColorRect.new(); dim.color = Color(0.02, 0.03, 0.08, 0.55); dim.visible = false; dim.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _close_page()); hud.add_child(dim)
 	panels = Panels.new(); hud.add_child(panels); panels.setup(game); panels.wants.connect(_do); opener = "yard"; closer = Hud.Close.new(); closer.visible = false; closer.pressed.connect(_close_page); hud.add_child(closer)
 	dock = Dock.new(); dock.visible = false; hud.add_child(dock); dock.setup(game.settings.motion); dock.chosen.connect(_toggle); icons = dock.items.duplicate()
@@ -354,21 +364,14 @@ func _unlock() -> void:
 	if not big: return
 	var r := game.rules; var old := game.road.size() > 0 or r.begun_again(); var n := 0
 	purse.visible = game.clicks > 0 or r.bank > 0.0 or r.lv[0] > 1 or old; rate.visible = "stone" in game.met or r.lv[0] > 1 or r.best > 0 or old
-	for k: String in dock.items: n += 1; if dock.offer(k, _has(k)) and k != "yard": note({raid = "e:sword", company = "moves", gear = "e:shield", goals = "jobs"}[k], Hud.words.toast.new % (dock.items[k] as Dock.Item).word, Hud.words.toast.new_line % n, k)
+	for k: String in dock.items: n += 1; if dock.offer(k, _has(k)) and k != "yard": note({raid = "e:sword", company = "moves", gear = "e:shield", goals = "jobs"}[k], Hud.words.toast.new % (dock.items[k] as Dock.Item).word, Hud.words.toast.about[k], k, 9.0)
 	if dock.visible != dock.any() or side.visible != (_side_on() and opener == "yard"): dock.visible = dock.any(); _layout(true)
-	plaque.visible = not game.goal_now().is_empty() or not done_step.is_empty(); shifts.visible = arrived; tap.visible = watching.is_empty() and opener == "yard"
+	plaque.visible = not game.goal_now().is_empty() or not done_step.is_empty(); if arrived and not shifts.visible and dock.settled and game.shifts_worked == 0 and "quest" in game.met: note("jobs", Hud.words.toast.new % Hud.words.jobs.get_slice(" ", 0), Hud.words.toast.about.quests, "", 9.0)
+	shifts.visible = arrived; tap.visible = watching.is_empty() and opener == "yard"
 
 
 ## Whether a page means something yet.
-func _has(k: String) -> bool:
-	var r := game.rules
-	match k:
-		"yard": return "stone" in game.met or r.lv[0] > 1 or r.best > 0 or game.road.size() > 0 or r.begun_again()
-		"raid": return game.feature("raid").open()
-		"company": return game.feature("guild").open()
-		"gear": return game.feature("armory") != null and (game.road.size() > 0 or game.feature("raid").phase() in ["prepare", "fight"])
-		"goals": return game.feature("goals").open()
-	return true
+func _has(k: String) -> bool: return game.page_open(k)
 
 
 ## Show where the current step is done.
@@ -376,25 +379,16 @@ func _lead() -> void:
 	game.touch(); var id := _wanted(); var step: String = game.goal_now().get("id", "")
 	if step == "stone": _gather()
 	elif step in ["supply", "fight"] and id == "raid": _close_page(); sound.say("tick"); head.motion = game.settings.motion; head.call_out()
-	elif id in ["raid", "company"]: _go(id)
+	elif id in ["raid", "company", "gear"]: _go(id)
+	elif id == "rebuild": panels.open("rebuild")
+	elif id == "chest": _close_page(); _gather()
+	elif id == "goals": if tracker.lit: _close_page(); tracker._press()
 	elif id == "shift": _do("shifts", null)
 	elif id != "": _point_card(id)
 
 
-## What the step you are on asks for: the id of a card, "raid" for that page, "shift" for the small job.
-func _wanted() -> String:
-	match game.goal_now().get("id", ""):
-		"pick": return "crowbar"
-		"pick5": return "s0"
-		"cart": return "s1"
-		"saw": return "s2"
-		"bakery": return "s3"
-		"shift": return "shift"
-		"guild": return "company"
-		"fight": if not (game.feature("raid") as Raid).ready(): return RaidBits.ICONS[_weak()]        # while no attack is ready there is training
-	match game.goal_now().get("id", ""):
-		"raid", "supply", "fight": return "raid"
-	return ""
+## What the step you are on asks for: the id of a card, "raid" for that page, "shift" for the small job. See Game.goal_card.
+func _wanted() -> String: return game.goal_card(game.goal_now())
 
 
 ## What the boss you fight is weak to.
@@ -414,13 +408,19 @@ func _goals() -> void:
 		var met := game.goal_step(); done_step = met if met.get("id", "") == goal_shown else {}
 		if not done_step.is_empty(): done_until = t + 2.2; sound.say("goal")
 	var g := game.goal_now() if done_step.is_empty() else done_step
-	goal_shown = g.get("id", ""); if g.is_empty(): return
+	goal_shown = g.get("id", ""); plaque.wait(goal_shown == "guild" and done_step.is_empty()); if g.is_empty(): return
+	if goal_shown != "guild": asked_since = t
+	elif opener == "company": looked = true
+	elif looked or t - asked_since > 180.0: looked = false; asked_since = t; game.put_off("guild")        # they have looked and closed the page, or do not want to: on with something else
 	plaque.put(game.goal_title(g), "Done" if not done_step.is_empty() else _help(g), 1.0 if not done_step.is_empty() else game.goal_share(g.id), not done_step.is_empty())
 
 
 func _help(g: Dictionary) -> String:
 	var raid: Raid = game.feature("raid"); if g.id != "fight" or raid.phase() != "fight" or raid.ready(): return game.goal_help(g)
 	return Hud.words.goals.train % [Game.span(ceilf(raid.next_hit())), raid.words.bars[_weak()].name]
+
+
+var asked_since := 0.0; var looked := false        # about the step that asks for a clan
 
 
 ## The next plot, and the little arrow over what is worth doing.
@@ -480,6 +480,8 @@ func _fit_side() -> void:
 
 ## Go to a page. The town with the upgrades beside it is where you come back to.
 func _go(k: String) -> void:
+	if k == "achieve":        # a tab of the page Goals
+		k = "goals"; GoalsPanel.tab = 4; if panels.visible and opener == k: for p: Node in panels.find_children("*", "", true, false): if p is GoalsPanel: (p as GoalsPanel).show_tab(4)
 	if not big: if not panels.visible or opener != k: _toggle(k)
 	if not big: return
 	if pop.visible: pop.shut()
@@ -500,7 +502,7 @@ func _place_act() -> void:
 	plaque.custom_minimum_size.x = clampf(f.size.x - 28.0, 380.0, 520.0); plaque.size = plaque.custom_minimum_size; plaque.position = Vector2(x, y); if plaque.visible: y += plaque.size.y + 8.0
 	shifts.size = Vector2(shifts.custom_minimum_size.x, 56); shifts.position = Vector2(x, foot); tracker.position = Vector2(x + (shifts.size.x + 10.0 if shifts.visible else 0.0), foot)
 	var beast := world.tower.top() * world.tower.scale.y; var at := _to_ui(Vector2(world.tower_x, world.base - beast)); head.position = Vector2(clampf(at.x - head.size.x / 2, f.position.x + 12.0, f.end.x - head.size.x - 12.0), maxf(at.y - head.size.y - 16.0, y)).round(); if absf(head.tip - at.x + head.position.x) > 0.5: head.tip = at.x - head.position.x; head.queue_redraw()
-	var box := _to_ui(world.slot(0) + Vector2(-16, -58)); tap.position = Vector2(maxf(f.position.x + 6.0, box.x - tap.size.x / 2), box.y - tap.size.y - 6); tap.tip = box.x - tap.position.x
+	var box := _to_ui(vista.over_chest() if big else world.slot(0) + Vector2(-16, -58)); tap.position = Vector2(maxf(f.position.x + 6.0, box.x - tap.size.x / 2), box.y - tap.size.y - 6); tap.tip = box.x - tap.position.x
 	if visits.offer.visible: clan.visible = false        # the offer takes its place until it is answered
 	if clan.visible: clan.position = Vector2(x, y).round(); y += clan.size.y + 8.0
 	if visits.offer.visible: visits.offer.position = Vector2(x, y); y += visits.offer.size.y + 8.0
@@ -645,7 +647,7 @@ func _click_sound() -> void: if game.settings.click_sound: sound.say("stone")
 
 ## No need to draw what nobody can see, or to draw fast behind other windows.
 func _doze() -> void:
-	var w := get_window(); var low := w.mode == Window.MODE_MINIMIZED
+	var w := get_window(); var low := _low(w)
 	if low != asleep: asleep = low; world.awake = not low; view.process_mode = Node.PROCESS_MODE_DISABLED if low else Node.PROCESS_MODE_INHERIT        # Sunday waits too
 	if big and view and low: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var still := Time.get_ticks_msec() - last_input; var show_on := not watching.is_empty() and over().kind != "lit"; var busy := show_on or (w.has_focus() and still < 6000)
@@ -669,16 +671,19 @@ func _input(e: InputEvent) -> void:
 	if big and e is InputEventKey and e.keycode == KEY_SPACE and not e.echo:        # Space buys the best, not the button you clicked last. Only one chosen with the keyboard keeps it
 		var f := get_viewport().gui_get_focus_owner(); if f is BaseButton and not f.has_focus(true): f.release_focus()
 	if big and not asleep and Engine.max_fps < game.settings.win_fps: Engine.max_fps = game.settings.win_fps
+	if big and inside and e is InputEventKey and e.keycode == KEY_ESCAPE and e.pressed and not e.echo and not get_viewport().gui_get_focus_owner() is LineEdit:        # while a tip is shown Godot would only close the tip, and the page would seem stuck
+		_unhandled_input(e); get_viewport().set_input_as_handled()
 
 
 func _to_world(at: Vector2) -> Vector2: return vista.through(seen.position + (at - pic.position) * seen.size / Vector2(pic_w, pic_h)) + Vector2(vista.cam, 0) if big else at - pic.position
 func _to_ui(p: Vector2) -> Vector2: return pic.position + (vista.onto(p - Vector2(vista.cam, 0)) - seen.position) * Vector2(pic_w, pic_h) / seen.size if big else pic.position + p
 
 
+const CHEST: Array[float] = [58.0, 68.0, 82.0, 98.0]        # how tall the chest looks at each of its four looks
 ## What is under the mouse in the full window: a person, a business, this week's target, or an old job on the horizon.
 func _under(m: Vector2, folk_too: bool) -> Dictionary:
-	if folk_too and not world.stations.is_empty():        # nobody gets in the way of a click on the strongbox
-		var box := world.stations[0]; if absf(box.position.x - m.x) < 38 and m.y < box.position.y + 10 and m.y > box.position.y - 56: return _place_of(box)
+	if not world.stations.is_empty():        # nobody gets in the way of a click on the chest, and no house on the step above it
+		var box := world.stations[0]; if absf(box.position.x - m.x) < (46 if big else 38) and m.y < box.position.y + 10 and m.y > box.position.y - (CHEST[Station.look_at_level(0, game.rules.lv[0])] if big else 56): return _place_of(box)
 	var v := visits.under(m); if not v.is_empty(): return v
 	if folk_too:
 		var best := -1; var near := 99.0        # whoever is nearest, but rather anybody than yourself
@@ -842,9 +847,9 @@ func _do(what: String, arg: Variant) -> void:
 	match what:
 		"buy":
 			var k: int = int(arg[0]) if arg is Array else (int(r.best_buy().k) if int(arg) < 0 else int(arg)); var n: int = int(arg[1]) if arg is Array else Panels.buy_count(r, k) if k >= 0 else 1        # a business, or which and how many
-			var raised := k >= 0 and r.lv[k] == 0
+			var raised := k >= 0 and r.lv[k] == 0; var bonus := k >= 0 and not raised and r.to_next_doubling(k) in range(1, n + 1)
 			if k >= 0 and game.buy(k, n):
-				sound.say("build" if raised else "coin")
+				sound.say("build" if raised else "bonus" if bonus else "coin")
 				world.set_yard(_owned(), false, game.rules.lv)
 				if k < world.stations.size(): world.strike(world.slot(k) + Vector2(0, -26))
 				game.yard_high = maxi(game.yard_high, k)
@@ -878,10 +883,10 @@ func _do(what: String, arg: Variant) -> void:
 			var out := (game.feature("guild") as Guild).act(str(arg[0]), arg[1] if arg.size() > 1 else {}); if out.ok: sound.say("tick"); _save()
 			else: said = GuildState.data.why.get(out.why, ""); said_until = Time.get_ticks_msec() / 1000.0 + 5.0
 			panels.refresh()
-		"donate": if (game.feature("hall") as Hall).pay(int(arg)): sound.say("coin"); slow = 1.0; panels.refresh()
+		"donate": if (game.feature("hall") as Hall).pay(int(arg)): saved = maxf(saved, 19.0); sound.say("coin"); slow = 1.0; panels.refresh()
 		"guild_collect": var x := (game.feature("guild") as Guild).collect(); if x > 0.0: sound.say("coin"); slow = 1.0; panels.refresh()
 		"raid_start": if (game.feature("raid") as Raid).start(int(arg)): sound.say("raid"); _week(); _save(); panels.refresh()
-		"supply": if (game.feature("raid") as Raid).supply(int(arg)): sound.say("coin"); slow = 1.0; panels.refresh()
+		"supply": if (game.feature("raid") as Raid).supply(int(arg)): saved = maxf(saved, 19.0); sound.say("coin"); slow = 1.0; panels.refresh()
 		"attack":
 			var out := (game.feature("raid") as Raid).attack(); if not out.ok: return
 			struck.emit(out); slow = 1.0
@@ -922,7 +927,7 @@ func _do(what: String, arg: Variant) -> void:
 		"watch": var e: Dictionary = game.road[int(arg)]; over().shut(); _show_raid(e, true)
 		"quit": _quit()
 		"leave":
-			if game.save(): inside = false; get_tree().reload_current_scene()
+			if game.save(): (game.feature("guild") as Guild).link.close(); inside = false; get_tree().reload_current_scene()
 			else: OS.alert(game.first.ui.not_saved, NAME)
 
 
@@ -935,7 +940,8 @@ func _again() -> void:
 
 ## Everything that waits, in one click, and then to where there is something to do.
 func _collect_all() -> void:
-	var raid: Raid = game.feature("raid"); var guild: Guild = game.feature("guild"); var goals: Goals = game.feature("goals"); var some := game.rules.charges >= 1.0 or not guild.waiting.is_empty() or not goals.ready().is_empty(); game.take_shifts(); guild.collect()
+	var raid: Raid = game.feature("raid"); var guild: Guild = game.feature("guild"); var goals: Goals = game.feature("goals"); var some := (game.rules.charges >= 1.0 and game.quests_open()) or not guild.waiting.is_empty() or not goals.ready().is_empty(); if game.quests_open(): game.take_shifts()        # not before there are quests
+	guild.collect()
 	if not goals.ready().is_empty(): GoalsCoins.take(self, "", size / 2)
 	elif big and some and game.settings.motion: coins.fly(size / 2, purse.get_global_rect().position + Vector2(22, 30), 14)
 	sound.say("coin"); slow = 1.0
@@ -955,7 +961,7 @@ func _recoil(out: Dictionary) -> void:
 var crown: PrestigePage.Moment
 func _crown(give: Dictionary) -> void:
 	if not big or crown: return
-	var w: Dictionary = Hud.words.prestige; crown = PrestigePage.Moment.new(int(give.rank), w.rank % PrestigePage.rank_name(game, give.rank), PrestigePage.times(give.times), w.new % PrestigePage.rank_(game, give.rank).title, game.settings.motion); add_child(crown); crown.set_anchors_and_offsets_preset(PRESET_FULL_RECT); crown.z_index = 20; sound.say("goal"); await crown.done; crown = null
+	var w: Dictionary = Hud.words.prestige; crown = PrestigePage.Moment.new(int(give.rank), w.rank % PrestigePage.rank_name(game, give.rank), PrestigePage.times(give.times), w.new % PrestigePage.rank_(game, give.rank).title, game.settings.motion); add_child(crown); crown.set_anchors_and_offsets_preset(PRESET_FULL_RECT); crown.z_index = 20; sound.say("crown"); await crown.done; crown = null
 
 
 ## Start again in the new shape, but only once everything is safely on disk.
@@ -971,7 +977,7 @@ var pending := {}
 func _returned(a: Dictionary) -> void:
 	if not watching.is_empty(): return
 	if game.unseen >= 0 and a.get("hours", 0.0) > 0.25: pending = a.duplicate(true)        # what you came back to can wait until the job is done
-	if game.unseen >= 0 and big and get_window().mode == Window.MODE_MINIMIZED: return        # it waits until you can see it
+	if game.unseen >= 0 and big and _low(get_window()): return        # it waits until you can see it
 	if game.unseen >= 0: _show_raid(game.road[-1], false); _save(); return
 	if not a.is_empty() and a.hours > 0.25 and a.supplies > 0: panels.open("away", a)
 	_save()
@@ -1014,7 +1020,8 @@ func _notification(what: int) -> void:
 ## Says so if it did not work, once.
 var unsaved := false
 func _save() -> void:
-	if game.save(): unsaved = false
+	if game.save(): unsaved = false; asked = false
+	elif big and toasts: unsaved = true; toasts.add("jobs", game.first.ui.not_saved, "", "", 30.0)        # also when the notes are off, and again after every try until it works
 	elif not unsaved: unsaved = true; said = game.first.ui.not_saved; said_until = Time.get_ticks_msec() / 1000.0 + 30.0
 
 

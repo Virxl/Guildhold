@@ -68,13 +68,13 @@ func _now(track: String) -> float:
 
 # ---- the steps
 
-## Not while the first steps are on: they end when you have bought something for a raid.
-func open() -> bool: return game.road.size() > 0 or game.rules.begun_again() or (game.feature("guild") as Guild).has()
+## Not in the first two minutes: see GOALS_FROM in game.gd.
+func open() -> bool: return game.grown(Game.GOALS_FROM) or (game.feature("guild") as Guild).has()
 ## Some tracks wait until they mean something.
 func shown(t: Dictionary) -> bool:
 	if t.has("old"): return false
 	match t.id:
-		"guns", "tools", "horses", "wins", "bosses": return (game.feature("raid") as Raid).open()
+		"guns", "tools", "horses", "wins", "bosses": return game.training_open()
 		"bags": return game.road.size() > 0
 		"luck": return (game.feature("clicks") as Clicks).open("luck")
 		"moves": return game.rules.begun_again() or game.can_prestige()
@@ -99,7 +99,7 @@ var _steps := {}                     # what step() has worked out for each track
 func passed_steps(t: Dictionary, v: float) -> int:
 	var n: int = t.steps.size()
 	for i in n: if v < float(t.steps[i]): return i
-	if t.has("add"): return n + int(floorf((minf(v, MOST) - float(t.steps[-1])) / float(t.add)))
+	if t.has("add"): return n + int(minf(1.0e9, floorf((minf(v, MOST) - float(t.steps[-1])) / float(t.add))))        # two of these go into a Vector2i, which holds no more
 	var l: Array = _steps.get_or_add(t.id, [])
 	while l.is_empty() or l[-1] <= v: l.append(step(t, l.size()))
 	return l.bsearch(v, false)
@@ -186,17 +186,20 @@ func reward(t: Dictionary) -> Dictionary: var w := waiting(t); return pays(t, w.
 static func _sum(a: Dictionary, b: Dictionary) -> Dictionary: return {cash = a.cash + b.cash, income = a.income + b.income, train = range(3).map(func(i: int) -> int: return a.train[i] + b.train[i]), steps = a.steps + b.steps}
 
 
-## Take what a finished goal pays. steps is 0 if there was nothing to take.
-func collect(id_: String) -> Dictionary:
+## Take what a finished goal pays. steps is 0 if there was nothing to take. shown_: what was on screen, as [the step to stop at, what it pays].
+func collect(id_: String, shown_ := []) -> Dictionary:
 	var t := track(id_); var none := {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0}
 	if t.is_empty() or not open() or not shown(t) or not done(t): return none
-	look(); var w := waiting(t); var got := pays(t, w.x, w.y); had[id_] = step(t, w.y - 1); serial += 1; game.rules._credit(got.cash)
+	look(); var w := waiting(t); var got := pays(t, w.x, w.y)
+	if not shown_.is_empty(): w.y = mini(w.y, shown_[0]); got = shown_[1]
+	had[id_] = step(t, w.y - 1); serial += 1; game.rules._credit(got.cash)
 	var raid: Raid = game.feature("raid"); for b in Raid.BARS: raid.lv[b] = mini(Raid.MOST, raid.lv[b] + int(got.train[b]))
 	_count(); game.boosts(); look(); return got
-## Everything that is done now, at today's income.
+## Everything that is done now, at today's income. What one goal pays must not finish the next or raise what it pays: you get what was shown.
 func collect_all() -> Dictionary:
 	var sum := {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0}
-	for g: Dictionary in ready(): sum = _sum(sum, collect(g.id))
+	var all := ready().map(func(g: Dictionary) -> Array: var w := waiting(g.t); return [g.id, [w.y, pays(g.t, w.x, w.y)]])
+	for q: Array in all: sum = _sum(sum, collect(q[0], q[1]))
 	return sum
 func all_pay(of := ready()) -> Dictionary: return of.reduce(func(a: Dictionary, g: Dictionary) -> Dictionary: return _sum(a, reward(g.t)), {cash = 0.0, income = 0, train = [0, 0, 0], steps = 0})
 

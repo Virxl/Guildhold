@@ -13,13 +13,15 @@ static var guild := Color("c8443a")          # the colour of every flag and bann
 static func dye(c: Color) -> void: guild = c.lightened(0.10); guild.s = minf(1.0, guild.s * 1.25)
 
 ## A box that goes from one colour at the top to another at the foot.
-func grad(x: float, y: float, w: float, h: float, a: Color, b: Color) -> void: draw_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)]), PackedColorArray([a, a, b, b]))
+func grad(x: float, y: float, w: float, h: float, a: Color, b: Color) -> void:
+	if ink: ink.rect(x, y, w, h, a, b)
+	else: draw_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)]), PackedColorArray([a, a, b, b]))
 func fan(p: Array, c: Array) -> void:
 	var v := PackedVector2Array(); for i in range(0, p.size(), 2): v.append(Vector2(p[i], p[i + 1]))
-	draw_polygon(v, PackedColorArray(c))
+	shades(v, PackedColorArray(c))
 func oval(x: float, y: float, rx: float, ry: float, c: Color, a := 0.0, b := TAU) -> void:
 	var v := PackedVector2Array(); for i in 21: var q := a + (b - a) * i / 20.0; v.append(Vector2(x + cos(q) * rx, y + sin(q) * ry))
-	draw_colored_polygon(v.slice(0, 20) if b - a >= TAU else v, c)
+	flat_(v.slice(0, 20) if b - a >= TAU else v, c)
 
 
 ## A plastered wall between beams, x is its left side and y its foot.

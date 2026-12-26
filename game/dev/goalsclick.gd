@@ -6,7 +6,7 @@ func panel() -> GoalsPanel: var l: Array = main.panels.find_children("*", "Goals
 func words(s: String, z: int, bold := true) -> float: return Kit.sans(bold).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
 ## The goal on one line; what it pays on one, or on two beside the button.
 func fits(w: GoalsPanel.Row) -> bool:
-	var wide := w.size.x - GoalsPanel.Row.LEFT - 12.0; var room := wide - (GoalsPanel.Row.ASK + 10.0 if w.g.done else 0.0); return words(w.g.says, GoalsPanel.Row.fit(w.g.says, wide)) <= wide and (words(w.pay, 14) <= room or Kit.sans(true).get_multiline_string_size(w.pay.replace(", ", "\n") if w.pay.count(", ") == 1 else w.pay, HORIZONTAL_ALIGNMENT_LEFT, room, 14).y <= 42.0)
+	return w.fits()
 func marked() -> bool: return main.icons.goals.mark or (main.big and main.icons.goals.status != "")
 func on_town_clear() -> bool: return on_town().all(func(c: Control) -> bool: return c == main.tracker or not c.get_global_rect().intersects(main.tracker.get_global_rect()))
 func _ready() -> void:
@@ -14,7 +14,8 @@ func _ready() -> void:
 	await get_tree().process_frame; (load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); get_parent().add_child(main); get_tree().current_scene = main; await wait(0.3); var g: Game = main.game; g.reset(); await wait(0.7); var r := g.rules; g.made = true; g.me.name = "Wren"; var tr: GoalsTracker = main.tracker
 	ok(not tr.visible and not main.icons.goals.visible, "no goals while you are alone"); await key(KEY_5); ok(not main.panels.visible, "nor by the key")
 	g.met.append("grown"); (g.feature("guild") as Guild).create("Iron Wolves", 1, 1); (g.feature("raid") as Raid).lv[0] = 1; g.clicks = 140; r.lv[0] = 6; r.lv[1] = 2; r.life = 800.0; r.bank = 100.0; r.rate(); main._people(); await wait(0.6)
-	ok(tr.visible and main.icons.goals.visible and not tr.lit and not marked(), "when the first steps are done they are there, and quiet"); ok(on_screen(tr.get_global_rect()) and on_screen(main.dock.get_global_rect()), "on screen"); ok(on_town_clear(), "and on nothing else")
+	ok(not tr.visible and main.plaque.visible and main.icons.goals.visible and not marked(), "in the first hour the step above says what to do, and nothing else does"); g.rules.renewals = 1; for q: Dictionary in g.first.goals: g.met.append(q.id)
+	f().had.moves = 1.0; await wait(2.8); ok(tr.visible and not main.plaque.visible and not tr.lit and not marked(), "later the nearest goal is there, and quiet"); ok(on_screen(tr.get_global_rect()) and on_screen(main.dock.get_global_rect()), "on screen"); ok(on_town_clear(), "and on nothing else")
 	# one is done: click after click on the strongbox, with a real mouse
 	var box: Vector2 = main._to_ui(main.world.slot(0) - Vector2(8, 16)); for i in 10: await click(box); await wait(0.09)
 	ok(g.clicks == 150, "ten clicks: %d" % g.clicks); await wait(0.5); ok(tr.lit and tr.on.id == "clicks" and marked(), "a finished goal lights up: %s" % [tr.on.get("says", "")]); ok("goal" in main.sound.played, "with a sound")
@@ -24,7 +25,7 @@ func _ready() -> void:
 	g.met.append("grown"); g.clicks = 1300; g.shifts_worked = 12; for k in 7: r.lv[k] = [32, 30, 28, 22, 20, 14, 3][k]
 	r.life = 3e7; r.bank = 1e6; r.rate(); g.goal_step(); main._people(); main.world.set_yard(7, true); await wait(0.6); ok(tr.many >= 4 and tr.b == f().ui.collect_all, "many at once are one click: " + tr.a)
 	await key(KEY_5); await wait(0.3); ok(main.panels.kind == "goals", "the key opens the list"); var p := panel(); ok(on_screen(main.panels.get_global_rect()) and not main.panels.get_global_rect().intersects(main.dock.get_global_rect()) and not main.panels.get_global_rect().intersects(main.top.get_global_rect()), "it fits, and covers nothing: %s" % main.panels.get_global_rect())
-	ok(p.rows.size() >= 8 and p.rows[0].g.done and p.all.is_visible_in_tree(), "finished ones first, and a button for all"); for w: GoalsPanel.Row in p.rows: ok(fits(w), "the words fit: %s, %s" % [w.g.says, w.pay])
+	ok(p.rows.size() >= 8 and p.rows[0].g.done and p.all.is_visible_in_tree(), "finished ones first, and a button for all"); ok(p.rows[0].big and p.rows[2].big and not p.rows[3].big and p.rows[0].size.y > p.rows[3].size.y * 2.0, "the first three are large, the rest are short lines"); ok(p.rows.all(func(w: GoalsPanel.Row) -> bool: return p.bar.get_global_rect().grow(1.0).encloses(w.get_global_rect())), "all of them fit on the page"); for w: GoalsPanel.Row in p.rows: ok(fits(w), "the words fit: %s, %s" % [w.g.says, w.pay])
 	var first: Dictionary = p.rows[0].t; var had: float = f().had[first.id]; await click(mid(p.rows[0].button)); ok(f().had[first.id] > had and not f().done(first), "Collect takes that one: " + str(first.id)); ok(main.panels.visible and p.rows[0].t.id != first.id, "and it is no longer first"); await wait(0.2)
 	await click(mid(p.all)); ok(f().ready().size() <= 1, "Collect all takes the rest"); ok(main.panels.visible and main.panels.kind == "goals", "the list stays open"); while not f().ready().is_empty(): f().collect_all()
 	await wait(0.4); ok(not p.all.is_visible_in_tree() and p.rows.all(func(w: GoalsPanel.Row) -> bool: return not w.button.visible), "nothing to press when nothing is done"); ok(not tr.lit and not marked(), "all quiet"); ok(p.rows.all(func(w: GoalsPanel.Row) -> bool: return p.bar.get_global_rect().grow(1.0).encloses(w.get_global_rect())) or p.bar.get_v_scroll_bar().visible, "every goal can be seen, or scrolled to"); await key(KEY_ESCAPE); ok(not main.panels.visible, "Escape leads back")

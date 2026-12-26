@@ -120,6 +120,7 @@ func set_yard(owned: int, instant := false, lv := PackedInt32Array()) -> void:
 		_row(k).add_child(s); stations.append(s); var full := Vector2.ONE * _size(k); s.scale = full; s.full = full
 		if not instant:
 			s.scale = Vector2(full.x, 0.02); s.modulate.a = 0; var a := s.create_tween().set_parallel(); a.tween_property(s, "scale", full, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); a.tween_property(s, "modulate:a", 1.0, 0.35)
+			if motion: s.burst.call_deferred(1.0); shake = maxf(shake, 2.6)
 
 
 ## A business that has reached its next look changes. instant: without showing it.
@@ -193,7 +194,7 @@ class Coin extends Build:
 		age += d; v.y += 420.0 * d; position += v * d; scale.x = scale.y * (0.35 + 0.65 * absf(cos(age * 11.0)))
 		if position.y > foot and v.y > 0.0: position.y = foot; v = Vector2(v.x * 0.5, -v.y * 0.36); hops += 1
 		if hops > 1: modulate.a -= d * 4.0; if modulate.a <= 0.0: queue_free()
-	func _draw() -> void: coin(0, 0, 4.6)
+	func _paint() -> void: coin(0, 0, 5.2)
 
 
 ## The raid as a show: see raid_show.gd. The people of the town are hidden while it goes on.

@@ -1,6 +1,8 @@
 {
 	"numbers": {
 		"supply_minutes": 0.5,
+		"supply_first": 0.25,
+		"first_pays": 5000,
 		"supply_rise": 1.12,
 		"supply_falls": 2400
 	},

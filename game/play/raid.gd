@@ -11,6 +11,8 @@ const COST0 := 2000.0                            # the first three
 const COST_EARLY := 2.2                          # what the next three cost against the last, for the first few times
 const EARLY := 4
 const COST_GROWTH := 4.6                         # and from then on
+const LATE := 15                                 # after so many times it rises more slowly, so that training is still worth buying after months
+const COST_LATE := 2.8
 const CLASS_BONUS := 0.10
 const RAID_PAY := 0.20                           # what a Mage adds to the gold
 const BAGS := 10                                 # money bags to click on while the boss falls
@@ -74,7 +76,8 @@ func stop() -> bool: return guild().act("stop").ok
 
 # ---- supplies
 
-func supply_price(b: int) -> float: return maxf(1.0, Rules._mul(float(num.supply_minutes) * pow(float(num.supply_rise), heat[b]) * 60.0, guild().income()))
+## The first raid of all costs a quarter, so that it is over while everything is still new.
+func supply_price(b: int) -> float: return maxf(1.0, Rules._mul(float(num.supply_minutes) * (float(num.supply_first) if wins_none() else 1.0) * pow(float(num.supply_rise), heat[b]) * 60.0, guild().income()))
 func supply_count(b: int) -> int: return int(GuildState.num.supply_own) if role() == b else 1
 ## Your class for the raid that is on: the one you had when you first helped.
 func role() -> int: return state().role_of(guild().link.me) if phase() in ["prepare", "fight"] and state().raid.roles.has(guild().link.me) else int(game.me.role)
@@ -106,7 +109,9 @@ func attack() -> Dictionary:
 # ---- what it pays
 
 ## Minutes of the guild's reward in gold, with what your class and perks add.
-func gold(minutes: float, as_ := -1) -> float: return Rules._mul(minutes * 60.0 * (1.0 + (RAID_PAY if game.made and (role() if as_ < 0 else as_) == Game.SAFE else 0.0)) * (1.0 + float(game.feature("perks").value("night")) / 100.0), guild().best_income())
+func gold(minutes: float, as_ := -1) -> float: return Rules._mul(minutes * 60.0 * (1.0 + (RAID_PAY if game.made and (role() if as_ < 0 else as_) == Game.SAFE else 0.0)) * (1.0 + float(game.feature("perks").value("night")) / 100.0), _earning())
+## What the reward goes by. The first boss is there to learn on: beaten late it would pay the whole first rank at once.
+func _earning() -> float: return minf(guild().best_income(), float(num.first_pays) if wins_none() and game.rules.rank == 0 and "grown" not in game.met else INF)
 func pay(n: int) -> float: return gold(float(GuildState.boss(n).minutes))
 
 
@@ -144,21 +149,20 @@ func to_bonus(bar: int) -> int: var e := int(GuildState.num.gear_every); return 
 # ---- training
 
 ## The price after so many purchases.
-static func _price(times: int) -> float: return Rules._mul(Rules._mul(COST0, pow(COST_EARLY, mini(times, EARLY))), Rules._power(COST_GROWTH, times - EARLY))
+static func _price(times: int) -> float: return Rules._mul(Rules._mul(COST0, pow(COST_EARLY, mini(times, EARLY))), Rules._mul(Rules._power(COST_GROWTH, mini(times, LATE) - EARLY), Rules._power(COST_LATE, times - LATE)))
 ## What so many points cost together. They come in threes, so 1 costs as much as 3.
 func cost(bar: int, many := PACK) -> float:
-	var sum := 0.0
-	for i in ceili(many / float(PACK)):
-		sum = Rules._add(sum, _price(paid[bar] + i)); if sum >= Rules.MAX_VALUE: break
-	return sum
+	var n := ceili(many / float(PACK)); if n < 1: return 0.0
+	if _from[bar] != paid[bar]: _from[bar] = paid[bar]; _sums[bar] = [_price(paid[bar])]
+	var sums: Array = _sums[bar]; while sums.size() < n and sums[-1] < Rules.MAX_VALUE: sums.append(Rules._add(sums[-1], _price(paid[bar] + sums.size())))
+	return sums[mini(n, sums.size()) - 1]
+var _from := [-1, -1, -1]; var _sums := [[], [], []]        # what 1, 2, 3... purchases cost from here: the buttons ask many times a second
 
 
 ## How many the button buys: as many as you can pay for, up to the next bonus. Three at least, so that every press is felt.
 func buy_count(bar: int) -> int:
-	var most := maxi(1, ceili(to_bonus(bar) / (1.0 + extra(bar)) / PACK)); var n := 1; var sum := _price(paid[bar])        # the sum grows step by step, as in cost()
-	while n < most:
-		sum = Rules._add(sum, _price(paid[bar] + n)); if game.rules.bank < sum: break
-		n += 1
+	var all := _all(bar); var more := extra(bar); var goal := have(bar) + to_bonus(bar); var n := 1        # have(bar, n * PACK), without asking every part of the game again each time
+	while all + n * PACK + floori((all + n * PACK) * more + 1e-6) < goal and game.rules.bank >= cost(bar, (n + 1) * PACK): n += 1
 	return n * PACK
 
 

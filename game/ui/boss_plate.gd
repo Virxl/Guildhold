@@ -48,7 +48,7 @@ func put(raid: Raid) -> void:
 	else: set_process(true)
 	button.visible = b != ""; button.text = b; button.disabled = not yes; button.tooltip_text = help; Kit.paint(button, "go" if yes else "soft")
 	size.y = 56.0 if b == "" else 104.0; var bw := maxf(116.0, button.get_combined_minimum_size().x); button.size = Vector2(bw, 34); button.position = Vector2(wide - bw - 12, size.y - 45.0)
-	if b != "" and Kit.sans().get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > wide - bw - 34.0: line = l.get_slice(" ", l.get_slice_count(" ") - 3) + " / " + l.get_slice(" ", l.get_slice_count(" ") - 1) if at == "prepare" else l.trim_suffix(" attacks")
+	if b != "" and Kit.sans().get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > wide - bw - 42.0: line = l.get_slice(" ", l.get_slice_count(" ") - 3) + " / " + l.get_slice(" ", l.get_slice_count(" ") - 1) if at == "prepare" else l.trim_suffix(" attacks")
 	queue_redraw()
 
 

@@ -15,7 +15,7 @@ func setup(p: GuildPage, z: Vector2) -> void:
 ## What the rows are built from: anything else only changes words in them.
 func _shape() -> String:
 	var g := guild.state(); var a := []; for x: String in _sorted(): var m: Dictionary = g.members[x]; a.append([x, m.name, m.rank, m.role, m.look, m.title])
-	return str([a, g.asked.keys(), opened, inviting, g.members[me].rank, guild.link.online(), guild.link.can_move()])
+	return str([a, guild.asking().keys(), guild.link.seen_as, opened, inviting, g.members[me].rank, guild.link.online(), guild.link.can_move()])
 ## Who has done most this week stands first.
 func _sorted() -> Array:
 	var g := guild.state(); var all: Array = g.members.keys(); all.sort_custom(func(a: String, b: String) -> bool:
@@ -42,12 +42,14 @@ func _build() -> void:
 		b.pressed.connect(send); f.text_submitted.connect(send); f.grab_focus.call_deferred()
 	elif g.officer(me): var b := Kit.button(u.invite, "soft", 14); b.custom_minimum_size.y = 34; b.pressed.connect(_invite.bind(true)); h.add_child(b)
 	h = Kit.row(0); left.add_child(Kit.pad(h, 12, 0, 22, 0)); h.add_child(GuildBits.wide(Kit.text(u.cols.member, 14, Pal.FAINT))); for k in COLS: var l := _cell(u.cols[k], Pal.FAINT); l.mouse_filter = MOUSE_FILTER_PASS; l.tooltip_text = u.cols_tip[k]; h.add_child(l)
+	if guild.link.seen_as != "": left.add_child(Kit.wrap(u.seen_as % guild.link.seen_as, 14, GuildBits.BAD))
 	var v := Kit.col(6); list = GuildBits.scroll(page.panels, v); left.add_child(list)
-	if g.officer(me) and not g.asked.is_empty():
-		v.add_child(Kit.text(u.asks if g.asked.size() == 1 else u.asks_many % g.asked.size(), 15, GuildBits.YOU, "bold")); for x: String in g.asked: v.add_child(Asks.new(self, x, g.asked[x]))
+	var asking := guild.asking() if g.officer(me) else {}
+	if not asking.is_empty():
+		v.add_child(Kit.text(u.asks if asking.size() == 1 else u.asks_many % asking.size(), 15, GuildBits.YOU, "bold")); for x: String in asking: v.add_child(Asks.new(self, x, asking[x]))
 		v.add_child(Kit.gap(0, 2))
 	for x: String in _sorted(): var r := Row.new(self, x, g.members[x]); rows[x] = r; v.add_child(r)
-	if g.members.size() == 1: list.size_flags_vertical = SIZE_FILL; list.custom_minimum_size.y = TALL + (0.0 if g.asked.is_empty() else (TALL + 12.0) * mini(3, g.asked.size()) + 32.0); _alone()
+	if g.members.size() == 1: list.size_flags_vertical = SIZE_FILL; list.custom_minimum_size.y = TALL + (0.0 if asking.is_empty() else (TALL + 12.0) * mini(3, asking.size()) + 32.0); _alone()
 	v.add_child(Kit.gap(0, 4)); if top > 0: list.set_deferred("scroll_vertical", top)
 func _cell(s: String, c := Pal.CREAM) -> Label: var l := RaidBits.short(Kit.text(s, 14, c)); l.custom_minimum_size.x = 84; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.size_flags_vertical = SIZE_SHRINK_CENTER; return l
 
@@ -79,6 +81,7 @@ class Asks extends PanelContainer:
 		add_theme_stylebox_override("panel", Kit.flat(Color("2b3a68"), 8, Pal.GOLD_D, 10, 5)); custom_minimum_size.y = GuildMembers.TALL; var h := Kit.row(12); add_child(h); h.add_child(GuildBits.face(m, 42.0)); var c := Kit.row(6); GuildMembers.class_line(c, m); var n := RaidBits.short(Kit.text(m.name, 16, Pal.CREAM, "bold")); var v := Kit.col(0); v.add_child(n); v.add_child(c); h.add_child(GuildBits.middle(GuildBits.wide(v)))
 		var full := tab.guild.state().members.size() >= tab.guild.state().room()
 		for q: Array in [["decline", "soft"], ["accept", "go" if not full else "wait"]]: var b := Kit.button(tab.u[q[0]], q[1], 15); b.custom_minimum_size = Vector2(90, 36); GuildBits.middle(b); b.disabled = full and q[0] == "accept"; b.tooltip_text = GuildState.data.why.no_room if b.disabled else ""; b.pressed.connect(tab._ask.bind(q[0], x)); h.add_child(b)
+		var no := Kit.button(tab.u.block, "quiet", 14); no.tooltip_text = tab.u.block_tip % m.name; no.pressed.connect(func() -> void: tab.guild.mute(x, true, m.name); tab.version = -1; tab.page.refresh()); h.add_child(GuildBits.middle(no)); h.move_child(no, 2)
 
 
 ## One member. A click opens the profile.
@@ -99,11 +102,12 @@ class Row extends Button:
 
 ## Who somebody is, what they wear and have given, and what you may do about them.
 class Profile extends PanelContainer:
-	var tab: GuildMembers; var z := Vector2.ZERO; var was := ""; var lines := {}
+	var tab: GuildMembers; var z := Vector2.ZERO; var was := ""; var lines := {}; var hushed: Label
 	func _init(of: GuildMembers, size_: Vector2) -> void: tab = of; z = size_; custom_minimum_size = z; clip_contents = true; add_theme_stylebox_override("panel", PageBits.lit(0, 0))
 	func refresh(first := false) -> void:
-		var g := tab.guild.state(); var x := tab.opened; var m: Dictionary = g.members[x]; var key := str([x, m.name, m.rank, m.role, m.look, m.title, m.owned, m.power, m.worn, g.members[tab.me].rank, g.members.size() > 1, g.colour, g.crest, g.pattern]); if key != was or first: was = key; _build(g, x, m)
+		var g := tab.guild.state(); var x := tab.opened; var m: Dictionary = g.members[x]; var key := str([x, m.name, m.rank, m.role, m.look, m.title, m.owned, m.power, m.worn, g.members[tab.me].rank, g.members.size() > 1, g.quiet.has(x), tab.guild.muted.has(x), tab.guild.link.can("mute"), tab.guild.link.can("report"), g.colour, g.crest, g.pattern]); if key != was or first: was = key; _build(g, x, m)
 		var u := tab.u; GuildBits.say(lines.week, GuildMembers.number(int(m.week_points))); GuildBits.say(lines.all, GuildMembers.number(int(m.points))); var d: Dictionary = g.last_raid.get("gave", {}).get(x, {}); GuildBits.say(lines.raid, u.p_raid_none if d.is_empty() else Kit.num(d.damage)); (lines.raid as Label).tooltip_text = "" if d.is_empty() else u.p_raid_line % [Kit.num(d.damage), d.attacks, d.supplies]
+		if hushed: GuildBits.say(hushed, u.muted_for % Game.span(ceilf(g.quiet_left(x, tab.page.guild.now()) / 60.0) * 60.0))
 		var on := Time.get_date_dict_from_unix_time(int(m.joined)); GuildBits.say(lines.joined, "%s %d, %d" % [u.months[on.month - 1], on.day, on.year])
 	func _build(g: GuildState, x: String, m: Dictionary) -> void:
 		for c in get_children(): remove_child(c); c.queue_free()
@@ -116,10 +120,18 @@ class Profile extends PanelContainer:
 		w.add_child(Kit.gap(0, 6)); h = Kit.row(8); w.add_child(h)
 		for b in 3: var c := Kit.row(7); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(RaidBits.Sign.new(RaidBits.ICONS[b], 24.0, Pal.GOLD_L)); c.add_child(GuildBits.pair(Kit.text(Kit.num(int(m.power[b])), 17, Pal.CREAM, "bold"), Kit.text(u.worn_bars[b], 14, Pal.MUTED))); var q := GuildBits.pane(c, 4, 4); q.tooltip_text = u.worn_tip % [u.worn_bars[b], int(m.power[b]), int(m.worn[b])]; h.add_child(GuildBits.wide(q))
 		w.add_child(Kit.gap(0, 6)); lines.clear(); for k: String in ["week", "all", "raid", "joined"]: h = Kit.row(8); w.add_child(h); h.add_child(Kit.text(u["p_" + k], 14, Pal.MUTED)); h.add_child(Kit.push()); var l := Kit.text("", 14, Pal.CREAM, "bold"); l.mouse_filter = MOUSE_FILTER_PASS; h.add_child(l); lines[k] = l
-		w.add_child(PageBits.down()); if not may and not you: return
+		hushed = null; if g.quiet.has(x) and (you or may): hushed = Kit.text("", 14, GuildBits.BAD, "bold"); w.add_child(PageBits.centred(hushed))
+		w.add_child(PageBits.down())
 		var flow := HFlowContainer.new(); flow.add_theme_constant_override("h_separation", 8); flow.add_theme_constant_override("v_separation", 6); w.add_child(flow); var small := func(b: Button) -> void: b.custom_minimum_size.y = 32; flow.add_child(b)
-		if you: var last: bool = g.members.size() == 1; var b := GuildBits.Sure.new(u.disband if last else u.leave, u.disband_sure if last else u.leave_sure); b.tooltip_text = u.disband_tip if last else u.leave_tip; b.yes.connect(tab._ask.bind("leave", "")); small.call(b); return
+		if you: var last: bool = g.members.size() == 1; var b := GuildBits.Sure.new(u.disband if last else u.leave, u.disband_sure if last else u.leave_sure); b.tooltip_text = u.disband_tip if last else u.leave_tip; b.yes.connect(tab._ask.bind("leave", "")); small.call(b)
+		if you: if not g.leads(x) and tab.guild.link.can("report"): var b := Kit.button(u.report_clan, "quiet", 14); b.pressed.connect(_why.bind(w, flow, "clan", "")); small.call(b)
+		if you: return
 		if g.leads(tab.me):
 			var up: String = "demote" if m.rank == GuildState.OFFICER else "promote"; var b := Kit.button(u[up], "soft", 14); b.tooltip_text = u.officers; b.pressed.connect(tab._ask.bind(up, x)); small.call(b)
 			var c := GuildBits.Sure.new(u.hand_over, u.hand_over_sure); c.yes.connect(tab._ask.bind("hand_over", x)); small.call(c)
-		var no := GuildBits.Sure.new(u.remove, u.remove_sure); no.yes.connect(tab._ask.bind("remove", x)); small.call(no)
+		if may: var no := GuildBits.Sure.new(u.remove, u.remove_sure); no.yes.connect(tab._ask.bind("remove", x)); small.call(no)
+		if tab.guild.link.can("mute") and g.may_mute(tab.me, x): var off := g.quiet.has(x); var b := Kit.button(u.unmute if off else u.mute, "soft", 14); b.tooltip_text = "" if off else u.mute_tip % m.name; b.pressed.connect(tab._ask.bind("unmute" if off else "mute", x)); small.call(b)
+		var shut: bool = tab.guild.muted.has(x); var c := Kit.button(u.unblock if shut else u.block, "quiet", 14); c.tooltip_text = "" if shut else u.block_tip % m.name; c.pressed.connect(func() -> void: tab.guild.mute(x, not shut, m.name); tab.version = -1; tab.refresh()); small.call(c)
+		if tab.guild.link.can("report"): var b := Kit.button(u.report, "quiet", 14); b.pressed.connect(_why.bind(w, flow, "player", x)); small.call(b)
+	## The buttons make room for the reasons of a report.
+	func _why(w: Control, flow: Control, kind: String, id: String) -> void: flow.visible = false; var r := GuildReport.new(tab.page, kind, id); w.add_child(r); r.closed.connect(func() -> void: r.queue_free(); flow.visible = true)

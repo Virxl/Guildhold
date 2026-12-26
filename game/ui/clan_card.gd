@@ -10,11 +10,11 @@ var key := ""; var lit := false; var name_ := ""; var level := ""; var cloth := 
 
 func _init() -> void:
 	Hud._bare(self); focus_mode = FOCUS_NONE; visible = false; size = Vector2(WIDE, HEAD); mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	pressed.connect(func() -> void: act.emit("guild_collect", null) if lit else act.emit("page", "company"))
+	pressed.connect(func() -> void: act.emit("guild_collect" if lit else "page", null if lit else "company"))
 
 
 func put(g: Guild) -> void:
-	if not g.has(): visible = false; return
+	if not g.has() or g.game.first_raid_alone(): visible = false; return
 	var w: Dictionary = Hud.words.clan_card; var s := g.state(); var now := g.now(); var all := []; lit = not g.waiting.is_empty(); var gold := 0.0
 	for q: Dictionary in s.goals:
 		var n := int(q.need); var done: bool = float(q.done) > 0.0
@@ -26,7 +26,7 @@ func put(g: Guild) -> void:
 
 
 func _draw() -> void:
-	var over := is_hovered(); draw_style_box(Kit.flat(Color(Pal.PANEL, 0.96), 9, Pal.GOLD if over else Pal.GOLD_D), Rect2(Vector2.ZERO, size)); GuildCrest.paint(self, Rect2(12, 8, 27, 36), cloth[0], cloth[1])
+	var over := is_hovered(); draw_style_box(Kit.over_town(over), Rect2(Vector2.ZERO, size)); GuildCrest.paint(self, Rect2(12, 8, 27, 36), cloth[0], cloth[1])
 	var tw := Kit.sans().get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; draw_string(Kit.serif(), Vector2(50, 33), name_, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 72 - tw, 20, Pal.CREAM); draw_string(Kit.sans(), Vector2(WIDE - 14 - tw, 32), level, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.MUTED)
 	for i in rows.size():
 		var r: Array = rows[i]; var y := HEAD + i * ROW; var on: bool = r[3] >= 0.0; var c := Pal.CREAM if on else Pal.FAINT; var wide := Kit.sans().get_string_size(r[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -34,7 +34,7 @@ func _draw() -> void:
 		draw_string(Kit.sans(), Vector2(50, y + 15), r[1], HORIZONTAL_ALIGNMENT_LEFT, WIDE - 72 - wide, 14, c); if not on: continue
 		draw_string(Kit.sans(), Vector2(WIDE - 14 - wide, y + 15), r[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.MUTED); PageBits.bar(self, Rect2(50, y + 21, WIDE - 64, 6), r[3], Color("6f9be0"))
 	if pay == "": return
-	var b := Rect2(10, size.y - 42, WIDE - 20, 34); draw_style_box(Kit.plate("go", "hover" if over else "normal"), b); draw_string(Kit.sans(true), Vector2(b.position.x, b.position.y + 23), pay, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 15, Pal.ON)
+	var b := Rect2(10, size.y - 42, WIDE - 20, 34); draw_style_box(Kit.plate("pay", "hover" if over else "normal"), b); draw_string(Kit.sans(true), Vector2(b.position.x, b.position.y + 23), pay, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 15, Color("ffe2a0"))
 
 func _sign(kind: String, m: Vector2, c: Color) -> void:
 	if kind == "guns": kind = "e:sword"

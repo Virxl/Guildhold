@@ -18,10 +18,10 @@ func _init() -> void:
 			ends.append([g.rules.life, g.rules.charges])
 		for e: Array in ends.slice(1): ok(absf(e[0] / ends[0][0] - 1) < 1e-6 and absf(e[1] - ends[0][1]) < 1e-3, "%s h, class %d, sliced: %s against %s" % [gap, role, e, ends[0]])
 	# small jobs: one in four minutes while you play, a quarter sooner for a rider, slower when you are gone
-	for q: Array in [[0, 1.0], [2, 1.25]]:
-		g = fresh(); g.made = true; g.me.role = q[0]; for i in 48: g.skip += 5.0; g.touch()
+	for q: Array in [[0, 1.0], [2, 1.25], [0, 2.0]]:        # the first few come twice as fast
+		g = fresh(); g.made = true; g.shifts_worked = Game.FIRST_JOBS if q[1] < 2.0 else 0; g.me.role = q[0]; for i in 48: g.skip += 5.0; g.touch()
 		ok(absf(g.rules.charges - q[1]) < 0.02, "four minutes of play bring %s jobs, got %f" % [q[1], g.rules.charges])
-	g = fresh(); g.skip += 600.0; g.advance(g.now()); ok(g.rules.charges < 300.0 / 240.0 + 300.0 / 1440.0 + 0.01, "and few when nobody is there"); g.rules.charges = 2.5; var took := g.take_shifts(); ok(took.count == 2 and g.shifts_worked == 2 and absf(took.supplies - 2 * 180.0 * g.rules.rate()) < 1e-6, "all that wait are done at once")
+	g = fresh(); g.shifts_worked = Game.FIRST_JOBS; g.skip += 600.0; g.advance(g.now()); ok(g.rules.charges < 300.0 / 240.0 + 300.0 / 1440.0 + 0.01, "and few when nobody is there"); g.rules.charges = 2.5; var took := g.take_shifts(); ok(took.count == 2 and g.shifts_worked == Game.FIRST_JOBS + 2 and absf(took.supplies - 2 * 180.0 * g.rules.rate()) < 1e-6, "all that wait are done at once")
 	# clicks
 	g = fresh(); var first := g.click(); ok(absf(first - 1.0) < 0.01 and g.clicks == 1 and g.rules.bank == first and g.rules.life == first, "a click is a dollar"); g.made = true; g.me.role = 0; ok(absf(g.click_worth() - 2.0) < 0.02, "two for a gunslinger"); g.me.role = 1; g.rules.lv[2] = 40; ok(absf(g.click_worth() / pow(1.0 + g.rules.rate() * 0.006, 0.76) - 1.0) < 1e-6 and g.click_worth() > 100.0, "and more later"); var paid := 0
 	for i in 200: if g.click() > 0.0: paid += 1
@@ -33,7 +33,7 @@ func _init() -> void:
 	var who := {name = "Wren", company = "The Long Watch", role = 2, skin = 6, hair = 2, tint = 0, hat = 4, beard = 0, cloak = 4, flame = 7}; g.begin(who); ok(g.made and g.road.is_empty() and g.rules.bank == 0.0 and g.week_n == 0, "a new journey starts clean"); ok(DirAccess.get_files_at("user://").size() == kept + 1, "and the old one is kept beside it")
 	for f in DirAccess.get_files_at("user://"): if f.contains("_before_") and f.begins_with(g.path.get_file().trim_suffix(".json")): DirAccess.remove_absolute("user://" + f)
 	var m := g.members(); ok(m[0].name == "Wren" and m.size() == 1, "you are on your own until others join your clan"); g.clicks = 10; ok(g.goal_step().id == "stone" and g.goal_now().id == "pick", "steps follow one another"); g.rules.lv[0] = 5; g.goal_step(); ok(g.goal_now().id == "pick", "business levels are not a crowbar"); (g.feature("clicks") as Clicks).levels.crowbar = 1; g.goal_step(); ok(g.goal_now().id == "cart", "done early counts")
-	g.rules.lv[0] = 5; ok(not g.quests_open() and not g.feature("guild").open(), "not at once"); g.rules.lv[0] = 9; ok(g.quests_open() and not g.feature("guild").open(), "quests first"); g.rules.lv[0] = 14; (g.feature("clicks") as Clicks).levels.crowbar = 2; ok(g.feature("guild").open(), "then clans")
+	g.rules.lv[0] = 5; ok(not g.quests_open() and not g.feature("guild").open(), "not at once"); (g.feature("clicks") as Clicks).levels.crowbar = 0; g.rules.lv[0] = 1 + Game.QUESTS_FROM; ok(g.quests_open() and not g.feature("goals").open() and not g.feature("guild").open(), "quests first"); g.rules.lv[0] = 1 + Game.GOALS_FROM; ok(g.feature("goals").open() and not g.feature("guild").open(), "then goals"); g.rules.lv[0] = 1 + Game.CLAN_FROM; ok(g.feature("guild").open() and not g.page_open("raid") and not g.page_open("gear"), "then clans")
 	ok(g.save(), "saved"); var o := Game.new(g.content); o.path = g.path; o.start(); ok(o.made and JSON.stringify(o.me) == JSON.stringify(g.me) and o.met == g.met and not o.rules._legacy, "you are still you after loading")
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(g.path)); for k in ["made", "me", "crew", "crew_at", "met", "shifts_worked"]: d.erase(k)
 	d.rules.erase("legacy_economy"); d.started = g.now() - 4000.0; var f2 := FileAccess.open(g.path, FileAccess.WRITE); f2.store_string(JSON.stringify(d)); f2.close(); o = Game.new(g.content); o.path = g.path; o.start(); ok(not o.made and o.rules._legacy and o.rules.price(1) <= 160.0, "a yard from before never pays more")
@@ -75,7 +75,7 @@ func _init() -> void:
 	for junk in ["", "[]", "{\"rules\":{\"bank\":\"x\",\"lv\":\"no\"},\"week_end\":\"soon\",\"road\":[1,{\"stage\":99}],\"settings\":{\"fps\":\"a\",\"size\":null},\"unseen\":7}"]:
 		for p: String in [g.path, g.path + ".bak"]: f = FileAccess.open(p, FileAccess.WRITE); f.store_string(junk); f.close()
 		h = Game.new(g.content); h.path = g.path; h.start(); h.visit(); ok(h.rules.rate() > 0 and h.settings.fps == 30, "rubbish save starts cleanly")
-	for p in [["%s" % Game.fmt(0), "0"], [Game.fmt(999.4), "999"], [Game.fmt(1000), "1.00 K"], [Game.fmt(1e6), "1.00 M"], [Game.fmt(999999), "1000 K"], [Game.fmt(1e40), "10.0 DDc"], [Game.fmt(1e33), "1.00 Dc"], [Game.fmt(1e80), "1.00e80"]]: ok(p[0] == p[1], "number %s should be %s" % p)
+	for p in [["%s" % Game.fmt(0), "0"], [Game.fmt(999.4), "999"], [Game.fmt(1000), "1.00 K"], [Game.fmt(1e6), "1.00 M"], [Game.fmt(999999), "1.00 M"], [Game.fmt(999.6e12), "1.00 Qa"], [Game.fmt(1e40), "10.0 DDc"], [Game.fmt(1e33), "1.00 Dc"], [Game.fmt(1e80), "1.00e80"]]: ok(p[0] == p[1], "number %s should be %s" % p)
 	for p: String in [g.path, g.path + ".bak"]: DirAccess.remove_absolute(p)
 	var old_ := ProjectSettings.globalize_path("user://old_dir"); var new_ := "user://new_dir"
 	for q: String in [old_, ProjectSettings.globalize_path(new_)]:

@@ -2,14 +2,14 @@ class_name PageBits
 ## The pieces the pages and the floating panels are laid out with: a grid of cards that slide to their places, bars, medals and settings.
 
 const BOARD := Pal.CARD
-const EDGE := Pal.LINE
+const EDGE := Pal.SOFT
 const GOLD := Pal.GOLD_L
 const DEEP := Pal.DEEP
 
 
 static func board(px := 16, py := 14, bg := BOARD, edge := EDGE) -> StyleBoxFlat: return Kit.flat(bg, 8, edge, px, py)
 ## The same as a plate with soft light on it.
-static func lit(px := 16, py := 14, bg := BOARD, edge := EDGE) -> Kit.Plate: var s := Kit.Plate.new(); s.bg = bg; s.frame = edge; s.shade = 0; s.radius = 8; s.up = Color(0.60, 0.74, 1.0, 0.09); return s.pad(px, py)
+static func lit(px := 16, py := 14, bg := BOARD, edge := EDGE) -> Kit.Plate: var s := Kit.level("card", px, py); s.bg = bg; s.frame = edge; return s
 static func box(inner: Control, px := 16, py := 14) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", lit(px, py)); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(inner); return p
 static func down() -> Control: var c := Kit.gap(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; return c
 static func centred(l: Label) -> Label: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
@@ -62,8 +62,9 @@ class Meter extends Control:
 	func _notification(what: int) -> void: if what == NOTIFICATION_PROCESS: queue_redraw()
 	func _draw() -> void: PageBits.bar(self, Rect2(Vector2.ZERO, size), now_, c)
 static func bar(on: CanvasItem, r: Rect2, v: float, c: Color) -> void:
-	var rad := int(r.size.y / 2.0); on.draw_style_box(Kit.flat(DEEP, rad, Pal.LINE), r)
+	var rad := int(r.size.y / 2.0); on.draw_style_box(Kit.flat(DEEP, rad, Pal.SOFT), r)
 	if v > 0.0: on.draw_style_box(Kit.flat(c, rad), Rect2(r.position + Vector2(1, 1), Vector2(maxf(r.size.y - 2.0, (r.size.x - 2.0) * v), r.size.y - 2.0)))
+	if v > 0.0 and r.size.y >= 7.0: var w := maxf(r.size.y - 2.0, (r.size.x - 2.0) * v) - rad; if w > rad: on.draw_line(r.position + Vector2(rad, 2.0 + r.size.y * 0.14), r.position + Vector2(w, 2.0 + r.size.y * 0.14), Color(1, 1, 1, 0.34), maxf(1.0, r.size.y * 0.15))        # a little light on it
 
 
 ## One choice out of a few, side by side in one frame.
@@ -95,6 +96,8 @@ class Medal extends Control:
 	func _init(what: String, z := 46.0, col := PageBits.GOLD, disc := true) -> void:
 		kind = what; c = col; plate = disc; custom_minimum_size = Vector2(z, z); size = custom_minimum_size; mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER; size_flags_horizontal = SIZE_SHRINK_CENTER
 		if what in ["guns", "tools", "horses"]: var s := RaidBits.Sign.new(what, z * (0.62 if disc else 1.0), col); add_child(s); s.position = (custom_minimum_size - s.custom_minimum_size) / 2; s.size = s.custom_minimum_size
+	## After its size has changed.
+	func fit() -> void: if get_child_count() > 0: var s: RaidBits.Sign = get_child(0); var z := custom_minimum_size.x * (0.62 if plate else 1.0); s.k = z / 38.0; s.custom_minimum_size = Vector2(z, z); s.size = s.custom_minimum_size; s.position = (custom_minimum_size - s.size) / 2; s.queue_redraw()
 	func tint(col: Color) -> void:
 		if col == c: return
 		c = col; queue_redraw(); if get_child_count() > 0: (get_child(0) as RaidBits.Sign).tint(col)

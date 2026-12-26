@@ -41,7 +41,7 @@ func _found(drops: Array, game: Game) -> Control:
 	var grid := GridContainer.new(); grid.columns = 1 if one.size() == 1 else 2; for q in ["h_separation", "v_separation"]: grid.add_theme_constant_override(q, 8)
 	v.add_child(grid)
 	for d: Dictionary in one.slice(0, SHOWN if one.size() <= SHOWN else SHOWN - 1):
-		var id := str(d.id); var gem: bool = whole.has(id); var p := PanelContainer.new(); RaidBits.grow(p); p.add_theme_stylebox_override("panel", Kit.flat(Color("111829"), 6, RaidBits.GOLD if gem else RaidBits.EDGE, 8, 6)); grid.add_child(p); var h := Kit.row(10); p.add_child(h); var icon := _icon(id); if icon: h.add_child(icon)
+		var id := str(d.id); var gem: bool = whole.has(id); var p := PanelContainer.new(); RaidBits.grow(p); p.add_theme_stylebox_override("panel", _box(gem)); grid.add_child(p); var h := Kit.row(10); p.add_child(h); var icon := _icon(id); if icon: h.add_child(icon)
 		var l := RaidBits.grow(RaidBits.short(Kit.text(names.get(id, id.capitalize()), 15, RaidBits.GOLD if gem else Pal.CREAM, "bold"))); l.size_flags_vertical = SIZE_SHRINK_CENTER; l.custom_minimum_size.y = 24; h.add_child(l); if int(d.get("n", 1)) > 1: var k := Kit.text("×%d" % int(d.n), 15, Pal.CREAM, "bold"); k.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(k)
 	if one.size() > SHOWN: var m := PageBits.centred(Kit.text("+%d" % (one.size() - SHOWN + 1), 16, Pal.MUTED, "bold")); RaidBits.grow(m); m.size_flags_vertical = SIZE_SHRINK_CENTER; grid.add_child(m)
 	return box
@@ -49,3 +49,6 @@ func _found(drops: Array, game: Game) -> Control:
 static func _icon(id: String) -> Control:
 	if not ResourceLoader.exists("res://ui/gear_icon.gd"): return null
 	var c: Variant = (load("res://ui/gear_icon.gd") as GDScript).call("make", id, 38.0); return c as Control
+
+
+static func _box(gem: bool) -> StyleBox: var s := Kit.level("inset", 8, 6); s.frame = RaidBits.GOLD if gem else s.frame; return s

@@ -15,6 +15,12 @@ var key := ""; var remote := false         # whether the clan is the server's
 var ws: WebSocketPeer; var there := false; var wait := 0.0; var tries := 0; var last := 0.0; var pinged := 0.0; var heard := 0.0; var offset := 0.0; var why := ""        # why: the server does not want us: "version", "banned", "key", "elsewhere"
 var raw := {}; var waiting: Array = []     # what the server has said, and what it has not answered: {q, op, a, cost, sent}
 var q := 0; var taken := {}                # the mail that is in your save already, by its roll
+var done: Array = []                       # the last of it that the server has let go of: if it ever comes again, because the server lost a few seconds, it counts for nothing
+var knows: Array = []                      # what this server can do, see can()
+const LEVEL := 2                           # what this game understands: 2 is "owed" and "you"
+const DONE := 100
+const MANY := 600                          # so much of a task the server counts at once
+var kept_ := true; var keep: Callable      # whether the key is in the save, and what saves it
 var profile := {}; var found := []; var found_for := "?"; var found_at := -1e9; var asked := []; var called := []; var joining := false
 
 
@@ -23,6 +29,7 @@ static func _address() -> String:
 	for a in OS.get_cmdline_args(): if a.begins_with("res://dev/"): return ""        # tests and pictures never touch the real server
 	return str(GuildState.data.get("server", ""))
 func online() -> bool: return there
+func can(what: String) -> bool: return what in knows if remote or what == "report" else super(what)
 func now(t: float) -> float: return t + offset if remote else t
 func can_move() -> bool: return there and has() and not remote
 ## Not without the server, or tasks would change here and not there.
@@ -31,15 +38,18 @@ func tick(t: float) -> void: if not remote: super(t)
 
 # ---- in the save
 
-func extra() -> Dictionary: return {key = key, remote = remote, waiting = waiting.map(func(w: Dictionary) -> Dictionary: return {q = w.q, op = w.op, a = w.a, cost = w.cost}), taken = taken.keys(), q = q}
+func extra() -> Dictionary: return {key = key, remote = remote, waiting = waiting.map(func(w: Dictionary) -> Dictionary: return {q = w.q, op = w.op, a = w.a, cost = w.cost}), taken = taken.keys(), done = done, q = q}
 func from_extra(d: Variant) -> void:
 	if not d is Dictionary: return
 	if d.get("key") is String: key = d.key
-	remote = d.get("remote") == true; q = GuildState._whole(d.get("q")); if d.get("taken") is Array: for r: Variant in d.taken: taken[int(GuildState._n(r))] = true
-	if d.get("waiting") is Array: for w: Variant in d.waiting: if w is Dictionary and w.get("a") is Dictionary and str(w.get("op")) in GuildState.OPS and waiting.size() < KEEP: waiting.append({q = GuildState._whole(w.get("q")), op = str(w.op), a = w.a, cost = maxf(0.0, GuildState._n(w.get("cost"))), sent = false})
+	remote = is_same(d.get("remote"), true); q = GuildState._whole(d.get("q")); if d.get("taken") is Array: for r: Variant in d.taken: taken[int(GuildState._n(r))] = true
+	if d.get("done") is Array: done = d.done.slice(-DONE).map(func(r: Variant) -> int: return int(GuildState._n(r)))
+	if d.get("waiting") is Array: for w: Variant in d.waiting: if w is Dictionary and w.get("a") is Dictionary and str(w.get("op")) in GuildState.OPS and waiting.size() < KEEP: waiting.append({q = GuildState._whole(w.get("q")), op = str(w.op), a = w.a, cost = maxf(0.0, GuildState._n(w.get("cost"))), sent = false, tried = true})
 ## The save is on the disk: what you were given is in it, and the server need not keep it.
 func saved() -> void:
-	if not remote or taken.is_empty() or guild == null or waiting.any(func(w: Dictionary) -> bool: return w.op == "take"): return
+	if taken.is_empty(): return
+	if there and not remote and "owed" in knows: _say({t = "took", rolls = taken.keys()}); return        # from a clan you are no longer in
+	if not remote or guild == null or waiting.any(func(w: Dictionary) -> bool: return w.op == "take"): return
 	_put("take", {rolls = taken.keys()}); flush(flushed)
 
 
@@ -50,14 +60,17 @@ func poll(p: Callable) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	if ws == null:
 		if t < wait or why in ["version", "banned", "key", "elsewhere"]: return
-		if key == "": key = Crypto.new().generate_random_bytes(24).hex_encode()
+		if key == "": key = Crypto.new().generate_random_bytes(24).hex_encode(); kept_ = false
+		if not kept_ and keep.is_valid():        # the server learns this key now and will never take another one for you: first it has to be in the save
+			if not keep.call(): wait = t + 10.0; return
+		kept_ = true
 		ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1048576; ws.outbound_buffer_size = 524288; ws.max_queued_packets = 256; last = t; heard = t; profile = p.call(); if ws.connect_to_url(address, Roots.trust() if address.begins_with("wss:") else null) != OK: _lost(t); return
 	ws.poll(); var st := ws.get_ready_state()
 	if st == WebSocketPeer.STATE_CLOSED: _closed(ws.get_close_reason(), t); return
 	if st != WebSocketPeer.STATE_OPEN:
 		if t - last > 12.0: _lost(t)
 		return
-	if last > 0.0: last = 0.0; _say({t = "hello", v = 1, id = me, key = key, profile = profile})
+	if last > 0.0: last = 0.0; _say({t = "hello", v = 1, id = me, key = key, profile = profile, level = LEVEL})
 	while ws and ws.get_available_packet_count() > 0:
 		heard = t; var b := ws.get_packet(); var s := b.get_string_from_utf8() if ws.was_string_packet() else b.decompress_dynamic(4194304, FileAccess.COMPRESSION_GZIP).get_string_from_utf8(); var d: Variant = JSON.parse_string(s); if d is Dictionary: _hear(d, t)
 	if ws == null: return
@@ -80,22 +93,26 @@ func _say(d: Dictionary) -> void:
 	else: ws.send(s.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP), WebSocketPeer.WRITE_MODE_BINARY)
 func flush(t: float) -> void:
 	flushed = t; if not there: return
-	for w: Dictionary in waiting: if not w.sent: w.sent = true; _say({t = "act", q = w.q, op = w.op, a = w.a})
+	for w: Dictionary in waiting: if not w.sent: w.sent = true; w.tried = true; _say({t = "act", q = w.q, op = w.op, a = w.a})
 
 
 func _hear(d: Dictionary, t: float) -> void:
 	match str(d.get("t", "")):
-		"hi": there = true; tries = 0; why = ""; _clock(d); pinged = t; found_for = "?"; raw = {}; if remote or str(d.get("clan", "")) != "": flush(t)
+		"hi": there = true; tries = 0; why = ""; _clock(d); pinged = t; found_for = "?"; raw = {}; knows = d.can if d.get("can") is Array else []; if remote or str(d.get("clan", "")) != "": flush(t)
 		"pong": _clock(d)
 		"found": found_for = str(d.get("text", "")); found = d.all if d.get("all") is Array else []; found_at = t; changed.emit()
 		"mine": asked = d.asked if d.get("asked") is Array else []; called = d.called if d.get("called") is Array else []; changed.emit()
 		"told": joining = false; told.emit(str(d.get("what", "")), "" if d.get("ok") == true else str(d.get("why", "unknown")))
-		"re": _answered(int(GuildState._n(d.get("q"))), d.get("ok") == true)
+		"re": 
+			if d.get("ok") != true and str(d.get("op")) in ["say", "edit"]: told.emit(str(d.op), str(d.get("why", "unknown")))        # here it looked as if it had worked
+			_answered(int(GuildState._n(d.get("q"))), d.get("ok") == true)
+		"you": silent = GuildState._n(d.get("silent")); seen_as = GuildState.clean(str(d.get("name", ""))); changed.emit()
+		"owed": var all: Array = GuildState.letters_(d.get("mail")); _known(all); kept = all.filter(_new); changed.emit()
 		"clan": _clock(d); _copy(d)
 		"none":
 			if not remote: return        # a clan on this PC is not the server's business
 			for w: Dictionary in waiting: if w.cost > 0.0: refused.emit(w.op, w.cost)
-			remote = false; raw = {}; guild = null; waiting.clear(); taken.clear(); changed.emit()
+			remote = false; found_at = -1e9; raw = {}; guild = null; waiting.clear(); changed.emit()        # taken stays: what waited for you there comes with "owed"
 func _clock(d: Dictionary) -> void: offset = GuildState._n(d.get("now"), Time.get_unix_time_from_system() + offset) - Time.get_unix_time_from_system()
 func _answered(n: int, ok: bool) -> void:
 	for w: Dictionary in waiting: if int(w.q) == n: if not ok and w.cost > 0.0: refused.emit(w.op, w.cost)
@@ -107,13 +124,20 @@ func _copy(d: Dictionary) -> void:
 	if not d.get("d") is Dictionary or waiting.any(func(w: Dictionary) -> bool: return w.op == "leave"): return
 	if d.get("whole") == true: raw = {}
 	raw.merge(d.d, true); var g := GuildState.from_dict(raw); if g == null or not g.members.has(me): return
-	var mail: Array = g.mail.get(me, []).duplicate(); var known := {}; for m: Dictionary in mail: known[int(m.roll)] = true
-	for r: int in taken.keys(): if not known.has(r): taken.erase(r)
+	var mail: Array = g.mail.get(me, []).duplicate(); _known(mail); kept = []
 	g.version = maxi(g.version, guild.version if guild else 0) + 1; guild = g; remote = true; joining = false; var t := now(Time.get_unix_time_from_system())
 	for w: Dictionary in waiting: if w.op != "take": g.act(me, w.op, w.a, t)
 	_letters(mail); changed.emit()
 ## Only the server gives something away. What this copy believes to have won is not in your mail yet.
-func _letters(mail: Array) -> void: if guild and guild.members.has(me): guild.mail[me] = mail.filter(func(m: Dictionary) -> bool: return not taken.has(int(m.roll)))
+func _letters(mail: Array) -> void: if guild and guild.members.has(me): guild.mail[me] = mail.filter(_new)
+func _new(m: Dictionary) -> bool: return not taken.has(int(m.roll)) and int(m.roll) not in done
+## What the server still has. The rest of what you have taken is settled.
+func _known(mail: Array) -> void:
+	var known := {}; for m: Dictionary in mail: known[int(m.roll)] = true; if int(m.roll) in done: taken[int(m.roll)] = true        # say again that you have it
+	for r: int in taken.keys(): if not known.has(r): taken.erase(r); done.append(r); if done.size() > DONE: done.pop_front()
+func letters() -> Array:
+	for m: Dictionary in kept: taken[int(m.roll)] = true
+	return super()
 
 
 # ---- what you ask
@@ -126,10 +150,11 @@ func send(op: String, a: Dictionary, t: float) -> Dictionary:
 	if op == "take": for m: Dictionary in mail: taken[int(m.roll)] = true
 	if op == "take": guild.mail[me] = []; return {ok = true, mail = mail}
 	if op == "progress":        # counted together, and sent every two seconds
-		var old := waiting.filter(func(w: Dictionary) -> bool: return w.op == op and not w.sent and w.a.kind == a.kind); var out := guild.act(me, op, a, t); _letters(mail)
+		var old := waiting.filter(func(w: Dictionary) -> bool: return w.op == op and not w.get("tried", false) and w.a.kind == a.kind and int(w.a.n) + int(a.n) <= MANY); var out := guild.act(me, op, a, t); _letters(mail)        # one that may have reached the server stays as it was, or what is added would be lost
 		if not out.ok: return out
-		if old.is_empty(): _put(op, a)
-		else: old[0].a.n = mini(100000, int(old[0].a.n) + int(a.n))
+		if old.is_empty() and waiting.size() >= KEEP: pass        # after hours without a connection: no task asks for more
+		elif old.is_empty(): _put(op, a)
+		else: old[0].a.n = int(old[0].a.n) + int(a.n)
 		return out
 	if op == "profile": waiting = waiting.filter(func(w: Dictionary) -> bool: return w.op != op or w.sent); guild.act(me, op, a, t); _letters(mail); _put(op, a); return {ok = true}
 	if not there: return GuildState._no("no_connection")
@@ -157,6 +182,7 @@ func ask(id: String, p: Dictionary, _t: float) -> Dictionary: return _later({t =
 func cancel(id: String, _t: float) -> Dictionary: return _later({t = "cancel", id = id})
 func refuse(id: String, _t: float) -> Dictionary: return _later({t = "refuse", id = id})
 func invite(name_: String, _t: float) -> Dictionary: return _later({t = "invite", name = name_}) if remote else GuildState._no("no_connection")
+func report(kind: String, id: String, why_: String) -> Dictionary: return _later({t = "report", kind = kind, id = id, why = why_}) if can("report") else GuildState._no("offline")
 func search(text: String) -> Array:
 	var t := Time.get_ticks_msec() / 1000.0; if there and (text != found_for or t - found_at > 15.0): found_for = text; found_at = t; _say({t = "find", text = text})
 	return found

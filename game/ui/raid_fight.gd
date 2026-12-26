@@ -6,7 +6,7 @@ const NOISE: Array[String] = ["arrow", "spell", "strike"]
 
 
 func _init(r: Raid, p: Panels, room: Vector2, less: bool, fresh: bool) -> void:
-	raid = r; panels = p; small = less; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); var n := raid.target(); var low := clampf(floorf(room.y * 0.34), 168.0 if small else 214.0, 270.0); var bar := 28.0 if not small else 24.0
+	raid = r; panels = p; small = less; var gap := 12 if not small else 8; add_theme_constant_override("separation", gap); var n := raid.target(); var low := clampf(floorf(room.y * 0.30), 164.0 if small else 196.0, 236.0); var bar := 28.0 if not small else 24.0
 	hero = RaidBits.Hero.new(raid, n, Vector2(room.x, room.y - low - gap), 0.0, bar + 40.0, RaidBits.people(raid)); add_child(hero); hero.weakness(raid, n); hero.plate(); hero.pic.wild = true; hero.pic.steady = not raid.game.settings.shake; hero.pic.put(1.0); hero.mouse_filter = MOUSE_FILTER_STOP; hero.gui_input.connect(_on_boss)
 	health = RaidBits.Health.new(bar); health.moves = raid.game.settings.motion; hero.band.add_child(health); health.set_anchors_and_offsets_preset(PRESET_TOP_WIDE); health.offset_top = 6; health.offset_bottom = 6 + health.custom_minimum_size.y
 	var h := Kit.row(gap); h.custom_minimum_size.y = low; add_child(h); _attack(h); _damage(h, n); if raid.state().members.size() > 1: _ranks(h, low)
@@ -16,7 +16,7 @@ func _init(r: Raid, p: Panels, room: Vector2, less: bool, fresh: bool) -> void:
 # ---- your attack
 
 func _attack(h: Control) -> void:
-	var q := RaidBits.board(0, small); h.add_child(q[0]); var v: Control = q[1]; hit = RaidBits.Hit.new(92.0 if not small else 66.0); hit.act.connect(_strike); v.add_child(PageBits.down()); v.add_child(hit); v.add_child(PageBits.down()); var t := Kit.row(8); left = RaidBits.grow(Kit.text("", 17 if not small else 15, Pal.CREAM, "bold")); t.add_child(left); next = Kit.text("", 15, Pal.MUTED); t.add_child(next); v.add_child(t); v.add_child(Kit.gap(0, 5 if not small else 3)); pips = RaidBits.Pips.new(18.0 if not small else 14.0); v.add_child(pips)
+	var q := RaidBits.board(0, small); h.add_child(q[0]); var v: Control = q[1]; hit = RaidBits.Hit.new(84.0 if not small else 66.0); hit.act.connect(_strike); v.add_child(PageBits.down()); v.add_child(hit); v.add_child(PageBits.down()); var t := Kit.row(8); left = RaidBits.grow(Kit.text("", 17 if not small else 15, Pal.CREAM, "bold")); t.add_child(left); next = Kit.text("", 15, Pal.MUTED); t.add_child(next); v.add_child(t); v.add_child(Kit.gap(0, 5 if not small else 3)); pips = RaidBits.Pips.new(18.0 if not small else 14.0); v.add_child(pips)
 	go_on = PageBits.centred(Kit.text("", 14, Pal.MUTED)); if not small: v.add_child(Kit.gap(0, 6)); v.add_child(go_on)
 	v.add_child(PageBits.down())
 
@@ -56,12 +56,14 @@ func _ranks(h: Control, low: float) -> void:
 	for i in clampi(int((low - 60.0) / 34.0), 3, 6):
 		var r := Kit.row(8); v.add_child(r); r.visible = false; var hold := Control.new(); hold.custom_minimum_size = Vector2(28, 28); r.add_child(hold); var t := RaidBits.grow(Kit.col(2)); t.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(t); var top := Kit.row(6); t.add_child(top); var name_ := RaidBits.grow(RaidBits.short(Kit.text("", 14, Pal.CREAM, "bold"))); top.add_child(name_); var num := Kit.text("", 14, Pal.CREAM, "bold"); top.add_child(num); var line := RaidBits.Track.new(6.0); t.add_child(line); ranks.append([r, hold, name_, num, line, ""])
 func _live_ranks(g: GuildState, first: bool) -> void:
-	var by := RaidBits.ranked(g.raid.damage, g); var me: String = raid.guild().link.me; none.visible = by.is_empty(); var at := -1; for i in by.size(): if by[i][0] == me: at = i
+	var by := RaidBits.ranked(g.raid.damage, g); var me: String = raid.guild().link.me; none.visible = by.is_empty()
+	if not by.is_empty(): for x: String in g.members: if not g.raid.damage.has(x): by.append([x, 0.0])        # who has not attacked yet stands below
+	var at := -1; for i in by.size(): if by[i][0] == me: at = i
 	for i in ranks.size():
 		var e: Array = ranks[i]; var k: int = at if i == ranks.size() - 1 and at >= ranks.size() else i; e[0].visible = k < by.size(); if k >= by.size(): continue        # your own line is always there
 		var id: String = by[k][0]; if id != e[5]: e[5] = id; for c: Node in e[1].get_children(): c.queue_free()
 		if e[1].get_child_count() == 0 or e[1].get_child(0).is_queued_for_deletion(): e[1].add_child(Kit.Face.new(RaidBits.person(raid, id), 28.0))
-		var many := int(g.raid.hits.get(id, 0)); RaidBits.say(e[2], "%d. %s" % [k + 1, g.members[id].name]); RaidBits.say(e[3], Kit.num(by[k][1])); e[2].add_theme_color_override("font_color", RaidBits.MINE if id == me else Pal.CREAM); e[4].put(by[k][1] / maxf(1.0, by[0][1]), first or not raid.game.settings.motion); e[0].tooltip_text = u.attacks_one if many == 1 else u.attacks % many
+		var many := int(g.raid.hits.get(id, 0)); RaidBits.say(e[2], "%d. %s" % [k + 1, g.members[id].name]); RaidBits.say(e[3], Kit.num(by[k][1]) if by[k][1] > 0.0 else "–"); e[0].modulate.a = 1.0 if by[k][1] > 0.0 else 0.62; e[2].add_theme_color_override("font_color", RaidBits.MINE if id == me else Pal.CREAM); e[4].put(by[k][1] / maxf(1.0, by[0][1]), first or not raid.game.settings.motion); e[0].tooltip_text = u.attacks_one if many == 1 else u.attacks % many
 
 
 # ---- as time passes

@@ -9,7 +9,7 @@ const MOST := 6            # so many of the guild fit in front of it
 
 static var made_at := -1
 
-var kind := ""; var n := 0; var dark := false; var beaten := false; var words := 0.0; var foot := 0.0; var moves := true
+var kind := ""; var n := 0; var dark := false; var beaten := false; var words := 0.0; var foot := 0.0; var moves := true; var lit := false        # lit: a warm light behind the boss
 var view: SubViewport; var root: Node2D; var sky: ColorRect; var dusk: ColorRect; var behind: Sprite2D; var back: MeshInstance2D; var air: Lair.Air; var over: Lair.Air; var tower: Tower; var front: MeshInstance2D; var veil: Control
 var live: SubViewport; var stage: Node2D; var glass: TextureRect; var folk: Array[Person] = []; var home: Array[float] = []; var rank: Array[int] = []; var gang: Array = []; var shown := -1; var built := 0.0; var fitted := []; var t := 0.0
 # a fight
@@ -23,6 +23,7 @@ func _init(w: Dictionary, at: int, z: Vector2, robbed := false, unknown := false
 	back = MeshInstance2D.new(); root.add_child(back)
 	if dark:        # night over everything, and a little light behind the boss, so that its shape can be seen
 		dusk = ColorRect.new(); dusk.color = Color(0.09, 0.13, 0.27, 0.72); root.add_child(dusk); behind = Sprite2D.new(); behind.texture = Pal.glow_tex(); behind.modulate = Color(0.42, 0.52, 0.78, 0.55); root.add_child(behind)
+	else: behind = Sprite2D.new(); behind.texture = Pal.glow_tex(); behind.modulate = Color(1.0, 0.80, 0.46, 0.62); behind.visible = false; root.add_child(behind)
 	air = Lair.Air.new(); over = Lair.Air.new(); front = MeshInstance2D.new()
 	tower = Tower.new(); tower.gear = false; tower.led = true; tower.close = true
 	if gang.is_empty() and not alive: for q: Node2D in [air, tower, front, over]: root.add_child(q)
@@ -159,6 +160,7 @@ func _fit() -> void:
 	tower.scale = Vector2(k, k); tower.position = Vector2(mid - (s.x + s.y) * 0.5 * k, y + 3.0 * h); if not folk.is_empty(): from = lerpf(from, tower.position.x + s.x * k, 0.55)
 	for i in folk.size(): home[i] = from - (folk.size() - i - 0.2) * step; folk[i].scale = Vector2.ONE * size_; folk[i].position = Vector2(home[i], y + [8.0, 3.0][i % 2] * h)
 	if dark: dusk.size = z; behind.position = Vector2(mid, y - 78.0 * h); behind.scale = Vector2((s.y - s.x) * k * 0.95, 150.0 * h) / 64.0; for q: Node2D in [air, over, front]: q.modulate = Color("26304f")
+	elif lit: behind.visible = true; behind.position = Vector2(mid, y - 92.0 * h); behind.scale = Vector2((s.y - s.x) * k * 1.15, 175.0 * h) / 64.0
 	_paint(); veil.queue_redraw()
 
 

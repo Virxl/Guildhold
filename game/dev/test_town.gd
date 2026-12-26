@@ -47,4 +47,19 @@ func _run() -> void:
 	var g := Game.new(c); g.path = "user://test_town.json"; for f in [g.path, g.path + ".bak"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 	g.start(); for k in 4: g.rules.lv[k] = [27, 12, 9, 1][k]
 	g.rules.best = 3; g.save(); var o := Game.new(c); o.path = g.path; ok(o.load_save(), "it loads"); var v := World.new(); root.add_child(v); v.setup(1920); v.set_yard(o.rules.best + 1, true, o.rules.lv); ok(looks(v) == [2, 1, 0, 0] and rises(v) == 0, "after loading: %s" % [looks(v)]); v.free()
+	# the steps of the hill: every house in its own row, the next site marked, and everybody among the houses of their own step
+	var h := Vista.new(); root.add_child(h); h.setup(1280); h.fit(Rect2(0, 0, 1280, 720), Vector2i(1280, 720)); h.set_yard(20, true); var last := 0.0
+	for k in 20: ok(h.stations[k].get_parent() == h.rows[h.step_of(k)], "%d stands in its row" % k)
+	for s in 4: for e in range(1, Vista.EACH): var a := h.slot(s * Vista.EACH + e - 1); var b := h.slot(s * Vista.EACH + e); ok(b.x - a.x > 90.0 and is_equal_approx(a.y, b.y), "step %d: room between %d and %d" % [s, e - 1, e])
+	var sizes: Array = range(4).map(func(s: int) -> float: return h._size(s * Vista.EACH + 1)); ok(sizes[0] > sizes[1] and sizes[1] > sizes[2] and sizes[2] > sizes[3], "smaller the farther off: %s" % [sizes]); ok(h._size(0) > sizes[0], "the chest is the largest")
+	ok(not h.lot.visible, "no site once all are built"); h.set_yard(4, true); ok(h.lot.visible and h.lot.position.distance_to(h.slot(4)) < 30.0, "the next site is marked: %s, %s" % [h.lot.position, h.slot(4)])
+	h.set_yard(20, true); h.set_people(range(6).map(func(i: int) -> Dictionary: return {name = "P%d" % i, cloak = Color.RED, flame = Color.ORANGE, look = {role = i % 3}}))
+	for p in h.people: ok(p.get_parent() == h.folk or p.get_parent() in h.crews, "everybody has a place")
+	ok(h.people[0].get_children().any(func(q: Node) -> bool: return q is Vista.Mark) and not h.people[1].get_children().any(func(q: Node) -> bool: return q is Vista.Mark), "only you are marked")
+	# a new house: one short effect, and none without motion
+	var bursts := func() -> int: return h.stations.reduce(func(sum: int, s: Station) -> int: return sum + s.get_children().filter(func(q: Node) -> bool: return q is Station.Burst and not q.is_queued_for_deletion()).size(), 0)
+	h.set_motion(true); h.stations[2].burst(1.0); ok(bursts.call() == 1, "an effect"); for i in 12: for q in h.stations[2].get_children(): if q is Station.Burst: q._process(0.1)
+	ok(bursts.call() == 0, "it ends by itself"); h.set_motion(false); h.stations[2].burst(1.0); ok(bursts.call() == 0, "none without motion")
+	# the place of a fight, and back again
+	var was := [h.tower_x, h.ts, h.front0, h.town.position.x]; h._arena(true); ok(h.tower_x > was[0] and h.ts > was[1] and h.veil.visible and not h.crews[1].visible, "the fight is out on the road"); h.end_raid(); ok([h.tower_x, h.ts, h.front0, h.town.position.x] == was and not h.veil.visible and h.crews[1].visible, "all is back after it"); h.free()
 	print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)

@@ -21,7 +21,7 @@ class Job extends Button:
 		if one == a and two == b and x == v and c == n: return
 		a = one; b = two; v = x; n = c; mouse_default_cursor_shape = CURSOR_POINTING_HAND if n > 0 else CURSOR_ARROW; queue_redraw()
 	func _draw() -> void:
-		var yes := n > 0; var s := Kit.tab(1 if yes and is_hovered() else 0); s.frame = Pal.GOLD if yes else Pal.LINE; draw_style_box(s, Rect2(Vector2.ZERO, size)); var rad := 9.0 if small else 15.0; var m := Vector2(rad + 12, size.y / 2)
+		var yes := n > 0; draw_style_box(Kit.over_town(yes and is_hovered(), yes), Rect2(Vector2.ZERO, size)); var rad := 9.0 if small else 15.0; var m := Vector2(rad + 12, size.y / 2)
 		draw_circle(m, rad, Pal.DEEP, true, -1, true); draw_arc(m, rad, 0, TAU, 40, Pal.LINE, 2.4, true); draw_arc(m, rad, -PI / 2, -PI / 2 + TAU * v, 48, Pal.EMBER, 2.8, true); var k := rad / 15.0
 		if yes: Kit.coin(self, m, 9.0 * k)
 		else: draw_line(m, m + Vector2(0, -8) * k, Pal.MUTED, 1.8, true); draw_line(m, m + Vector2(5.4, 3) * k, Pal.MUTED, 1.8, true)
@@ -80,10 +80,10 @@ class Coins extends Control:
 ## The bar on top of the window: who you are, your rank, your gold and what comes in, and the settings.
 class Bar extends Control:
 	const TALL := 56.0
-	var game: Game; var cash := Kit.text("0", 30, Pal.CREAM, "serif"); var rate := Kit.text("", 20, Pal.EMBER, "bold"); var purse := Kit.row(9); var who := Button.new(); var badge := PrestigePage.Mine.new(); var settings: Kit.Icon; var was := ""
+	var game: Game; var cash := Kit.text("0", 36, Color("fff0c8"), "serif"); var rate := Kit.text("", 18, Pal.EMBER, "bold"); var purse := Kit.row(9); var who := Button.new(); var badge := PrestigePage.Mine.new(); var settings: Kit.Icon; var was := ""
 	func setup(g: Game) -> void:
 		game = g; mouse_filter = MOUSE_FILTER_STOP; Hud._bare(who); who.focus_mode = FOCUS_NONE; who.tooltip_text = Hud.words.class_page.change; who.position = Vector2(8, 4); add_child(who); add_child(badge); badge.position.y = 6; badge.visible = false
-		purse.add_child(Kit.Bundle.new(0.86)); purse.add_child(cash); purse.add_child(rate); add_child(purse); for c: Control in [cash, rate]: c.size_flags_vertical = SIZE_SHRINK_CENTER
+		purse.add_child(Kit.Bundle.new(1.0)); purse.add_child(cash); purse.add_child(rate); add_child(purse); for c: Control in [cash, rate]: c.size_flags_vertical = SIZE_SHRINK_CENTER
 		settings = Kit.Icon.new("settings", "Settings  (6)"); settings.focus_mode = FOCUS_NONE; settings.scale = Vector2(1.2, 1.2); settings.size = settings.custom_minimum_size; add_child(settings); resized.connect(_fit)
 	func _fit() -> void: settings.position = Vector2(size.x - 60.0, 9); purse.position = Vector2(who.position.x + who.size.x + (58.0 if badge.visible else 16.0), 6); purse.size = Vector2(0, 44); badge.position.x = who.position.x + who.size.x + 6.0
 	## Where the free part of the bar begins: right of the gold, and always the same while the numbers run.

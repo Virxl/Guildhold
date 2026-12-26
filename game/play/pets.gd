@@ -91,7 +91,7 @@ func bosses(p: Dictionary) -> Array: return game.content.weeks.filter(func(w: Di
 
 
 ## They come with the goals, once the first steps are done.
-func open() -> bool: return (game.feature("goals") as Goals).open()
+func open() -> bool: return game.road.size() > 0 or game.rules.begun_again() or (game.feature("guild") as Guild).has()
 func _get_pet(p: Dictionary) -> void:
 	if have.has(p.id): return
 	have[p.id] = 0.0; fresh[p.id] = true; serial += 1; if with == "": with = p.id

@@ -57,7 +57,7 @@ func _guild() -> void:
 func _picking() -> void:
 	await open_raid(); ok(says(u.pick) and all(RaidBoard.Poster).size() == 12, "twelve bosses to pick from"); await fits("picking"); ok(all(RaidBoard.Poster).filter(func(c: RaidBoard.Poster) -> bool: return c.best).map(func(c: RaidBoard.Poster) -> int: return c.n) == [0], "the first one is recommended"); ok(find(u.start) != null, "and can be started")
 	await click(mid(all(RaidBoard.Poster)[4])); await wait(0.3); ok(find(u.start) == null and says(u.locked_tip % [int(GuildState.boss(4).level), 1]) and says(g.week_info(4).tower), "a locked one says when it opens"); await fits("a locked boss"); await tap(u.to_guild); ok(main.panels.kind == "company", "and how to get there")
-	await open_raid(); await click(mid(all(RaidBoard.Poster)[0])); await wait(0.3); var s := gl.state(); s.members.me.rank = "member"; main.panels.open("raid"); await wait(0.3); ok(find(u.start) == null and says(u.only_officers), "a plain member cannot start"); s.members.me.rank = "leader"; main.panels.open("raid"); await wait(0.3)
+	await open_raid(); await click(mid(all(RaidBoard.Poster)[0])); await wait(0.3); var s := gl.state(); s.members.boss = s.members.me.duplicate(true); s.members.me.rank = "member"; main.panels.open("raid"); await wait(0.3); ok(find(u.start) == null and says(u.only_officers), "a plain member cannot start"); s.members.boss.seen = 0.0; s.members.boss.played = 0.0; main.panels.open("raid"); await wait(0.3); ok(find(u.start) != null, "but can when nobody in charge has played for days"); s.members.erase("boss"); s.members.me.rank = "leader"; main.panels.open("raid"); await wait(0.3)
 	await tap(u.start); ok(raid.phase() == "prepare" and raid.target() == 0 and says(u.prepare) and one(RaidReady) != null, "one click starts the raid"); ok("raid" in main.sound.played, "with a sound")
 
 
@@ -72,7 +72,7 @@ func _supplies() -> void:
 		if raid.phase() != "prepare": break
 		g.rules.bank = 1e15; await wait(0.3); c = all(RaidReady.Supply)[b]; if raid.supply_full(b): continue
 		ok(c.buy.a == u.bring % 1, "the last one is one: " + c.buy.a); await click(mid(c.buy)); await wait(0.3); if raid.phase() == "prepare": ok(c.full.visible and not c.buy.visible, "full")
-	ok(raid.phase() == "fight" and says(u.fight) and one(RaidFight) != null, "all three full: the fight begins")
+	ok(raid.phase() == "fight" and says(u.fight) and one(RaidFight) != null, "all three full: the fight begins"); ok(one(RaidPanel.Steps) != null and one(RaidPanel.Steps).at == 1, "the steps on top say so")
 
 
 func _fighting() -> void:

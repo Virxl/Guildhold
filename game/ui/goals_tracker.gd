@@ -43,11 +43,13 @@ func tick() -> void:
 	var kept: Collection = game.feature("collection"); log_ = done.is_empty() and kept.open() and not kept.waiting().is_empty() and main.opener != "goals"
 	if log_: visible = true; on = {}; many = 0; lit = true; a = Hud.words.aim.log; b = Hud.words.aim.open; tooltip_text = ""; queue_redraw(); return
 	if list.is_empty(): on = {}; return
+	if done.is_empty() and game.goal_now().get("id", "") != "": visible = false; on = {}; lit = false; many = 0; return        # one thing to do at a time: the step above says what
 	var t := Time.get_ticks_msec() / 1000.0; var best: Dictionary = list[0]; var was: Array = list.filter(func(g: Dictionary) -> bool: return g.id == on.get("id", "")); var same := false
 	if not was.is_empty() and was[0].done == best.done: same = best.done or t - since < STAY or best.eta > was[0].eta * 0.5
 	var next: Dictionary = was[0] if same else best
 	if next.id != on.get("id", "") or next.goal != on.get("goal", 0.0): since = t; turn = 0.0 if game.settings.motion and not on.is_empty() else minf(turn, 1.0)
 	on = next; many = done.size() if done.size() >= int(goals.num.together) else 0
+	if on.done and not lit: glow = 0.0
 	if on.done and not lit and t - _rang > 20.0: _rang = t; main.sound.say("goal")
 	lit = on.done; share = on.share
 	a = says(on) if many == 0 else goals.ui.done_many % many
@@ -68,16 +70,15 @@ func _process(d: float) -> void:
 	if main == null: return
 	if not visible: return
 	if turn < 1.0: turn = minf(1.0, turn + d * 4.0) if game.settings.motion else 1.0; queue_redraw()
-	if lit and game.settings.motion: glow = fmod(glow + d, 3.0); queue_redraw()
+	if lit and glow < 0.7 and game.settings.motion: glow = minf(0.7, glow + d); queue_redraw()        # light runs over it once, then it stands still
 
 
 func _draw() -> void:
 	var over := is_hovered(); var r := Rect2(Vector2.ZERO, size); var e := 1.0 - pow(1.0 - turn, 3.0); var x := 13.0 - 16.0 * (1.0 - e)
 	if lit:
-		var u := 0.24 + 0.12 * sin(glow * TAU / 3.0); for i in 3: draw_style_box(Kit.flat(Color(1.0, 0.78, 0.36, u * 0.30), 9 + i * 3), r.grow(2.0 + i * 3.0))
-		draw_style_box(Kit.plate("go", "hover" if over else "normal"), r)
-		if glow < 0.7 and game.settings.motion: var gx := lerpf(6.0, size.x - 34.0, glow / 0.7); draw_colored_polygon(PackedVector2Array([Vector2(gx + 12, 2), Vector2(gx + 28, 2), Vector2(gx + 16, size.y - 4), Vector2(gx, size.y - 4)]), Color(1, 1, 1, 0.22 * sin(glow / 0.7 * PI)))
-		draw_string(Kit.sans(), Vector2(x, 23), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.ON_2, e)); draw_string(Kit.sans(true), Vector2(x, 43), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.ON, e)); return
-	var s := Kit.tab(1 if over else 0); s.frame = Pal.GOLD if over else Pal.LINE; draw_style_box(s, r)
+		draw_style_box(Kit.over_town(over, true), r)
+		if glow < 0.7 and game.settings.motion: var gx := lerpf(6.0, size.x - 34.0, glow / 0.7); draw_colored_polygon(PackedVector2Array([Vector2(gx + 12, 2), Vector2(gx + 28, 2), Vector2(gx + 16, size.y - 4), Vector2(gx, size.y - 4)]), Color(1, 0.9, 0.6, 0.22 * sin(glow / 0.7 * PI)))
+		draw_string(Kit.sans(), Vector2(x, 23), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.CREAM, e)); draw_string(Kit.sans(true), Vector2(x, 43), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd67a", e)); return
+	draw_style_box(Kit.over_town(over), r)
 	draw_string(Kit.sans(), Vector2(x, 23), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.CREAM, e)); var w := _wide(b, false, 14); draw_string(Kit.sans(), Vector2(size.x - 13 - w, 43), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Pal.MUTED, e))
 	var long := size.x - 26.0 - w - 12.0; PageBits.bar(self, Rect2(13, 35, long, 7), share * e, Color("6f9be0"))

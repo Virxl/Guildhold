@@ -45,14 +45,14 @@ class Give extends Button:
 	func _init(h: float, w: String) -> void: word = w; custom_minimum_size = Vector2(0, h); mouse_default_cursor_shape = CURSOR_POINTING_HAND; Kit.paint(self, "wait"); button_down.connect(func() -> void: held = 0.0; gave.emit()); button_up.connect(func() -> void: held = -1.0)
 	func put(price: String, ok: bool, share: float) -> void:
 		share = snappedf(clampf(share, 0.0, 1.0), 0.01); if price == cost and ok == can and share == near: return
-		if ok != can: Kit.paint(self, "go" if ok else "wait")
+		if ok != can: Kit.paint(self, "pay" if ok else "wait")
 		cost = price; can = ok; near = share; queue_redraw()
 	func _process(d: float) -> void:
 		if held < 0.0: return
 		if not is_visible_in_tree(): held = -1.0; return
 		held += minf(d, 0.1); if held > 0.45: held -= 0.16; gave.emit()
 	func _draw() -> void:
-		var c := Pal.ON if can else Pal.MUTED; var y := size.y / 2 + 5.5; draw_string(Kit.sans(true), Vector2(13, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, c); Kit.priced(self, Vector2(size.x - 13, y), cost, 15, c, 1.0 if can else 0.7)
+		var c := Pal.CREAM if can else Pal.MUTED; var y := size.y / 2 + 5.5; draw_string(Kit.sans(true), Vector2(13, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, c); Kit.priced(self, Vector2(size.x - 13, y), cost, 15, c, 1.0 if can else 0.7)
 		if not can: draw_rect(Rect2(5, size.y - 5, size.x - 10, 2), Pal.DEEP); draw_rect(Rect2(5, size.y - 5, (size.x - 10) * near, 2), GuildBits.YOU)
 
 

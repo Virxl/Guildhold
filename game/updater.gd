@@ -39,12 +39,14 @@ static func os_() -> String: return {"Windows": "windows", "Linux": "linux"}.get
 ## The program in the zip.
 static func inside(os: String) -> String: return "Guildhold.x86_64" if os == "linux" else "Guildhold.exe"
 static func list(os: String) -> String: return "update-linux.json" if os == "linux" else "update.json"
+## On Steam the game is updated by Steam. The build for it has the feature "steam" (export_presets.cfg): there nothing here ever runs, nothing is asked of the download page, and the setting is not shown.
+static var steam := OS.has_feature("steam")
 static func just_done() -> bool: return "--updated" in OS.get_cmdline_user_args()
 
 
 ## Only the program people download updates itself: not the editor, and not the tests unless they bring their own address.
 static func begin(tree: SceneTree, on: bool) -> void:
-	if one or not OS.has_feature("template") or os_() == "": return
+	if one or steam or not OS.has_feature("template") or os_() == "": return
 	var a := OS.get_cmdline_user_args(); var own := ""; for x in a: if x.begins_with("--update-from="): own = x.trim_prefix("--update-from=")
 	if own == "" and "--offscreen" in a: return
 	one = Updater.new(); one.name = "Updater"; if own != "": one.from = own
@@ -61,7 +63,7 @@ func _say(s: int) -> void: _now_is(s); changed.emit()
 
 
 func look() -> void:
-	if state in [LOOKING, LOADING, READY]: return
+	if steam or state in [LOOKING, LOADING, READY]: return
 	_say(LOOKING); _ask(from + "/latest/download/" + list(os_()), "", 12.0, 16384, _heard)
 
 
@@ -104,7 +106,7 @@ static func unpack(zip: String, to: String, n: Dictionary) -> bool:
 	var z := ZIPReader.new(); if z.open(zip) != OK: return false
 	var b := z.read_file(inside(os_())); z.close(); if b.is_empty(): return false
 	var f := FileAccess.open(to, FileAccess.WRITE); if f == null: return false
-	var kept := f.store_buffer(b); f.close(); if OS.get_name() == "Linux": FileAccess.set_unix_permissions(to, 0x1ed)        # rwxr-xr-x: it can be started
+	var kept := f.store_buffer(b); f.close(); if OS.get_name() == "Linux" and FileAccess.set_unix_permissions(to, 0x1ed) != OK: return false        # rwxr-xr-x: it can be started
 	return kept and FileAccess.get_sha256(to) == n.exe
 
 
@@ -119,11 +121,18 @@ func _can_write() -> bool:
 
 ## The new program takes the name of this one. If that fails half way, everything is put back.
 func swap() -> bool:
-	if state != READY: return false
+	if steam or state != READY: return false
+	if not _whole(): _drop(_beside("new")); _now_is(FAILED); return false        # it has waited since the download, perhaps for hours
 	var old := _beside("old"); _drop(old)
 	if FileAccess.file_exists(old) or DirAccess.rename_absolute(exe, old) != OK: return false
 	if DirAccess.rename_absolute(_beside("new"), exe) == OK: _now_is(NEWEST); return true
 	DirAccess.rename_absolute(old, exe); return false
+
+
+## Whether the program that waits is still exactly the one that was signed, and can be started.
+func _whole() -> bool:
+	var p := _beside("new"); if not FileAccess.file_exists(p) or FileAccess.get_sha256(p) != str(news.get("exe", "")): return false
+	return OS.get_name() != "Linux" or FileAccess.get_unix_permissions(p) & 0x40 != 0 or FileAccess.set_unix_permissions(p, 0x1ed) == OK
 
 
 ## Swap, and start the new one as soon as this one has let go of everything.

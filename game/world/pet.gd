@@ -134,7 +134,7 @@ class Walker extends Node2D:
 		if pets.news.is_empty() or not main.inside or main.front != null or not main.watching.is_empty(): return
 		for q: Array in pets.news: 
 			main.note("paw", q[0], q[1], "goals"); if main.toasts and not main.toasts.all.is_empty(): (main.toasts.all[-1] as Button).button_down.connect(func() -> void: pets.ask = true)        # a click on it leads to the page of the pets
-		pets.news.clear(); main.sound.say("goal")
+		pets.news.clear(); main.sound.say("pet")
 
 
 # ---- the pictures

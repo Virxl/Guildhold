@@ -11,6 +11,8 @@ var grid := PageBits.Tiles.new(4, LEAST)
 var cards: Array[Card] = []
 var many := Kit.text("", 20, Pal.CREAM, "serif")
 var sum := Kit.text("", 15, Pal.GOLD_L, "bold")
+## The page Goals makes this one every time, and mostly nobody looks at it: then its parts are in nothing that would free them.
+func _notification(what: int) -> void: if what == NOTIFICATION_PREDELETE: for c: Node in [grid, many, sum]: if is_instance_valid(c) and c.get_parent() == null: c.free()
 
 
 func setup(of: Pets, p: Panels, z: Vector2) -> void:
@@ -60,7 +62,7 @@ class Card extends Control:
 		return Pets.ui.next_tip % [n + 1, Perks.about(f.left(p.id) * 60.0), f.says(p, n + 1)]
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size); var x := _left(); var w := size.x - x - SIDE; var mid := HORIZONTAL_ALIGNMENT_LEFT
-		draw_style_box(PageBits.board(0, 0, Pal.HOVER if on else PageBits.BOARD if has else Color("151e37"), Pal.GOLD if on else Pal.LINE if has else Color(Pal.LINE, 0.6)), r); var frame := Rect2(pic.position, pic.size); draw_style_box(Kit.flat(Color("31426f") if has else Color("10172b"), 7, Pal.GOLD_D if has else Color(Pal.LINE, 0.5)), frame)
+		draw_style_box(Kit.level("raised" if on else "card" if has else "off"), r); var frame := Rect2(pic.position, pic.size); draw_style_box(Kit.flat(Color("31426f") if has else Color("10172b"), 7, Pal.GOLD_D if has else Color(Pal.LINE, 0.5)), frame)
 		if has: draw_texture_rect(Pal.glow_tex(), frame.grow_individual(-2, -4, -2, 0), false, Color(0.62, 0.78, 1.0, 0.34)); draw_texture_rect(Pal.glow_tex(), Rect2(frame.position.x + 8.0, frame.get_center().y + minf(frame.size.x, frame.size.y) * 0.26, frame.size.x - 16.0, 26.0), false, Color(0.02, 0.03, 0.08, 0.75))
 		draw_string(Kit.sans(true), Vector2(x, 30), p.name, mid, w, 17, Pal.CREAM if has else Pal.MUTED)
 		if has:

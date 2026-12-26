@@ -39,9 +39,18 @@
 	"doubles": "×%s at level %d",
 	"level": "Level %d",
 	"goals": {
+		"more": "More goals",
 		"train": "Next attack in %s. Train %s in Upgrades to hit harder.",
-		"stone": "Click it to get gold. %d of 10 clicks.",
-		"pick": "Click the chest until you have %s gold."
+		"stone": "Click the chest to get gold. %d of 10 clicks.",
+		"pick": "Click the chest until you have %s gold.",
+		"gold": "You need %s more gold. Click the chest to get it sooner.",
+		"card": "Click %s in Upgrades.",
+		"earns": "It then earns more gold.",
+		"chest": "Click the chest.",
+		"quest": "Click the Quest button below the town.",
+		"harder": "You then hit harder on raids.",
+		"first": "First click %s in Upgrades. You then hit harder.",
+		"later": "Later"
 	},
 	"title": {
 		"next": "Raid boss: %s",
@@ -132,6 +141,11 @@
 		"floats": "Gold numbers on clicks",
 		"notes": "Pop-up messages",
 		"numbers": "Large numbers",
+		"feedback_name": "Feedback",
+		"feedback": "Send feedback",
+		"feedback_line": "Opens our GitHub page in your browser. You need a free account there.",
+		"feedback_title": "Feedback: ",
+		"feedback_body": "What happened, or what would you like to change?\n\n\n\nVersion: %s\nSystem: %s",
 		"playing": "Character",
 		"saves": "Saved games",
 		"saves_line": "The game saves by itself every 20 seconds and when you quit.",
@@ -212,7 +226,14 @@
 		"material": "New material",
 		"found": "Added to your log",
 		"new": "New: %s",
-		"new_line": "Key %d opens it"
+		"new_line": "Key %d opens it",
+		"about": {
+			"company": "Join other players or start your own clan.",
+			"raid": "Fight this week's boss with your clan.",
+			"gear": "Craft armor and weapons for raids.",
+			"goals": "Finish goals and collect gold for them.",
+			"quests": "Click one to get 3 minutes of income at once."
+		}
 	},
 	"open": "Open the page Raid",
 	"gang_one": "Clans open after 1 more upgrade",

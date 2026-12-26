@@ -9,9 +9,18 @@ signal changed
 
 var me := ""                         # your player id, the same in every clan
 var guild: GuildState
+var kept: Array = []                # what a clan you are no longer in still owed you
+var silent := 0.0                    # until when the clan server takes no messages from you, in its time
+var seen_as := ""                    # the name others see, if the server does not let yours through
 
 
 func online() -> bool: return false
+## Whether whoever keeps the clan knows "mute", "report" and so on. An older server does not.
+func can(what: String) -> bool: return what == "mute"
+## What clans you have left still owed you. It is given once: afterwards it is yours.
+func letters() -> Array: var out := kept; kept = []; return out
+## Tell the people who run the server about a message (its id), a player or a clan. Why is one of the keys of "report_why" in guild.json.
+func report(_kind: String, _id: String, _why: String) -> Dictionary: return GuildState._no("offline")
 ## Called every frame while you play. p gives your profile.
 func poll(_p: Callable) -> void: pass
 func close() -> void: pass

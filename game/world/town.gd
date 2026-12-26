@@ -25,7 +25,7 @@ func set_lit(count: int) -> void:
 	queue_redraw()
 
 
-func _draw() -> void:
+func _paint() -> void:
 	var x := 0.0; var i := 0; var found: Array[Rect2] = []
 	while x < wide - 30:
 		var r := Pal.hash1(n * 9.1 + i * 3.7); var w := 34.0 + r * 24; var h := 26.0 + Pal.hash1(n * 5.3 + i * 8.9) * 20; var church := i == 3
@@ -43,5 +43,5 @@ func _draw() -> void:
 	wins = found
 	for j in wins.size():
 		var q := wins[(j * 7) % wins.size()] if wins.size() % 7 != 0 else wins[j]
-		draw_rect(q.grow(1.2), BEAM.darkened(0.2)); draw_rect(q, Pal.EMBER.lightened(0.12 * Pal.hash1(j * 2.0)) if j < lit else Color("6f8bab"))
+		box(q.position.x - 1.2, q.position.y - 1.2, q.size.x + 2.4, q.size.y + 2.4, BEAM.darkened(0.2)); box(q.position.x, q.position.y, q.size.x, q.size.y, Pal.EMBER.lightened(0.12 * Pal.hash1(j * 2.0)) if j < lit else Color("6f8bab"))
 	if lit > 0 and lamps.get_child_count() == 0: set_lit.call_deferred(lit)

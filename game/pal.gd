@@ -4,11 +4,14 @@ class_name Pal
 
 const INK := Color("0b1020")         # the darkest: behind everything
 const DEEP := Color("0a0f1e")        # the groove of a bar, a field to write in
-const PAGE := Color("10172b")        # behind a page
+const INSET := Color("0b1122")       # what is cut into a card: a price, a count, a list
+const PAGE := Color("0f152a")        # behind a page
 const PANEL := Color("161f39")       # a panel
-const CARD := Color("1e2949")        # a card on it
+const CARD := Color("1f2a4d")        # a card on it
+const RAISED := Color("2c3b6e")      # a card that comes first, or that you have chosen
 const HOVER := Color("2a3862")       # and under the mouse
 const LINE := Color("3f4d7a")        # a thin edge
+const SOFT := Color("33406a")        # and a quieter one, around the many cards of a page
 const GOLD := Color("c9a662")        # the thin gold edge of what matters
 const GOLD_D := Color("7f7050")      # the same, quieter
 const GOLD_L := Color("f3dda8")      # gold words
@@ -20,6 +23,8 @@ const ON := Color("2b1b04")          # words on bright gold
 const ON_2 := Color("553a0c")        # and the smaller ones
 const GOOD := Color("9fdc8a")
 const BEST := Color("7fc6ff")
+## Each page has a colour of its own: a little light at its top, and its picture in the menu.
+const AREAS := {yard = Color("e2a548"), company = Color("5fb98a"), raid = Color("e0685a"), gear = Color("62a0ee"), goals = Color("a98af0"), settings = Color("8fa0c8")}
 
 const WOOD := Color("6b4a33")
 const WOOD_D := Color("432e24")
@@ -93,7 +98,11 @@ static func plume(foot: Vector2, w: float, h: float, c := Color(0.80, 0.68, 0.62
 	return _quad(foot, w, h, c, _plume)
 
 
+static func area(k: String) -> Color: return AREAS.get(k, AREAS.settings)
+
+
 static func set_motion(on: bool) -> void:
+	Kit.motion = on
 	var v := 1.0 if on else 0.0
 	fire(Vector2.ZERO, 1, 1).free(); plume(Vector2.ZERO, 1, 1).free()
 	_fire.set_shader_parameter("motion", v); _plume.set_shader_parameter("motion", v)

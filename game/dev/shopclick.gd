@@ -12,8 +12,8 @@ func tidy(what: String) -> void:
 	for c: ShopCard in all:
 		right = maxf(right, c.position.x + c.size.x); var in_ := c.size.x - ShopCard.PAD * 2.0
 		for o: ShopCard in all: if o != c and Rect2(o.position, o.size).intersects(Rect2(c.position, c.size)): clash += 1; print("DONE clash ", c.id, c.position, c.home, " ", o.id, o.position, o.home)
-		var a := c.line(); if ShopCard.wide(a) + (ShopCard.COIN if c.money else 0.0) + ShopCard.wide(c.gain, true) + 5.0 > in_: long += "%s: %s %s; " % [c.id, a, c.gain]
-		if ShopCard.wide(c.many) + ShopCard.wide(c.cost, true) + (0.0 if c.kind == "perks" else 17.0) + 24.0 > c.size.x - 12.0: long += "%s: %s %s; " % [c.id, c.many, c.cost]
+		var a := c.line(); if ShopCard.wide(a, c.face(a)[0], c.face(a)[1]) + (ShopCard.COIN if c.money else 0.0) + ShopCard.wide(c.gain, true) + 5.0 > in_: long += "%s: %s %s; " % [c.id, a, c.gain]
+		if ShopCard.wide(c.many) + ShopCard.wide(c.cost, true, 15) + (0.0 if c.kind == "perks" else 17.0) + 24.0 > c.size.x - 12.0: long += "%s: %s %s; " % [c.id, c.many, c.cost]
 		if ShopCard.wide(c.note) > in_ * (1.8 if c.state == ShopCard.LATER else 0.6) or (c.kind != "perks" and ShopCard.wide(c.title, true, 15) > in_) or (c.best and ShopCard.wide(c.badge, true) + ShopCard.wide(Shop.words.best, true) + 56.0 > c.size.x): long += c.id + "; "
 	ok(clash == 0, what + ": no card lies on another"); ok(long == "", what + ": every word fits " + long); ok(all.size() < shop().cols or (main.big and r.best < 1) or absf(right - Shop.SIDE - shop().room.x) < 1.5, "%s: the grid is as wide as the page (%s of %s)" % [what, right, shop().room.x])
 	ok((main.side if main.big else main.panels).get_global_rect().grow(1.0).encloses(Rect2(shop().global_position, shop().size)), what + ": the page fits"); ok(all.filter(func(c: ShopCard) -> bool: return c.best).size() <= 1, what + ": one best buy at the most")
@@ -36,7 +36,7 @@ func _ready() -> void:
 	await click(mid(card("s1"))); ok(r.lv[1] == 1 and card("s1").state == ShopCard.OPEN and not card("s1").thumb.locked and (main.big or card("s2").state == ShopCard.NEXT), "a business opens and the next one comes near"); ok("build" in main.sound.played, "with a sound of its own")
 	# more of it: the grid grows, but not under a quick mouse
 	r.bank = 1e6; await calm(); await calm(); await click(mid(card("s2"))); var there := card("s2").position; await wait(0.3); ok(card("s2").position == there and shop().cards.size() < 20, "nothing moves while you click"); await wait(1.6); ok(card("s4") != null and card("s2").get_instance_id() != 0, "then there is more"); ok(shop().many.visible, "and the choice of how many"); await tidy("a few businesses")
-	ok(card("guns").state == ShopCard.LATER, "raid gear waits for the gang"); g.met.append("grown"); main._people(); await yard([24, 14, 9, 3]); ok(shop().cards.size() == clicks.list().size() + 3 + shop().goods.businesses(shop().cols, main.big) and card("guns").state == ShopCard.OPEN, "a gang of three opens the raid training"); await tidy("the raid gear")
+	ok(card("guns") == null, "no training before the first raid"); g.met.append("grown"); main._people(); await yard([24, 14, 9, 3]); ok(shop().cards.size() == clicks.list().size() + 3 + shop().goods.businesses(shop().cols, main.big) and card("guns").state == ShopCard.OPEN, "a gang of three opens the raid training"); await tidy("the raid gear")
 	r.bank = raid.cost(0) * 1.01; await wait(0.3); var had := raid.have(0); await press("guns"); ok(raid.have(0) > had, "guns are bought here too: %s" % card("guns").now_); r.bank = 1e12; await wait(0.3); had = raid.have(0); await press("guns"); ok(raid.have(0) > had and card("guns").state == ShopCard.OPEN, "and there is always more of it")
 	# how many at a time
 	var chosen := {}; for b in shop().many.list: chosen[b.get_meta("id")] = b

@@ -11,7 +11,7 @@ func tidy(what: String, on: Panels) -> void:
 	await wait(0.4); ok(on_screen(on.get_global_rect()), "%s is on screen: %s" % [what, on.get_global_rect()])
 	for t: PageBits.Tiles in on.find_children("*", "", true, false).filter(func(c: Node) -> bool: return c is PageBits.Tiles):
 		for c in t.order:
-			ok(absf(c.size.y - t.tall) < 1.5, "%s: a card is as tall as the others: %s" % [what, c.size])
+			ok(absf(c.size.y - (t.tall if not t is GoalsPanel.Board else t.large if t.order.find(c) < GoalsPanel.FIRST else t.small)) < 1.5, "%s: a card is as tall as the others: %s" % [what, c.size])
 			for l: Label in c.find_children("*", "Label", true, false): if l.is_visible_in_tree() and l.text != "": ok(c.get_global_rect().grow(-3.0).encloses(l.get_global_rect()) and l.get_line_count() <= l.get_visible_line_count() and l.get_combined_minimum_size().x <= l.size.x + 0.5, "%s: \"%s\" fits its card" % [what, l.text])
 			if c is Button: ok(on.get_global_rect().encloses(c.get_global_rect()), what + ": the whole card is in view")
 func _ready() -> void:
@@ -20,6 +20,8 @@ func _ready() -> void:
 	g.made = true; g.me.name = "Wren"; g.met.append("grown"); g.feature("events").next = 1e9; g.rules.lv[0] = 12; g.rules.lv[1] = 6; g.rules.best = 1; g.rules.rate(); g.goal_step(); main._people(); main._icons()
 	# your class, from your face in the bar
 	var who := g.me.role as int; await click(mid(main.top.who)); await wait(0.3); ok(main.pop.visible and main.pop.kind == "class", "your face leads to the classes"); await tidy("the classes", main.pop); await press("Knight", main.pop); await wait(0.4); ok(g.me.role == 2 and who != 2 and not main.pop.visible, "one click changes it")
+	# the small movements stop when Animations is off
+	var c := Control.new(); main.add_child(c); main.world.set_motion(false); Kit.arrive(c); ok(not Kit.motion and c.modulate.a == 1.0 and not c.offset_transform_enabled, "without animations a page is simply there"); main.world.set_motion(true); Kit.arrive(c); ok(Kit.motion and c.modulate.a == 0.0, "with them it comes in"); await wait(0.25); ok(c.modulate.a == 1.0 and not c.offset_transform_enabled, "and stands still a moment later"); c.queue_free()
 	# settings
 	await click(mid(main.icons.settings)); await wait(0.4); await press("Off", main.panels); await wait(0.3); ok(not g.settings.mute and main.panels.kind == "settings" and main.panels.body.modulate.a == 1.0, "a setting changes without a blink"); await press("Game", main.panels); await wait(0.3); ok(find("+1 hour") != null, "the rest is there"); main.panels.part = "sound"
 	# the floating panels

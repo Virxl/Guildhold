@@ -14,7 +14,7 @@ const IRON := Color("3a3f52")
 # ---- pieces
 
 ## Everything after this is drawn from here, at this size. put() goes back.
-func put(x := 0.0, y := 0.0, z := 1.0) -> void: draw_set_transform(Vector2(x, y), 0.0, Vector2.ONE * z)
+func put(x := 0.0, y := 0.0, z := 1.0) -> void: turn_to(Vector2(x, y), 0.0, Vector2.ONE * z)
 func edge(x0: float, y0: float, x1: float, y1: float, w := 2.4) -> void: line(x0, y0, x1, y1, Color("c98a24"), w); line(x0, y0 - w * 0.22, x1, y1 - w * 0.22, Color("ffe48c"), w * 0.5)
 func knob(x: float, y: float, r: float) -> void: dot(x, y, r, Color("c98a24")); dot(x - r * 0.12, y - r * 0.15, r * 0.80, Color("ffd45e")); dot(x - r * 0.3, y - r * 0.35, r * 0.34, Color("fff6d0"))
 func spike(x: float, y: float, h: float) -> void: line(x, y, x, y - h, Color("d9a03a"), 1.8); knob(x, y - h * 0.45, h * 0.24); dot(x, y - h, 1.0, Color("fff0b0"))
@@ -59,7 +59,7 @@ func ledge(x: float, y: float, w: float, h: float, light: float) -> void:
 	var s := PALE; grad(x, y, w, h, s.lightened(light + 0.12), s.darkened(0.12)); box(x, y, w, 2.6, s.lightened(0.5)); box(x + w - 7, y + 2.6, 7, h - 2.6, Color(0.15, 0.20, 0.42, 0.24)); var a := x + 8.0
 	while a < x + w - 3: line(a, y + 3, a, y + h, s.darkened(0.30), 0.9); a += 9.4
 func leaves(x: float, y: float) -> void: dot(x - 5, y, 4, Color("4f9147")); dot(x, y - 1, 4.6, Color("66a94e")); dot(x + 5, y - 0.4, 3, Color("4f9147"))
-func stall(x: float, c: Color) -> void: box(x - 9, -22, 18, 22, NIGHT); head(x - 1, -9, c); box(x - 9, -11, 18, 11, Pal.WOOD_L); box(x - 9, -11, 18, 1.4, Pal.WOOD_L.lightened(0.3)); line(x - 9, 0, x + 9, -10, Pal.WOOD, 1.6); draw_rect(Rect2(x - 9.6, -22.6, 19.2, 22.6), BEAM, false, 1.6)
+func stall(x: float, c: Color) -> void: box(x - 9, -22, 18, 22, NIGHT); head(x - 1, -9, c); box(x - 9, -11, 18, 11, Pal.WOOD_L); box(x - 9, -11, 18, 1.4, Pal.WOOD_L.lightened(0.3)); line(x - 9, 0, x + 9, -10, Pal.WOOD, 1.6); frame_(x - 9.6, -22.6, 19.2, 22.6, BEAM, 1.6)
 ## The head of a horse over a half door.
 func head(x: float, y: float, c: Color) -> void:
 	poly([x - 6, y, x - 5, y - 8, x - 1, y - 11.6, x + 0.4, y - 13.4, x + 1.6, y - 11, x + 8, y - 5.6, x + 7.4, y - 3, x + 4.6, y - 2.6, x + 1.6, y - 4.6, x + 2, y], c); poly([x - 7.4, y, x - 6.4, y - 8, x - 1.6, y - 12.4, x - 0.6, y - 10.4, x - 3.6, y - 7, x - 4, y], c.darkened(0.5)); dot(x + 2, y - 8.4, 0.9, Color("1a1220")); dot(x + 6.6, y - 4.6, 0.6, Color("1a1220"))
@@ -97,15 +97,15 @@ func nest(x: float, y: float, w: float) -> void:
 func tier(r: float, y: float, foot: float, n: int, gap := -1) -> void:
 	var s := Color("e6cb9c"); var v := PackedVector2Array(); var col := PackedColorArray(); for i in 13: var u := i / 12.0; v.append(Vector2(-r + r * 2 * u, y + 8 * sin(u * PI))); col.append(s.lightened(0.28 - 0.1 * u).darkened(0.36 * u))
 	for i in 13: var u := 1.0 - i / 12.0; v.append(Vector2(-r + r * 2 * u, foot + 6 * sin(u * PI))); col.append(s.darkened(0.12 + 0.36 * u))
-	draw_polygon(v, col); var h := foot - y
+	shades(v, col); var h := foot - y
 	for i in n:
 		if i == gap: continue
 		var a := (i - (n - 1) * 0.5) * 3.08 / n; var x := sin(a) * (r - 2); var w := 60.0 / n * cos(a) + 1.0; var b := foot + 1.0 + 7.0 * cos(a) - h * 0.10; arch(x, b, w, h * 0.66, Color("5b4358")); line(x + w / 2 + 0.6, b - h * 0.5, x + w / 2 + 0.6, b, s.lightened(0.3), 0.9)
 	rim(r, y)
 func rim(r: float, y: float, c := Color("e6cb9c")) -> void:
 	var p := PackedVector2Array(); for i in 13: p.append(Vector2(-r - 1 + (r * 2 + 2) * i / 12.0, y + 0.6 + 8 * sin(i / 12.0 * PI)))
-	draw_polyline(p, c.lightened(0.42), 2.6, true); for i in p.size(): p[i].y += 2.0
-	draw_polyline(p, c.darkened(0.40), 1.0, true)
+	band_(p, c.lightened(0.42), 2.6, true); for i in p.size(): p[i].y += 2.0
+	band_(p, c.darkened(0.40), 1.0, true)
 
 
 # ---- level 1: the business as it starts
@@ -288,7 +288,7 @@ func before() -> void:
 			for x: float in [8, 32]: pillar(x, 0, 25)
 			box(4, -31, 38, 4.6, Color("f4eee2")); box(4, -31, 38, 1.2, Color.WHITE); edge(4, -26.4, 42, -26.4, 1.8); poly([4, -31, 23, -41, 42, -31], Color("e9e2d4")); poly([4, -31, 23, -41, 23, -38.6, 9, -31], Color.WHITE); coin(23, -34.0, 2.8)
 		5: edge(-33, -42.6, -14, -42.6, 2.6); edge(14, -42.6, 33, -42.6, 2.6)
-		6: edge(-12, -44.4, 16, -44.4, 2.4); put(5, -33, 1.0); draw_set_transform(Vector2(5, -33), 0.8, Vector2.ONE); sword(0, 11, 23); draw_set_transform(Vector2(5, -33), -0.8, Vector2.ONE); sword(0, 11, 23); put(); shield(5, -33, 1.1)
+		6: edge(-12, -44.4, 16, -44.4, 2.4); put(5, -33, 1.0); turn_to(Vector2(5, -33), 0.8, Vector2.ONE); sword(0, 11, 23); turn_to(Vector2(5, -33), -0.8, Vector2.ONE); sword(0, 11, 23); put(); shield(5, -33, 1.1)
 		8: edge(-33, -61.4, 33, -61.4, 2.6); lantern(-9.6, -9); lantern(9.6, -9); for x: float in [-28, 20]: box(x - 1, -6, 12, 3.4, Pal.WOOD); for i in 4: dot(x + 0.8 + i * 2.8, -7, 1.9, [Color("ff7a8c"), Color("ffd45e")][i % 2])
 		9:
 			for q: Array in [[-25, 56], [26, 56], [0, 70]]: spike(q[0], -q[1] + 1.6, 6.0)

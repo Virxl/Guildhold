@@ -1,7 +1,7 @@
 {
 	"about": "The collection log. one_in: how rare a find is, for one quest or one click on the chest. sure: a find that has not turned up after this many times one_in comes for certain. levels, hall_levels, guild_levels, wins: what the town and guild pages ask for. Rewards: title is shown under your name; income, quests, clicks, learn and price are percent, raid is points for each of the three raid strengths. All income together is +100%. milestones: share is the part of the whole log, from 0 to 1.",
 	"numbers": {"sure": 2, "boss_tier": 3, "levels": [[10, 20], [25, 12], [60, 5]], "hall_levels": [5, 8], "guild_levels": [5, 10, 15, 20, 25], "wins": [5, 10, 20, 30]},
-	"groups": [{"id": "bosses", "name": "Bosses"}, {"id": "gear", "name": "Gear"}, {"id": "other", "name": "Other"}],
+	"groups": [{"id": "bosses", "name": "Bosses"}, {"id": "gear", "name": "Equipment"}, {"id": "other", "name": "Other"}],
 	"finds": {
 		"quest": [
 			{"id": "horseshoe", "name": "Horseshoe", "one_in": 10},

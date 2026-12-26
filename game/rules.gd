@@ -21,7 +21,7 @@ const WAIT_WEIGHT: float = 30.0               # how much a wait counts against a
 const BULK_BANK_FRACTION: float = 0.05
 
 # Prestige. It asks for gold earned in all, ever. That never falls, so every rank comes once.
-const RANK_GOLD: Array[float] = [2.0e9, 5.0e14, 2.0e17, 6.0e19, 1.0e22, 1.0e24, 3.0e26, 1.0e29]
+const RANK_GOLD: Array[float] = [4.5e9, 5.0e14, 2.0e17, 6.0e19, 1.0e22, 1.0e24, 3.0e26, 1.0e29]
 const PRESTIGE_TIMES: float = 5.0            # each rank multiplies all income by this, for good
 const START_LEVEL: int = 1
 const OPEN_LEVEL: int = 10                   # the level of the businesses that are open from the start, see start_open
@@ -687,7 +687,7 @@ func from_dict(d: Variant) -> Rules:
 	if typeof(d) == TYPE_DICTIONARY:
 		data = d
 
-	_legacy = data.get("legacy_economy", data.has("lv")) == true
+	_legacy = is_same(data.get("legacy_economy", data.has("lv")), true)
 	bank = _read_number(data.get("bank", 0.0))
 	life = _read_number(data.get("life", 0.0))
 	insight = _read_number(data.get("insight", 0))

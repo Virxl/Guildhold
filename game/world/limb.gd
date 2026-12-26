@@ -27,7 +27,7 @@ static func _moved(v: PackedVector2Array, by: Vector2) -> PackedVector2Array: re
 
 
 func fill(v: PackedVector2Array, c: Color) -> void: if v.size() > 2 and not Geometry2D.triangulate_polygon(v).is_empty(): draw_colored_polygon(v, c)
-func rim(v: PackedVector2Array, c := INK, w := 1.1) -> void: var o := v.duplicate(); o.append(v[0]); draw_polyline(o, c, w, true)
+func rim(v: PackedVector2Array, c := INK, w := 1.45) -> void: var o := v.duplicate(); o.append(v[0]); draw_polyline(o, c, w, true)
 
 
 ## A solid thing: its colour, a dark side low on the right, a lit side high on the left, and an outline.
@@ -66,7 +66,7 @@ func ribbon(p: Array[Vector3], c: Color, belly := Color(0, 0, 0, 0), side := 1.0
 		one.append(at + nrm * r); two.append(at - nrm * r)
 		if i > 0: for k: int in [0, 2, 4]: var a0 := (i - 1) * 6 + k; var b0 := i * 6 + k; ix.append_array([a0, a0 + 1, b0, a0 + 1, b0 + 1, b0])
 	for e: int in [0, p.size() - 1]: if p[e].z > 1.0: draw_circle(Vector2(p[e].x, p[e].y), p[e].z, c)
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, col); draw_polyline(one, INK, 1.1, true); draw_polyline(two, INK, 1.1, true)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, col); draw_polyline(one, INK, 1.45, true); draw_polyline(two, INK, 1.45, true)
 
 
 ## A spike, horn, claw or tooth: from here to there, so wide at its root, bent a little.

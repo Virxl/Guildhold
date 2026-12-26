@@ -18,6 +18,7 @@ import sys
 import wave
 from pathlib import Path
 import numpy as np
+from measure_sounds import lufs
 
 SR = 44100
 TAU = 2 * np.pi
@@ -235,10 +236,10 @@ def centroid(y):
     )
 
 
-def save(name, x, level, cap, wet=0., loop=False, fade=.035):
+def save(name, x, level, cap, wet=0., loop=False, fade=.035, loud=None):
     """
-    Level is target RMS in dBFS.
-    Cap takes precedence over target RMS.
+    Level is target RMS in dBFS. With loud it is loudness in LUFS instead, which is what ears compare.
+    Cap takes precedence over both.
     """
     if wet:
         room(x, wet, loop)
@@ -253,6 +254,9 @@ def save(name, x, level, cap, wet=0., loop=False, fade=.035):
 
         # Remove DC while preserving zero-valued endpoints.
         x -= x.sum(axis=1, keepdims=True) / mask.sum() * mask
+
+    if loud is not None:
+        level = loud-lufs(x, SR)+db(rms(x))
 
     limit = -9 if loop or name.startswith("music") else -3
     assert cap <= limit
@@ -336,63 +340,69 @@ def effects():
 
     # A KNOCK ON THE TREASURE CHEST
     #
-    # The tool bites into an oak lid, the iron band answers, the wood gives a little.
-    # Each take changes the board, the band and the timing.
+    # Heard thousands of times, so it is soft: a knuckle on an oak lid, the lid gives a little and drops back.
+    # Eight takes, each with its own board, band and timing. The iron is only a hint, and nothing sits where ears tire.
+    # Every third one has a coin that moves inside.
 
     for j, (s, wood, iron, slip) in enumerate([
-        (.40, 204, 1310, .052),
-        (.36, 231, 1540, .038),
-        (.46, 178, 1120, .071),
-        (.42, 216, 1230, .060),
-        (.38, 192, 1430, .045)
+        (.38, 204, 1046, .052),
+        (.36, 226, 1174, .040),
+        (.42, 181, 932,  .066),
+        (.40, 214, 1108, .058),
+        (.37, 193, 988,  .046),
+        (.41, 236, 1244, .061),
+        (.39, 187, 1046, .049),
+        (.38, 220, 880,  .055)
     ], 1):
 
         x = blank(s)
 
-        # The knock: more board than bar.
-        put(x, 0, timber(wood), .92)
-        put(x, .003, timber(wood*.52, .3), .55)
+        put(x, 0, strike(.28, [
+            (wood, 1, .060), (1.61*wood, .42, .038), (2.76*wood, .17, .024), (4.1*wood, .05, .012)
+        ], .0032), .92)
+        put(x, 0, rub(.10, 260, 1500, .003, .04)*np.exp(-time(.10)/.014), .16)
+        put(x, .003, strike(.30, [(wood*.52, 1, .070), (wood*.84, .3, .040)], .005), .50)
 
-        # The iron band and the bar itself, both damped by the wood.
-        put(x, .002, strike(s-.01, [
-            (iron,      .20,  .070),
-            (iron*1.47, .13,  .052),
-            (iron*2.31, .07,  .031),
-            (iron*3.12, .032, .018)
-        ]))
+        put(x, .003, strike(s-.01, [
+            (iron,      .085, .060),
+            (iron*1.47, .040, .040)
+        ], .003))
 
-        # The bar slips along the grain, then the lid drops back.
-        put(x, slip, rub(
-            .11, 420, 2100, .02, .085
-        ), .10)
+        put(x, slip, rub(.11, 300, 1300, .03, .08), .06)
+        put(x, slip+.090, strike(.2, [(wood*1.5, 1, .040), (wood*2.5, .3, .020)], .003), .20)
 
-        put(x, slip+.095, timber(wood*1.62), .24)
+        if j % 3 == 0:
+            f = [1568, 1760][j//3-1]
+            put(x, slip+.050, strike(.24, [(f, .05, .050), (f*1.506, .025, .030)], .002), .9)
 
-        save(f'stone_{j}', x, -24, -8, .10)
+        save(f'stone_{j}', x, 0, -9, .10, loud=-25)
 
     # UPGRADE PURCHASE
     #
-    # A small metal piece coming to rest on a wooden surface.
+    # Two coins set down on a counter. The five takes are notes of one scale, so many purchases in a row make a small tune.
 
     for j, (wood, ring) in enumerate([
-        (231, 1175),
-        (194, 988),
-        (262, 1320)
+        (231, 1174.7),
+        (194, 987.8),
+        (247, 1318.5),
+        (208, 880.0),
+        (262, 1480.0)
     ], 1):
 
-        x = blank(.64)
-        put(x, 0, timber(wood))
+        x = blank(.72)
+        put(x, 0, timber(wood), .62)
 
-        put(x, .024+.006*j, strike(.55, [
-            (ring,       .31,  .115),
-            (ring*1.008, .16,  .092),
-            (ring*1.71,  .13,  .063),
-            (ring*2.46,  .061, .041)
-        ]), .91)
+        for at, f, a in [(.022+.004*j, ring, .80), (.088+.005*j, ring*[1.4983, 1.4983, 1.4983, 1.4983, 1.1892][j-1], .55)]:
+            put(x, at, strike(.58, [
+                (f,       .31,  .150),
+                (f*1.003, .20,  .125),
+                (f*2.005, .070, .070),
+                (f*2.76,  .022, .035)
+            ], .0025), a)
 
-        put(x, .084, timber(wood*1.4), .16)
+        put(x, .092, timber(wood*1.4), .14)
 
-        save(f'coin_{j}', x, -23, -7, .17)
+        save(f'coin_{j}', x, 0, -7, .20, fade=.10, loud=-23)
 
     # BUILD
     #
@@ -452,16 +462,16 @@ def effects():
     x = blank(.38)
 
     put(x, 0, rub(
-        .29, 320, 2300, .09, .19
+        .29, 260, 1500, .10, .18
     ), .6)
 
     put(x, .094, rub(
-        .22, 890, 3950, .06, .15
-    ), .32)
+        .22, 620, 2300, .07, .14
+    ), .24)
 
     put(x, .234, timber(185, .14), .55)
 
-    save('page', x, -29, -14)
+    save('page', x, 0, -13, loud=-27)
 
     # BUTTON
     #
@@ -472,7 +482,7 @@ def effects():
     put(x, 0, timber(398, .11))
     put(x, .012, timber(271, .10), .37)
 
-    save('tick', x, -30, -15, fade=.022)
+    save('tick', x, 0, -13, fade=.022, loud=-27)
 
     # ARRIVAL
     #
@@ -506,39 +516,16 @@ def effects():
 
     # GOAL
     #
-    # A small musical resolution, B-D-G.
+    # G major opens from the bottom and comes to rest on the G above. Two takes.
 
-    x = blank(2.95)
-
-    for at, note, a in [
-        (0,   'B3', .60),
-        (.38, 'D4', .46),
-        (.89, 'G4', .56)
-    ]:
-        put(x, at, pluck(note, 1.99), a)
-
-    save('goal', x, -24, -8, .32, fade=.31)
-
-    # A SMALL FLAME
-
-    x = blank(.75)
-
-    put(x, 0, rub(
-        .72, 1500, 5200, .035, .52
-    ) * (.82+.18*np.sin(TAU*23*time(.72))), .62)
-
-    put(x, .01, rub(
-        .60, 420, 1500, .05, .46
-    ), .30)
-
-    for _ in range(13):
-        put(
-            x, rng.uniform(.02, .52),
-            rub(.012, 1400, 6200, .001, .011),
-            rng.uniform(.25, .8)
-        )
-
-    save('flame', x, -31, -12, .10, fade=.12)
+    for j, notes in enumerate([
+        [(0, 'G3', .50), (.13, 'B3', .44), (.26, 'D4', .46), (.52, 'G4', .62), (.52, 'B4', .30)],
+        [(0, 'G3', .50), (.13, 'D4', .44), (.26, 'B4', .46), (.39, 'A4', .40), (.65, 'G4', .62), (.65, 'D4', .30)]
+    ], 1):
+        x = blank(2.9)
+        for at, note, a in notes:
+            put(x, at, pluck(note, 2.1), a)
+        save(f'goal_{j}', x, 0, -8, .34, fade=.35, loud=-21.5)
 
     # SOMETHING LARGE FALLS
     #
@@ -653,32 +640,32 @@ def fights():
 
     # SWORD
     #
-    # The blade cuts the air, meets a shield or a hide, and rings briefly. Three takes.
+    # The blade cuts the air, meets a shield or a hide, and rings briefly. Four takes.
 
     for j, (ring, thud, a) in enumerate([
-        (1480, 148, .17), (1720, 131, .13), (1310, 162, .20)
+        (1480, 148, .17), (1720, 131, .13), (1310, 162, .20), (1175, 140, .18)
     ], 1):
         x = blank(.62)
         put(x, 0, sweep(.17, 700, 2600), .30)
         put(x, .115, timber(thud, .3), .80)
         put(x, .117, strike(.48, [
-            (ring, a, .12), (ring*1.007, a*.7, .10), (ring*2.31, a*.5, .07), (ring*3.7, a*.25, .035)
-        ], .002), 1)
-        save(f'strike_{j}', x, -24, -8, .16, fade=.10)
+            (ring, a, .12), (ring*1.007, a*.7, .10), (ring*2.31, a*.26, .055), (ring*3.7, a*.08, .025)
+        ], .003), 1)
+        save(f'strike_{j}', x, 0, -7, .16, fade=.10, loud=-22)
 
     # BOW
     #
     # The string snaps forward, the arrow leaves, and lands a moment later.
 
-    for j, (f, at) in enumerate([(152, .25), (171, .22)], 1):
+    for j, (f, at) in enumerate([(152, .25), (171, .22), (161, .24)], 1):
         x = blank(.56)
         t = time(.24)
         put(x, 0, np.sin(TAU*(f*t + 9*np.exp(-t/.02)*t)) * np.exp(-t/.055) * edge(t, .002, .08), .70)
         put(x, 0, np.sin(TAU*f*2.02*t) * np.exp(-t/.03) * edge(t, .002, .08), .30)
-        put(x, .012, sweep(.20, 2600, 1100), .15)
+        put(x, .012, sweep(.20, 2000, 900), .13)
         put(x, at, timber(236, .2), .42)
         put(x, at, timber(118, .25), .40)
-        save(f'arrow_{j}', x, -25, -9, .14, fade=.08)
+        save(f'arrow_{j}', x, 0, -8, .14, fade=.08, loud=-22.5)
 
     # SPELL
     #
@@ -693,7 +680,7 @@ def fights():
         put(x, .30, rub(.75, 160, 900, .03, .68), .24)
         t = time(.6)
         put(x, .29, np.sin(TAU*(72*t + 6*(1-np.exp(-t/.08)))) * np.exp(-t/.16) * edge(t, .02, .25), .75)
-        save(f'spell_{j}', x, -25, -9, .32, fade=.3)
+        save(f'spell_{j}', x, 0, -9, .32, fade=.3, loud=-22)
 
     # ROAR
     #
@@ -717,7 +704,7 @@ def fights():
         breath = air(s, 260, 1500)
         x = blank(s+.35)
         put(x, 0, (y*rough + .55*breath*open_) * edge(t, .20, .75), 1)
-        save(f'roar_{j}', x, -23, -8, .34, fade=.4)
+        save(f'roar_{j}', x, 0, -8, .34, fade=.4, loud=-20)
 
     # A WIN
     #
@@ -732,7 +719,13 @@ def fights():
     put(x, .68, drum(74, .9), .55)
     for i, note in enumerate(['D5', 'F#5', 'A5']):
         put(x, .74+.07*i, pluck(note, 1.8), .22)
-    save('win', x, -24, -8, .40, fade=.5)
+    # and the others clap
+    for _ in range(9):
+        at, every, f = .55+rng.uniform(0, .25), rng.uniform(.17, .23), rng.uniform(700, 1100)
+        while at < 2.35:
+            put(x, at, rub(.06, f*.7, f*1.6, .002, .05)*np.exp(-time(.06)/.012), .085*rng.uniform(.6, 1)*(1-.3*at))
+            at += every*rng.uniform(.93, 1.07)
+    save('win', x, 0, -8, .40, fade=.5, loud=-21)
 
     # A LEVEL OF THE GUILD HALL
     #
@@ -746,7 +739,7 @@ def fights():
         put(x, .44+.15*i, pluck(note, 1.7), .52)
     for note in ['G3', 'D4']:
         put(x, .74, horn(note, 1.35), .26)
-    save('level', x, -24, -8, .32, fade=.45)
+    save('level', x, 0, -8, .32, fade=.45, loud=-20.5)
 
     # A NEW RANK
     #
@@ -763,7 +756,7 @@ def fights():
         put(x, at, drum(66, .9), a)
     for i, note in enumerate(['D5', 'A5', 'D6', 'F#6']):
         put(x, 2.20+.09*i, pluck(note, 2.3), .24)
-    save('rank', x, -23, -7, .46, fade=1.1)
+    save('rank', x, 0, -7, .46, fade=1.1, loud=-20)
 
 
 # ------------------------------------------------------------
@@ -1038,12 +1031,13 @@ def table():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         raise SystemExit("Usage: python make_sounds.py OUTPUT_FOLDER")
 
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
 
     effects()
-    beds()
+    if '--short' not in sys.argv:
+        beds()
     table()

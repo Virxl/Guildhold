@@ -10,7 +10,9 @@ func clean() -> void: for f in [P, P + ".bak"]: if FileAccess.file_exists(f): Di
 func fresh() -> Game: clean(); var g := Game.new(content); g.path = P; g.start(); return g
 func load_() -> Game: var g := Game.new(content); g.path = P; g.start(); return g
 func of(g: Game) -> Improve: return g.feature("improve") as Improve
-func yard(g: Game, lv: Array) -> void: for k in lv.size(): g.rules.lv[k] = lv[k]
+func yard(g: Game, lv: Array) -> void:
+	for k in lv.size(): g.rules.lv[k] = lv[k]
+	g.yard_high = maxi(g.yard_high, lv.size() - 1)
 func edit(change: Callable) -> Game:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(P)); change.call(d); var f := FileAccess.open(P, FileAccess.WRITE); f.store_string(JSON.stringify(d)); f.close(); return load_()
 func near(a: float, b: float) -> bool: return absf(a / b - 1.0) < 1e-6
@@ -64,4 +66,32 @@ func _init() -> void:
 			while t < a + gap: t = minf(t + slice, a + gap); g.advance(t)
 			ends.append(g.rules.life - had); var with_ := g.rules.counted_away_hours(gap / 3600.0) * 3600.0; ok(near(ends[-1], rate * (with_ + maxf(0.0, with_ - 300.0) * Improve.amount(0, 1, 1))), "%d s away earns what it says" % int(gap))
 		ok(near(ends[0], ends[1]) and near(ends[0], ends[2]), "however the time is sliced: %s" % [ends])
-	clean(); print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+	_mastery(); clean(); print("RESULT %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+
+## Mastery: from the fifth prestige on, one business at a time, by itself, for good.
+func _mastery() -> void:
+	_mastery_later()
+	var g := fresh(); var f := of(g); var m: Dictionary = Improve.mastery; var one := float(m.minutes[0]); ok(not f.mastery_open() and not f.teach(0) and f.rate_factor(3) == 1.0, "nothing before the fifth prestige"); f.learn(1e6); ok(f.stars() == 0 and f.training == Improve.NONE, "and nothing is gained")
+	yard(g, [5, 5, 5, 5]); g.rules.rate(); g.rules.rank = int(m.rank); g.boosts(); g.touch(); g.advance(g.last_seen + 60.0); ok(f.mastery_open() and f.training == 3 and not f.can_learn(4), "it begins with the furthest business there is: %d" % f.training)
+	g.skip += one * 60.0 + 120.0; g.advance(g.now()); ok(f.star(3) == 1 and f.news and f.mark("goals"), "a level after its time, also while you are away"); ok(f.rate_factor(3) == 1.0, "it does not count for the time that is gone"); g.touch(); g.advance(g.last_seen + 1.0); var had_ := g.rules._boost[3]; ok(near(f.rate_factor(3), 1.0 + m.gain / 100.0) and near(g.rules.station_rate(3), g.rules._multiplier * g.rules._unit[3] * Rules.strength(g.rules.lv[3]) * had_), "and from now on it does")
+	var left := f.star_left(3); g.rules.charges = 2.0; g.take_shifts(); ok(near(left - f.star_left(3), 2.0 * m.quest), "quests make it faster"); ok(f.details(3).contains("Mastery 1"), "the tip of the business says so")
+	ok(f.teach(1) and f.training == 1 and not f.teach(1) and not f.teach(7) and near(f.points[3], one + (f.points[3] - one)), "another one can be chosen"); var had := f.points[3]; f.learn(Improve.most() + 100.0); ok(f.star(1) == Improve.top() and f.star_share(1) == 1.0 and f.star_left(1) == 0.0 and f.training == 3 and near(f.points[3], had + 100.0), "when it is finished the next one follows, and no time is lost")
+	f.learn(1e9); ok(f.finished() == 4 and f.training == Improve.NONE, "until all of them are finished"); f._star(); ok(near(f.rate_factor(0), (1.0 + Improve.top() * m.gain / 100.0) * (1.0 + 4.0 * m.all / 100.0)), "a finished one helps them all")
+	g.rules.life = 1e30; g.yard_high = 3; g.boosts(); ok(g.prestige() and f.stars() == 4 * Improve.top(), "it stays after a prestige"); g.save(); var h := load_(); ok(of(h).stars() == f.stars() and near(h.rules.rate(), g.rules.rate()), "and is saved")
+	h = edit(func(d: Dictionary) -> void: d.play.improve.erase("mastery"); d.play.improve.erase("training")); ok(of(h).stars() == 0 and h.rules.rate() > 0.0, "a save from before begins with none"); for junk: Variant in ["x", [-5, "a", 1e99, null], {}, 3]: g.save(); h = edit(func(d: Dictionary) -> void: d.play.improve.mastery = junk; d.play.improve.training = 99); ok(of(h).stars() <= Improve.top() and is_finite(h.rules.rate()) and h.rules.rate() > 0.0, "damaged: %s" % [junk]); h.advance(h.now() + 100.0)
+	# time away: the levels come, but count only once you are back, so that it pays the same however it is sliced. (From rank 1 on the game also buys by itself, so the gold is not compared here.)
+	for gap: float in [one * 60.0 + 7200.0, 6.0 * 86400.0]:
+		var ends := []; var still := true
+		for slice: float in [gap, 7777.0, 301.0]:
+			g = fresh(); f = of(g); yard(g, [9, 9]); g.rules.rate(); g.rules.rank = 5; g.boosts(); var a := g.last_seen; var t := a
+			while t < a + gap: t = minf(t + slice, a + gap); g.advance(t); still = still and f.rate_factor(0) == 1.0 and f.rate_factor(1) == 1.0
+			ends.append(snappedf(f.points[0] + f.points[1], 0.01))
+		ok(still and ends[0] == ends[1] and ends[0] == ends[2] and ends[0] == snappedf(gap / 60.0, 0.01), "time away counts the same however it is sliced: %s" % [ends])
+
+
+## A level reached while away begins to count when you are here again, whether the game stayed open or was closed in between.
+func _mastery_later() -> void:
+	var g := fresh(); var f := of(g); yard(g, [5, 5, 5, 5]); g.rules.rank = int(Improve.mastery.rank); g.boosts(); g.touch(); var before := f.rate_factor(3); f.teach(3); f.passed(float(Improve.mastery.minutes[0]) * 60.0 + 1.0, false)
+	ok(f.star(3) == 1 and f.rate_factor(3) == before, "reached, and does not count yet"); var d: Dictionary = JSON.parse_string(JSON.stringify(f.to_dict())); f.from_dict(d); ok(f.rate_factor(3) == before, "nor after loading"); f.passed(1.0, true); ok(near(f.rate_factor(3), before * (1.0 + Improve.mastery.gain / 100.0)), "it counts from now on")
+	d.stars = [1e9, "x", -4, 5]; f.from_dict(d); ok(f.on[3] == 1 and f.on[0] == 0, "never more than was reached"); d.erase("stars"); f.from_dict(d); ok(f.on[3] == 1, "without the list all of it counts")

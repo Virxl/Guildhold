@@ -11,7 +11,7 @@ func _ready() -> void:
 	(load("res://main.gd") as GDScript).set("inside", true); main = load("res://main.tscn").instantiate(); add_child(main); await wait(1.0); var g: Game = main.game; g.made = true; g.me.name = "Wren" if many < 2 else "Wren of the Long Meadow"; g.me.role = 1; g.met.append("grown"); for k in 9: g.rules.lv[k] = 60 - k * 5
 	g.rules.best = 8; g.rules.life = 3e9; g.rules.bank = 4e7; g.clicks = 900; g.shifts_worked = 30; for q: Dictionary in g.first.goals: g.met.append(q.id)
 	g.feature("events").next = 1e9; g.boosts(); main._people(); var gl: Guild = g.feature("guild"); var own := gl.link.me; main._toggle("company"); if "offline" in only: await snap("offline")
-	if "find" in only: gl.link = load("res://dev/shot_guild_link.gd").new(); gl.link.me = own; page().turn("create"); page().turn("find"); await snap("find"); gl.link = LocalGuild.new(); gl.link.me = own
+	if "find" in only: gl.link = load("res://dev/shot_guild_link.gd").new(); gl.link.me = own; page().turn("create"); gl.muted.x9 = "Loud Larry"; gl.waiting.append({what = "chest", n = 0, minutes = 30.0, at = 1.0}); page().turn("find"); await snap("find"); gl.muted.clear(); gl.waiting.clear(); gl.link = LocalGuild.new(); gl.link.me = own
 	if "create" in only: page().turn("create"); await snap("create")
 	main.panels.wants.emit("found", ["Iron Wolves" if many < 2 else "Order of the Silver Oak", 5, 1]); if "first" in only: await snap("first")
 	var s := gl.state(); s.renown = 150; var names := ["Rowan", "Clara", "Maximilian of Hohenbergen", "Hanna", "Luis", "Cora"]
@@ -37,6 +37,7 @@ func _ready() -> void:
 	g.rules.bank = (g.feature("hall") as Hall).price(0) * 1.3; gl.log_seen = s.level(); s.version += 1; gl.settle(); gl._look(false)
 	main._go("yard"); await wait(0.3); main._go("company"); await wait(0.3)
 	for k: String in ["clan", "hall", "chat", "shop"]: if k in only: page().turn(k); await snap(k)
+	if "options" in only: page().turn("chat"); await wait(0.5); var r: GuildChat.Row = (page().body as GuildChat).rows.values().filter(func(x: GuildChat.Row) -> bool: return x.does != null and x.who == "p2")[0]; r._more(); await snap("options"); r._below(GuildReport.new(page(), "line", "1")); await snap("report"); s.quiet[own] = now + 60000.0; s.version += 1; await snap("muted"); s.quiet.clear(); s.version += 1
 	if "up" in only: page().turn("hall"); g.rules.bank = 9e15; s.given[0] = {own: s.need(0) - 1}; s.renown = GuildState.renown_for(s.level() + 1) - 3; s.version += 1; await wait(0.5); (page().body as GuildHall).donate(0); await snap("up", 0.6)
 	if "members" in only: if many > 1: s.act("q1", "ask", {name = "Beatrice", role = 2, look = {}}, now); s.entry = "ask"
 	if "members" in only: page().turn("members"); await snap("members")

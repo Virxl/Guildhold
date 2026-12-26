@@ -123,7 +123,7 @@ func now_(e: Dictionary) -> int:
 
 
 ## It begins with the goals, once the first steps are done.
-func open() -> bool: return (game.feature("goals") as Goals).open()
+func open() -> bool: return game.road.size() > 0 or game.rules.begun_again() or (game.feature("guild") as Guild).has()
 func passed(seconds: float, _here: bool) -> void:
 	var from := _clicks; _clicks = game.clicks; if not open(): return
 	if from >= 0 and _clicks > from: _roll("chest", mini(ROLLS, _clicks - from))
@@ -132,6 +132,10 @@ func passed(seconds: float, _here: bool) -> void:
 func shifts(n: int) -> void: if open(): _roll("quest", mini(ROLLS, n))
 func raided(_e: Dictionary) -> void: look()
 func bought(_k: int, _n: int) -> void: if open(): look()
+## The levels are about to go: what they have reached is kept, also while the log is not open yet. Then without a word, as it opens a moment later.
+func before_prestige() -> void:
+	if not open(): _quiet = true
+	look()
 
 
 # ---- rare finds: each has its own chance every time, and comes for certain when it has stayed away too long

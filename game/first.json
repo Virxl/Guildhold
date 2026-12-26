@@ -2,6 +2,7 @@
 	"title": {
 		"choose": "Choose a character",
 		"none": "Create a character to start",
+		"broken": "A saved character could not be read. Its file is still in the save folder.",
 		"new": "New character",
 		"create": "Create",
 		"play": "Play",
@@ -44,7 +45,7 @@
 				"name": "Knight",
 				"emblem": "shield",
 				"raid": "+10% Defense on raids",
-				"daily": "Quests are ready 25% sooner"
+				"daily": "Quests recharge 25% faster"
 			}
 		]
 	},
@@ -78,9 +79,8 @@
 	},
 	"opening": [
 		"Ten years ago the town's guild fought the Black Dragon and lost. After that it broke up.",
-		"Now there are monsters on the roads again.",
-		"Rebuild the town, {name}. You have a lockpick and an old chest.",
-		"Then join a clan. A raid boss is too strong for one person, and the Goblin Chief at Millbrook is first."
+		"Now there are monsters on the roads again, and somebody has to fight them.",
+		"Rebuild the town first, {name}. You have a lockpick and an old chest."
 	],
 	"goals": [
 		{
@@ -111,22 +111,42 @@
 		{
 			"id": "shift",
 			"title": "Do a quest",
-			"help": "It pays 3 minutes of income at once."
+			"help": "Click the Quest button. It pays 3 minutes of income at once."
+		},
+		{
+			"id": "bakery",
+			"title": "Open a bakery",
+			"help": "Click the Bakery card in Upgrades."
+		},
+		{
+			"id": "many",
+			"title": "Buy 25 upgrades",
+			"help": ""
+		},
+		{
+			"id": "collect",
+			"title": "Collect your first reward",
+			"help": "You finished a goal. Click the gold button below the town."
 		},
 		{
 			"id": "guild",
-			"title": "Join a clan",
-			"help": "Click here. You can find a clan or create your own."
+			"title": "Join or create a clan",
+			"help": "You can create your own, even alone."
 		},
 		{
 			"id": "raid",
-			"title": "Start this week's raid",
+			"title": "Start your first raid",
 			"help": "Click here and pick the {boss}."
 		},
 		{
 			"id": "supply",
 			"title": "Gather supplies",
-			"help": "Use the button over the boss until all three are full."
+			"help": "Click Bring over the boss until all three are full."
+		},
+		{
+			"id": "train",
+			"title": "Train for the fight",
+			"help": ""
 		},
 		{
 			"id": "fight",
@@ -134,11 +154,21 @@
 			"help": "Click Attack over the boss until its health is gone."
 		},
 		{
-			"id": "bakery",
-			"title": "Open a bakery",
-			"help": "Click the Bakery card in Upgrades."
+			"id": "gear",
+			"title": "Craft your first equipment",
+			"help": "Click here and craft one item. It makes you stronger on raids."
+		},
+		{
+			"id": "next",
+			"title": "Start the next raid",
+			"help": "Click here and pick the {boss}. A raid can take a few days."
 		}
 	],
+	"prestige": {
+		"id": "prestige",
+		"title": "Reach your first rank",
+		"help": "Click here. You start the town again and earn %s times as much."
+	},
 	"cards": [
 		"Your town opens the chests it finds. Earns gold by itself.",
 		"Grows wheat and vegetables, and sells them in town.",

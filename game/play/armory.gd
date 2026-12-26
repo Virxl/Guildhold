@@ -185,9 +185,16 @@ func shifts(n: int) -> void:
 func raided(e: Dictionary) -> void:
 	var n := posmod(int(e.n), bosses()); var dice := RandomNumberGenerator.new(); dice.seed = hash("gear %d %d" % [int(e.get("roll", 0)), n]); if not e.get("drops") is Array: e.drops = []
 	var m := "boss%d" % n; wins[n] = mini(MOST, wins[n] + 1); var many := int(mats[m].first) if wins[n] == 1 else ceili(int(mats[m].first) * dice.randf_range(float(num.drop_least), float(num.drop_most))); _add(m, many); e.drops.append({id = m, n = many})
+	var old := behind(n); if old >= 0: many = ceili(int(mats["boss%d" % old].first) * float(num.old_share)); _add("boss%d" % old, many); e.drops.append({id = "boss%d" % old, n = many})
 	var left := drops_of(n).filter(func(x: Dictionary) -> bool: return not own.has(x.id)); if left.is_empty(): return
 	var rule: Dictionary = data.tiers[int(left[0].tier) - 1].drop; dry[n] += 1
 	if dice.randf() < float(rule.chance) or dry[n] >= int(rule.sure): dry[n] = 0; var x: String = left[dice.randi() % left.size()].id; _gain(x); e.drops.append({id = x, n = 1})
+## The weakest other boss you have beaten whose material you still need for something. Every win brings some of it too, so that nobody has to give up a week to go back.
+func behind(n: int) -> int:
+	for b in bosses(): if b != n and wins[b] > 0 and lacks(b) > 0: return b
+	return -1
+## How much more of the material of boss b everything you do not have yet asks for.
+func lacks(b: int) -> int: var m := "boss%d" % b; return maxi(0, all.reduce(func(a: int, x: Dictionary) -> int: return a + (int(x.needs[m]) if x.needs.has(m) and not own.has(x.id) else 0), 0) - count(m))
 ## How near the certain drop is: {now, of, chance}.
 func sure(n: int) -> Dictionary: var l := drops_of(n); var r: Dictionary = data.tiers[int(l[0].tier) - 1].drop if not l.is_empty() else {chance = 0.0, sure = 1}; return {now = dry[n], of = int(r.sure), chance = float(r.chance)}
 

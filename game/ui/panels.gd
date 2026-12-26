@@ -35,7 +35,7 @@ func open(k: String, arg: Variant = null) -> void:
 	_leave(); var again := visible and kind == k; kind = k; shop = null; live.clear(); var whole := fixed != Vector2.ZERO
 	for c in get_children(): remove_child(c); c.queue_free()
 	body = Kit.col(12)
-	if whole: add_theme_stylebox_override("panel", Backing.new()); add_child(Kit.pad(body, 18 if slim else 24, 12 if slim else 16, 18 if slim else 24, 0)); custom_minimum_size = Vector2.ZERO; clip_contents = true; page = fixed - (Vector2(36, 12) if slim else Vector2(48, 16))
+	if whole: add_theme_stylebox_override("panel", Backing.new(Pal.area(k))); add_child(Kit.pad(body, 18 if slim else 24, 12 if slim else 16, 18 if slim else 24, 0)); custom_minimum_size = Vector2.ZERO; clip_contents = true; page = fixed - (Vector2(36, 12) if slim else Vector2(48, 16))
 	else: add_child(Kit.pad(body, 24, 18, 24, 22)); add_child(Kit.Trim.new()); custom_minimum_size = Vector2(page.x + 48.0 if k in PAGES else 456.0, 0)
 	match k:
 		"yard": shop = Shop.new(); body.add_child(shop); shop.setup(game, self)
@@ -51,7 +51,7 @@ func open(k: String, arg: Variant = null) -> void:
 	visible = true; _keep_on_screen(body); if whole: custom_minimum_size = fixed; size = fixed        # whatever is in it, a page is as large as its place
 	else: reset_size()
 	if again: return        # the same page, built anew because something in it has changed: no blinking
-	body.modulate.a = 0; body.create_tween().tween_property(body, "modulate:a", 1.0, 0.14)
+	Kit.motion = game.settings.motion; Kit.arrive(body, 0.0, 8.0)
 
 
 ## Lists stay where you scrolled them to, page by page.
@@ -186,19 +186,24 @@ func _set_game(a: Control, b: Control, w: Dictionary) -> void:
 	var v := _group(a, w.playing); var h := Kit.row(10); v.add_child(h); if not game.settings.strip: h.add_child(_do_it("Change character", "leave", null))
 	var cl := Kit.button(Hud.words.class_page.change, "soft", 14); cl.custom_minimum_size.y = 38; cl.pressed.connect(open.bind("class")); h.add_child(cl); h.add_child(_do_it("Quit", "quit", null))
 	v = _group(a, w.saves); v.add_child(Kit.wrap(w.saves_line, 14, Pal.MUTED)); h = Kit.row(10); v.add_child(h); h.add_child(_do_it(w.folder, "folder", null))
+	v = _group(a, w.feedback_name); v.add_child(Kit.wrap(w.feedback_line, 14, Pal.MUTED)); h = Kit.row(10); v.add_child(h); var say := Kit.button(w.feedback, "soft", 14); say.custom_minimum_size.y = 38; say.pressed.connect(func() -> void: OS.shell_open(feedback_url())); h.add_child(say)
 	v = _group(b, w.reset); v.add_child(Kit.wrap(w.reset_line, 14, Pal.MUTED)); h = Kit.row(10); v.add_child(h); h.add_child(_do_it(w.reset_go, "defaults", null))
 	v = _group(b, w.about); h = Kit.row(10); v.add_child(h); var l := Kit.text(w.version % ProjectSettings.get_setting("application/config/version"), 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); h.add_child(Kit.push()); var c := Kit.button(w.credits, "soft", 14); c.custom_minimum_size.y = 38; c.pressed.connect(open.bind("credits")); h.add_child(c)
 	var link := (game.feature("guild") as Guild).link
 	if link is OnlineGuild and OnlineGuild.address != "":
 		var on := Kit.text("", 15); v.add_child(on); var put := func() -> void: GuildBits.say(on, w.linked if link.online() else str(GuildState.data.why.get((link as OnlineGuild).why, w.unlinked))); on.add_theme_color_override("font_color", Pal.GOOD if link.online() else GuildBits.BAD)
 		put.call(); live.append(put)
-	_yes(v, Hud.words.update.auto, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var tell := func() -> void: GuildBits.say(up, _update_line())
-	tell.call(); live.append(tell)
+	if not Updater.steam:        # Steam keeps its own copy up to date
+		_yes(v, Hud.words.update.auto, "updates"); var up := Kit.text("", 14, Pal.MUTED); v.add_child(up); var tell := func() -> void: GuildBits.say(up, _update_line())
+		tell.call(); live.append(tell)
 	if not OS.is_debug_build(): return
 	var grid := GridContainer.new(); grid.columns = 2; _group(b, w.tools).add_child(grid)
 	for q: Array in [["+1 hour", "skip", 3600.0], ["+8 hours", "skip", 28800.0], ["+1 day", "skip", 86400.0], ["Raid: next step", "ready", null]]: var o := _do_it(q[0], q[1], q[2]); o.size_flags_horizontal = SIZE_EXPAND_FILL; grid.add_child(o)
 
 
+## The page where anybody can write to us. It says which version and which system, and nothing about the player.
+static func feedback_url() -> String:
+	var body: String = Hud.words.settings.feedback_body % [ProjectSettings.get_setting("application/config/version"), OS.get_name()]; return "https://github.com/Virxl/Guildhold/issues/new?title=%s&body=%s" % [str(Hud.words.settings.feedback_title).uri_encode(), body.uri_encode()]
 func _side(row: Control) -> VBoxContainer: var v := Kit.col(14); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.custom_minimum_size.x = 380; row.add_child(v); return v
 func _update_line() -> String:
 	var u: Dictionary = Hud.words.update; var o := Updater.one; if not game.settings.updates: return u.off
@@ -233,8 +238,13 @@ func _pick(box: Control, name_: String, opts: Array, now_: int, key: String, val
 	var h := Kit.row(4); var l := Kit.text(name_, 15); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); h.add_child(Kit.push()); h.add_child(PageBits.Choice.new(opts, now_, func(i: int) -> void: wants.emit("set", [key, values[i]]))); box.add_child(h)
 
 
-## Behind a page: deep navy from edge to edge, a thin gold line on top and a little light below it.
+## Behind a page: deep navy from edge to edge, a thin gold line on top, and below it a little light in the colour of the page.
 class Backing extends StyleBox:
+	const LIGHT := 132.0
+	var c := Pal.AREAS.settings as Color
+	func _init(of := Pal.AREAS.settings as Color) -> void: c = of
 	func _draw(ci: RID, r: Rect2) -> void:
-		Kit.flat(Color(0, 0, 0, 0.35), 9).draw(ci, r.grow(6)); Kit.flat(Pal.PAGE, 5, Color(Pal.GOLD, 0.8)).draw(ci, r); var a := Color(0.34, 0.45, 0.82, 0.16); var b := Color(a, 0.0); var x := r.position; var e := r.end.x
-		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([x + Vector2(0, 1), Vector2(e, x.y + 1), Vector2(e, x.y + 90), x + Vector2(0, 90)]), PackedColorArray([a, a, b, b]))
+		Kit.flat(Color(0, 0, 0, 0.35), 9).draw(ci, r.grow(6)); Kit.flat(Pal.PAGE, 5).draw(ci, r); var a := Color(Color("4a63b8").lerp(c, 0.55), 0.20); var b := Color(a, 0.0); var x := r.position + Vector2(1, 1); var e := r.end.x - 1.0
+		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([x, Vector2(e, x.y), Vector2(e, x.y + LIGHT), x + Vector2(0, LIGHT)]), PackedColorArray([a, a, b, b]))
+		RenderingServer.canvas_item_add_texture_rect_region(ci, Rect2(x - Vector2(r.size.x * 0.10, 0), Vector2(r.size.x * 0.60, LIGHT)).intersection(r), Pal.glow_tex().get_rid(), Rect2(22, 64, 106, 64), Color(c, 0.15))        # the lower half of a soft light
+		var line := Kit.flat(Color(0, 0, 0, 0), 5, Color(Pal.GOLD, 0.8)); line.draw_center = false; line.draw(ci, r)

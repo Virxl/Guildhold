@@ -27,7 +27,7 @@ func businesses(cols: int, slim := false) -> int:
 ## Beside the town the businesses come first.
 func list(cols: int, slim := false) -> Array:
 	var out := [["clicks", clicks.list()]]; var b: Array[String] = []; for k in mini(Rules.STATIONS, businesses(cols, slim)): b.append("s%d" % k)
-	if raid.open() or r.best >= 2: out.insert(0 if slim else 1, ["gear", RaidBits.ICONS])
+	if game.training_open(): out.insert(0 if slim else 1, ["gear", RaidBits.ICONS])
 	out.insert(0 if slim else out.size(), ["business", b])
 	if r.begun_again(): out.append(["perks", perks.data.perks.map(func(p: Dictionary) -> String: return p.id)])
 	return out
@@ -81,7 +81,7 @@ func count(kind: String, id: String, guess := 1) -> int:
 			var b := RaidBits.ICONS.find(id); if mode == "one": return pack
 			if mode == "ten": return 10 * pack
 			if mode == "next": return raid.buy_count(b)
-			return pack * most(60 / pack, func(x: int) -> bool: return raid.can_train(b, x * pack), guess / pack)
+			return pack * most(maxi(1, mini(Raid.MOST - raid.lv[b], 3000) / pack), func(x: int) -> bool: return raid.can_train(b, x * pack), guess / pack)
 	return 1
 
 

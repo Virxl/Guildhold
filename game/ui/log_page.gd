@@ -149,7 +149,8 @@ class Tile extends Control:
 		while s.length() > 3 and f.get_string_size(s + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > z: s = s.left(-1)
 		s = s.strip_edges() + "…"; draw_string(f, Vector2((size.x - f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) / 2.0, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size); draw_style_box(Kit.flat(Color("2a3862") if has else Color("131b32"), 7, Pal.GOLD if over else Pal.GOLD_D if has else Color(Pal.LINE, 0.6)), r)
+		var r := Rect2(Vector2.ZERO, size); var s := Kit.level("card" if has else "off"); if over: s.frame = Pal.GOLD
+		draw_style_box(s, r)
 		if has: draw_texture_rect(Pal.glow_tex(), Rect2(size.x / 2 - 62, pic.position.y + pic.size.y / 2 - 44, 124, 88).intersection(r), false, Color(0.55, 0.70, 1.0, 0.28))
 		for i in lines.size(): _line(lines[i], size.y - 25.0 - 17.0 * (lines.size() - 1 - i), true, Pal.CREAM if has else Pal.MUTED)
 		_line(says, size.y - 8.0, false, Pal.GOOD if has else Pal.FAINT)
@@ -168,7 +169,7 @@ class Foot extends PanelContainer:
 	func show_() -> void:
 		var c := page.log_; var s := page.on; var ready_ := c.ready(s.id); var got: bool = c.taken.has(s.id); var left: int = s.entries.size() - c.count(s); var x := [s.id, ready_, got, left, c.worn]; if x == was: return
 		was = x; var u: Dictionary = Collection.ui; gives.text = "  ·  ".join(Collection.gives(s.id)); gives.tooltip_text = gives.text; go.visible = ready_; tick.visible = got; use.visible = got and c.titled(s.id); use.text = u.in_use if c.worn == s.id else u.use
-		state.visible = not ready_ and not use.visible; state.text = u.received if got else u.left_one if left == 1 else u.left % left; state.add_theme_color_override("font_color", Pal.GOOD if got else Pal.MUTED); add_theme_stylebox_override("panel", Kit.flat(Pal.HOVER if ready_ else Color("16203c"), 7, Pal.EMBER if ready_ else Pal.LINE, 14, 6))
+		state.visible = not ready_ and not use.visible; state.text = u.received if got else u.left_one if left == 1 else u.left % left; state.add_theme_color_override("font_color", Pal.GOOD if got else Pal.MUTED); add_theme_stylebox_override("panel", Kit.level("hot" if ready_ else "inset", 14, 6))
 	func flash() -> void: if page.log_.game.settings.motion: modulate = Color(1.7, 1.55, 1.2); create_tween().tween_property(self, "modulate", Color.WHITE, 0.9)
 
 

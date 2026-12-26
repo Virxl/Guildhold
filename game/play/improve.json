@@ -1,6 +1,13 @@
 {
  "about": "At each of these levels of a business you choose one of two improvements. It lasts until you prestige. numbers: a share for each of the levels (0.25 is 25%), all multiplied by strength. cheap: what its upgrades cost. own: what the business makes. away: the same, once nobody has touched the game for away_after seconds. feed: what the businesses named by number make. shift: what every quest earns.",
- "levels": [25, 50, 100],
+ "mastery_about": "Mastery: from this prestige rank on one business at a time gains mastery, for every minute that passes, also while you are away, and for every quest. minutes: what each level takes. gain: percent more from that business for every level. all: percent more from all businesses for each one that is finished. It is never lost.",
+	"mastery": {
+		"rank": 5, "quest": 5, "minutes": [720, 1440, 2160, 3600, 5040], "gain": 25, "all": 5,
+		"ui": {"tab": "Mastery", "count": "%d of %d mastery levels", "sum": "+%d%% income for all businesses", "help": "One business gains mastery at a time, even while you're away. Each quest adds 5 minutes. You keep it when you prestige.",
+			"level": "Mastery %d of %d", "gives": "Earns %d%% more", "each": "+%d%% per level", "next": "Next level in %s", "full": "Mastered", "take": "Choose", "with": "In training", "later": "Not opened yet", "part": "%d%% done",
+			"tip": "Each mastery level: %d%% more from this business.\nAll %d levels: also %d%% more from every business.", "line": "Mastery %d: %d%% more from this business."}
+	},
+	"levels": [25, 50, 100],
  "away_after": 300,
  "strength": 1.0,
  "numbers": {

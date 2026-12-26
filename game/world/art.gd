@@ -4,14 +4,42 @@ class_name Art extends Node2D
 var home := Transform2D.IDENTITY        # where drawing goes back to after a sign or a building
 var unit := 1.0            # size of a stone: smaller when the thing is shown large
 
-func box(x: float, y: float, w: float, h: float, c: Color) -> void: draw_rect(Rect2(x, y, w, h), c)
+## Between begin() and lay() everything below goes into one mesh. A thing that never needs more overrides _paint() in place of _draw().
+var ink: Ink
+func begin() -> void: ink = Ink.new()
+func lay() -> void: ink.lay(self); ink = null
+func _paint() -> void: pass
+func _draw() -> void: begin(); _paint(); lay()
+func flat_(v: PackedVector2Array, c: Color) -> void:
+	if ink: ink.poly(v, c)
+	else: draw_colored_polygon(v, c)
+func shades(v: PackedVector2Array, c: PackedColorArray) -> void:
+	if ink: ink.shades(v, c)
+	else: draw_polygon(v, c)
+func band_(v: PackedVector2Array, c: Color, w: float, soft := true) -> void:
+	if ink: ink.path(v, c, w, soft)
+	else: draw_polyline(v, c, w, soft)
+func turn_to(at := Vector2.ZERO, a := 0.0, z := Vector2.ONE) -> void:
+	if ink: ink.turn(Transform2D(a, z, 0.0, at))
+	else: draw_set_transform(at, a, z)
+func box(x: float, y: float, w: float, h: float, c: Color) -> void:
+	if ink: ink.rect(x, y, w, h, c, c)
+	else: draw_rect(Rect2(x, y, w, h), c)
+func frame_(x: float, y: float, w: float, h: float, c: Color, t := 1.0) -> void: band_(PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h), Vector2(x, y)]), c, t, false)
 func poly(p: Array, c: Color) -> void:
 	var v := PackedVector2Array()
 	for i in range(0, p.size(), 2): v.append(Vector2(p[i], p[i + 1]))
-	draw_colored_polygon(v, c)
-func line(x1: float, y1: float, x2: float, y2: float, c: Color, w := 2.0) -> void: draw_line(Vector2(x1, y1), Vector2(x2, y2), c, w, true)
-func dot(x: float, y: float, r: float, c: Color) -> void: draw_circle(Vector2(x, y), r, c, true, -1.0, true)
-func ring(x: float, y: float, r: float, c: Color, w := 2.0, a := 0.0, b := TAU) -> void: draw_arc(Vector2(x, y), r, a, b, 28, c, w, true)
+	flat_(v, c)
+func line(x1: float, y1: float, x2: float, y2: float, c: Color, w := 2.0) -> void:
+	if ink: ink.path(PackedVector2Array([Vector2(x1, y1), Vector2(x2, y2)]), c, w)
+	else: draw_line(Vector2(x1, y1), Vector2(x2, y2), c, w, true)
+func dot(x: float, y: float, r: float, c: Color) -> void:
+	if ink: ink.disc(Vector2(x, y), r, c)
+	else: draw_circle(Vector2(x, y), r, c, true, -1.0, true)
+func ring(x: float, y: float, r: float, c: Color, w := 2.0, a := 0.0, b := TAU) -> void:
+	if ink == null: draw_arc(Vector2(x, y), r, a, b, 28, c, w, true); return
+	var n := clampi(int(absf(b - a) * (2.5 + r * 0.25)), 5, 28); var v := PackedVector2Array(); for i in n + 1: v.append(Vector2(x, y) + Vector2.from_angle(lerpf(a, b, float(i) / n)) * r)
+	ink.path(v, c, w)
 
 ## Coursed stone. The left side catches the moon. rows_shown limits how much is built.
 func masonry(cx: float, foot: float, w_bottom: float, w_top: float, h: float, seed_: float, tint := Pal.STONE, shown := 1.0) -> void:
@@ -84,6 +112,7 @@ func shopfront(w: float, h: float, col: Color, sign_: String, lit_ := true, porc
 ## Painted letters, as large as the board allows.
 func sign_text(s: String, cx: float, y: float, w: float, size_ := 7.4, c := Color("4a1f16")) -> void:
 	if s == "": return
+	if ink: ink.lay(self)        # words are drawn by themselves, over what is there so far
 	var f := Kit.serif(); var long := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x / 40.0; var k := minf(size_, w / long) / 40.0
 	draw_set_transform_matrix(home * Transform2D(0.0, Vector2.ONE * k, 0.0, Vector2(cx - long * 20.0 * k, y - (size_ - k * 40.0) * 0.35))); draw_string(f, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, c); draw_set_transform_matrix(home)
 
@@ -100,7 +129,7 @@ func barrel(x: float, y: float, k: float, col := Color("8a5a38")) -> void:
 	for q: float in [2.4, 9.4]: line(x - 5.2 * k, y - q * k, x + 5.2 * k, y - q * k, Color("33241f"), 1.1 * k)
 
 
-func crate(x: float, y: float, w: float, h: float, col := Color("9b6f48")) -> void: box(x, y - h, w, h, col); box(x, y - h, w, h * 0.2, col.lightened(0.18)); line(x + 1, y - 1, x + w - 1, y - h + 1, col.darkened(0.3), 1.0); draw_rect(Rect2(x, y - h, w, h), col.darkened(0.42), false, 0.9)
+func crate(x: float, y: float, w: float, h: float, col := Color("9b6f48")) -> void: box(x, y - h, w, h, col); box(x, y - h, w, h * 0.2, col.lightened(0.18)); line(x + 1, y - 1, x + w - 1, y - h + 1, col.darkened(0.3), 1.0); frame_(x, y - h, w, h, col.darkened(0.42), 0.9)
 
 
 ## An iron safe. open_ shows what is in it.
@@ -109,4 +138,4 @@ func safe(x: float, y: float, w: float, h: float, open_ := false) -> void:
 	if open_:
 		box(x + 2.4, y - h + 2.6, w - 4.8, h - 4.6, Color("170d0b")); for i in 3: for j in 3 - i: box(x + 3.4 + i * w * 0.13 + j * w * 0.27, y - 3.2 - i * 2.9, w * 0.24, 2.5, Color("ffce5c").darkened(0.08 * j))
 		poly([x, y - h + 1, x - w * 0.42, y - h - 1.4, x - w * 0.42, y + 1.6, x, y - 0.6], Color("4b474e")); dot(x - w * 0.22, y - h * 0.5, 1.6, Color("b9a27a"))
-	else: draw_rect(Rect2(x + 2.4, y - h + 2.6, w - 4.8, h - 4.8), Color("57525a"), false, 1.0); dot(x + w * 0.5, y - h * 0.54, w * 0.16, Color("c9a35e")); dot(x + w * 0.5, y - h * 0.54, w * 0.07, Color("39363c")); line(x + w * 0.76, y - h * 0.7, x + w * 0.76, y - h * 0.36, Color("b9a27a"), 1.4)
+	else: frame_(x + 2.4, y - h + 2.6, w - 4.8, h - 4.8, Color("57525a"), 1.0); dot(x + w * 0.5, y - h * 0.54, w * 0.16, Color("c9a35e")); dot(x + w * 0.5, y - h * 0.54, w * 0.07, Color("39363c")); line(x + w * 0.76, y - h * 0.7, x + w * 0.76, y - h * 0.36, Color("b9a27a"), 1.4)

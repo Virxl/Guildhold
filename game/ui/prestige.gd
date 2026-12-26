@@ -60,7 +60,7 @@ func refresh() -> void:
 		var v := Kit.col(8); foot.add_child(v); var l := Kit.row(8); v.add_child(l); missing = Kit.text(more(game), 19, Pal.CREAM, "bold"); l.add_child(missing); l.add_child(Kit.push()); have = Kit.text(words.have % [Kit.cost(game.rules.life), Kit.cost(game.prestige_need())], 15, Pal.MUTED); l.add_child(have)
 		var bar := Control.new(); way = bar; bar.custom_minimum_size.y = 16; bar.draw.connect(func() -> void: PageBits.bar(bar, Rect2(Vector2.ZERO, bar.size), game.prestige_share(), Pal.GOLD)); v.add_child(bar); v.add_child(Kit.wrap(words.where, 15, Pal.MUTED))
 	elif not asks:
-		var b := Kit.button(words.go, "go", 20); b.custom_minimum_size.y = 54; b.pressed.connect(func() -> void: asks = true; panels.wants.emit("sound", "tick"); refresh()); foot.add_child(b); var l := PageBits.centred(Kit.text("", 14, Pal.MUTED)); foot.add_child(l); _way_back(l)
+		var b := Kit.button(words.go, "go", 20); b.custom_minimum_size.y = 54; b.pressed.connect(func() -> void: asks = true; panels.wants.emit("sound", "tick"); refresh()); foot.add_child(b); var l := PageBits.centred(Kit.text("", 14, Pal.MUTED)); l.visible = false; foot.add_child(l); _way_back(l)
 		if game.rules.begun_again(): var p := Kit.button(Hud.words.move.perks, "quiet", 14); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.pressed.connect(func() -> void: panels.open("perks")); foot.add_child(p)
 	else:
 		foot.add_child(PageBits.centred(Kit.wrap(words.sure, 16, Pal.CREAM))); var h := Kit.row(12); foot.add_child(h); var no := Kit.button(words.no, "soft", 17); no.pressed.connect(func() -> void: asks = false; refresh()); var yes := Kit.button(words.yes, "go", 18); yes.pressed.connect(func() -> void: panels.wants.emit("rebuild", 0))
@@ -72,7 +72,7 @@ func refresh() -> void:
 func _way_back(l: Label) -> void:
 	var tree := panels.get_tree(); await tree.process_frame; await tree.process_frame; if not is_instance_valid(l): return
 
-	var t := (game.feature("perks") as Perks).way_back(); l.text = words.back % Perks.about(maxf(60.0, t)) if t >= 0.0 and t < 86400.0 else ""
+	var t := (game.feature("perks") as Perks).way_back(); l.text = words.back % Perks.about(maxf(60.0, t)) if t >= 0.0 and t < 86400.0 else ""; l.visible = l.text != ""
 
 
 ## The box the badges stand in: light falls from behind the new one.
@@ -111,7 +111,7 @@ class Mine extends Button:
 	var badge := RankBadge.new(0, 42.0)
 	func _init() -> void: Hud._bare(self); focus_mode = FOCUS_NONE; custom_minimum_size = Vector2(44, 44); size = custom_minimum_size; badge.position = Vector2(1, 1); add_child(badge)
 	func put(g: Game) -> void:
-		var w: Dictionary = Hud.words.prestige; visible = g.rules.rank > 0 or (g.feature("raid") as Raid).open(); badge.put(g.rules.rank); var need := g.prestige_need(); var s: String = w.go if g.can_prestige() else w.last if need < 0 else PrestigePage.more(g)
+		var w: Dictionary = Hud.words.prestige; visible = g.prestige_shown(); badge.put(g.rules.rank); var need := g.prestige_need(); var s: String = w.go if g.can_prestige() else w.last if need < 0 else PrestigePage.more(g)
 		tooltip_text = "%s\n%s" % [PrestigePage.rank_name(g, g.rules.rank), s]
 	func _draw() -> void: if is_hovered(): draw_style_box(Kit.flat(Color(0.75, 0.84, 1.0, 0.12), 8), Rect2(Vector2.ZERO, size))
 

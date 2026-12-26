@@ -43,12 +43,31 @@ func grow(look: int, quiet := false) -> void:
 	if up and motion and not quiet and is_inside_tree(): _rise()
 
 
-## It comes up a little and dust flies from its foot.
+## It comes up a little, dust flies from its foot and light runs up its walls.
 func _rise() -> void:
-	rises += 1; scale = full * Vector2(1.03, 0.84); create_tween().tween_property(self, "scale", full, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	for i in 9:
-		var s := Sprite2D.new(); s.texture = Pal.glow_tex(); var x := -40.0 + i * 10.0; s.position = Vector2(x, -1); s.scale = Vector2.ONE * 0.24; s.modulate = Color(0.95, 0.90, 0.80, 1.0); add_child(s)
-		var a := s.create_tween().set_parallel(); a.tween_property(s, "position", Vector2(x * 1.18, -7.0 - 5.0 * (i % 3)), 0.7).set_ease(Tween.EASE_OUT); a.tween_property(s, "scale", Vector2.ONE * (0.46 + 0.08 * (i % 2)), 0.7); a.tween_property(s, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN); a.chain().tween_callback(s.queue_free)
+	rises += 1; scale = full * Vector2(1.04, 0.80); create_tween().tween_property(self, "scale", full, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); burst(1.0)
+
+
+func burst(much: float) -> void: if motion and is_inside_tree(): var b := Burst.new(); b.much = much; b.tall = [64.0, 72.0, 82.0, 108.0][clampi(k / 5, 0, 3)]; add_child(b)
+## One short effect for a new house or a new look: a ring of dust along the ground, a sheet of light going up, and a few sparks. It frees itself.
+class Burst extends Node2D:
+	const LONG := 1.0
+	var u := 0.0; var much := 1.0; var tall := 70.0; var dust := Node2D.new()
+	func _init() -> void: material = Daylight.shine(); dust.draw.connect(_dust); add_child(dust)
+	func _process(d: float) -> void:
+		u += d / LONG; queue_redraw(); dust.queue_redraw(); if u >= 1.0: queue_free()
+	func _dust() -> void:
+		var o := 1.0 - pow(1.0 - minf(1.0, u * 1.25), 3.0); var a := (1.0 - u) * (1.0 - u) * 0.95
+		for i in 14:
+			var way := (i - 6.5) / 6.5; var r := (9.0 + 7.0 * o) * (0.8 + 0.5 * Pal.hash1(i * 3.7)); var p := Vector2(way * (34.0 + 24.0 * o), -2.0 - (5.0 + 9.0 * Pal.hash1(i * 5.3)) * o * (1.0 - 0.6 * absf(way)))
+			dust.draw_texture_rect(Pal.glow_tex(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(0.96, 0.91, 0.80, a))
+	func _draw() -> void:
+		var c := Color("ffd27a"); var up := 1.0 - pow(1.0 - minf(1.0, u * 1.6), 2.0); var a := smoothstep(0.0, 0.08, u) * pow(1.0 - u, 1.6) * much
+		draw_texture_rect(Pal.glow_tex(), Rect2(-62, -tall * 0.5 - 62, 124, 124), false, Color(c, 0.75 * a))
+		var y := -tall * up; draw_texture_rect(Pal.glow_tex(), Rect2(-58, y - 20, 116, 56), false, Color(c, minf(1.0, 0.95 * a)))
+		for i in 9:
+			var x := (i - 4.0) * 10.5 + 5.0 * Pal.hash1(i * 7.7); var far := (0.65 + 0.6 * Pal.hash1(i * 3.1)) * (tall + 18.0) * (1.0 - pow(1.0 - u, 2.2)); var s := (3.0 + 2.4 * Pal.hash1(i * 9.1)) * (1.0 - u); var p := Vector2(x * (1.0 + 0.25 * u), -far)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 1.6), p + Vector2(s * 0.5, 0), p + Vector2(0, s * 1.6), p + Vector2(-s * 0.5, 0)]), Color("fff3c4", minf(1.0, a * 2.0)))
 
 
 ## All that moves or glows on it.
@@ -155,7 +174,7 @@ func _process(d: float) -> void:
 	for f in flags: f.wave(t)
 	for g in flick:
 		if g is Twinkle: g.scale = Vector2.ONE * maxf(0.0, sin(t * 1.7 + (g as Twinkle).beat)); g.rotation = t * 0.25
-		else: g.modulate.a = (g.get_meta("s") as float) * (0.84 + 0.16 * sin(t * 1.3)) * (1.0 + pop * 0.6)
+		else: g.modulate.a = (g.get_meta("s") as float) * (0.84 + 0.16 * sin(t * 1.3)) * (1.0 + pop * 1.1)
 	for s in spins: s.rotation += d * (s.get_meta("v") as float)
 	match k:
 		0: pop = move_toward(pop, 0.0, d * 3.2); var u := pop * pop * (3.0 - 2.0 * pop); lid.position.y = lid.foot - 0.7 * sin(t * 1.8) - 9.0 * u; lid.rotation = -0.13 * u
@@ -166,7 +185,7 @@ func _process(d: float) -> void:
 		19: (bob as Griffin).beat(t)
 
 
-func _draw() -> void:
+func _paint() -> void:
 	match step:
 		0 when k > 0: first()
 		1 when k > 0: second()
@@ -343,7 +362,7 @@ func _full() -> void:
 class Wheel extends Art:
 	var r := 20.0; var n := 8; var c := Color.WHITE; var paddles := false
 	func make(radius: float, spokes: int, col: Color, pad := false) -> Wheel: r = radius; n = spokes; c = col; paddles = pad; return self
-	func _draw() -> void:
+	func _paint() -> void:
 		for i in n: line(0, 0, cos(i * TAU / n) * r, sin(i * TAU / n) * r, c.darkened(0.3), 1.8)
 		ring(0, 0, r, c, 3.0); ring(0, 0, r - 5, c.darkened(0.25), 1.6); dot(0, 0, 3, c)
 
@@ -351,59 +370,59 @@ class Wheel extends Art:
 ## The lid of the chest: gold-bound wood, light falling out under it.
 class Lid extends Build:
 	var iron := false; var jewels := false; var foot := -30.0
-	func _draw() -> void:
+	func _paint() -> void:
 		var o := Color("3a1d12"); var red := Color("b4602f"); var gold := Color("98a1b3") if iron else Color("ffcb4d"); var hi := Color("d3dae6") if iron else Color("ffe9a0")
-		var shape := func(g: float) -> PackedVector2Array: return PackedVector2Array([Vector2(-31 - g, 0 + g), Vector2(-31 - g, -7), Vector2(-28 - g * 0.8, -14 - g * 0.6), Vector2(-21, -18.6 - g), Vector2(21, -18.6 - g), Vector2(28 + g * 0.8, -14 - g * 0.6), Vector2(31 + g, -7), Vector2(31 + g, 0 + g)])
-		draw_colored_polygon(shape.call(1.4), o); draw_polygon(shape.call(-0.2), PackedColorArray([red.darkened(0.1), red, red.lightened(0.25), red.lightened(0.42), red.lightened(0.30), red, red.darkened(0.15), red.darkened(0.25)]))
+		var lid_ := func(g: float) -> PackedVector2Array: return PackedVector2Array([Vector2(-31 - g, 0 + g), Vector2(-31 - g, -7), Vector2(-28 - g * 0.8, -14 - g * 0.6), Vector2(-21, -18.6 - g), Vector2(21, -18.6 - g), Vector2(28 + g * 0.8, -14 - g * 0.6), Vector2(31 + g, -7), Vector2(31 + g, 0 + g)])
+		flat_(lid_.call(1.4), o); shades(lid_.call(-0.2), PackedColorArray([red.darkened(0.1), red, red.lightened(0.25), red.lightened(0.42), red.lightened(0.30), red, red.darkened(0.15), red.darkened(0.25)]))
 		for y: float in [-6.4, -12.6]: line(-29.6, y, 29.6, y, red.darkened(0.40), 1.0)
 		for x: float in [-24.0, 0.0, 24.0]: var h := 18.4 if x == 0.0 else 15.8; grad(x - 2.6, -h, 5.2, h, hi, gold.darkened(0.2)); box(x - 2.6, -h, 1.1, h, hi.lightened(0.4))
 		grad(-32, -3.4, 64, 4.4, hi, gold.darkened(0.18)); poly([-5, -5, 5, -5, 5, 1, 0, 5, -5, 1], gold.darkened(0.35)); poly([-4, -4.4, 4, -4.4, 4, 0.6, 0, 3.8, -4, 0.6], hi)
 		if jewels: for q: Array in [[-24, "ff5d6e"], [0, "4fb4ff"], [24, "ff5d6e"]]: poly([q[0], -13.4, q[0] + 3.4, -9.6, q[0], -5.8, q[0] - 3.4, -9.6], Color("6b3a12")); poly([q[0], -12.4, q[0] + 2.5, -9.6, q[0], -6.8, q[0] - 2.5, -9.6], Color(q[1])); poly([q[0], -12.4, q[0], -9.6, q[0] - 2.5, -9.6], Color(q[1]).lightened(0.5))
 
 
-class Twinkle extends Node2D:
+class Twinkle extends Art:
 	var r := 5.0; var beat := 0.0
-	func _draw() -> void: for w: float in [1.0, 0.45]: draw_colored_polygon(PackedVector2Array([Vector2(0, -r * w), Vector2(r * 0.18, -r * 0.18), Vector2(r * w, 0), Vector2(r * 0.18, r * 0.18), Vector2(0, r * w), Vector2(-r * 0.18, r * 0.18), Vector2(-r * w, 0), Vector2(-r * 0.18, -r * 0.18)]), Color("fffbe2"))
+	func _paint() -> void: for w: float in [1.0, 0.45]: flat_(PackedVector2Array([Vector2(0, -r * w), Vector2(r * 0.18, -r * 0.18), Vector2(r * w, 0), Vector2(r * 0.18, r * 0.18), Vector2(0, r * w), Vector2(-r * 0.18, r * 0.18), Vector2(-r * w, 0), Vector2(-r * 0.18, -r * 0.18)]), Color("fffbe2"))
 
 
 class Sails extends Build:
-	func _draw() -> void:
+	func _paint() -> void:
 		for i in 4:
-			draw_set_transform(Vector2.ZERO, i * PI / 2 + 0.4); line(0, 0, 0, -23, Color("6b4a33"), 1.8); poly([1, -5, 7, -5, 7, -22, 1, -22], Color("fff6e4").darkened(0.05 * i)); for y: float in [-9.0, -13.4, -17.8]: line(1, y, 7, y, Color("a58a68"), 0.7)
-			draw_rect(Rect2(1, -22, 6, 17), Color("8a6845"), false, 0.8)
-		draw_set_transform(Vector2.ZERO); dot(0, 0, 2.6, Color("6b4a33")); dot(-0.5, -0.5, 1.2, Color("c9a06a"))
+			turn_to(Vector2.ZERO, i * PI / 2 + 0.4); line(0, 0, 0, -23, Color("6b4a33"), 1.8); poly([1, -5, 7, -5, 7, -22, 1, -22], Color("fff6e4").darkened(0.05 * i)); for y: float in [-9.0, -13.4, -17.8]: line(1, y, 7, y, Color("a58a68"), 0.7)
+			frame_(1, -22, 6, 17, Color("8a6845"), 0.8)
+		turn_to(); dot(0, 0, 2.6, Color("6b4a33")); dot(-0.5, -0.5, 1.2, Color("c9a06a"))
 
 
 ## The block on the rope of the crane.
 class Load extends Build:
-	func _draw() -> void: line(0, 0, 0, 16, Color("4b4a5a"), 1.2); line(0, 15, -6, 20, Color("4b4a5a"), 1.0); line(0, 15, 6, 20, Color("4b4a5a"), 1.0); box(-7, 20, 14, 9.6, Color("c3c8d2")); box(-7, 20, 14, 2.4, Color("f3f5f9")); box(3.4, 22.4, 3.6, 7.2, Color(0.15, 0.20, 0.42, 0.28))
+	func _paint() -> void: line(0, 0, 0, 16, Color("4b4a5a"), 1.2); line(0, 15, -6, 20, Color("4b4a5a"), 1.0); line(0, 15, 6, 20, Color("4b4a5a"), 1.0); box(-7, 20, 14, 9.6, Color("c3c8d2")); box(-7, 20, 14, 2.4, Color("f3f5f9")); box(3.4, 22.4, 3.6, 7.2, Color(0.15, 0.20, 0.42, 0.28))
 
 
 class Crystal extends Build:
-	func _draw() -> void: poly([0, -11, 5, -2, 0, 9, -5, -2], Color("6fb4ff")); poly([0, -11, 0, 9, -5, -2], Color("d2ecff")); poly([0, -2, 5, -2, 0, 9], Color("4a7fe0")); for q: Array in [[-9, 5, 2.4], [9, -8, 2.0]]: poly([q[0], q[1] - q[2] * 1.8, q[0] + q[2], q[1], q[0], q[1] + q[2] * 1.8, q[0] - q[2], q[1]], Color("a8d4ff"))
+	func _paint() -> void: poly([0, -11, 5, -2, 0, 9, -5, -2], Color("6fb4ff")); poly([0, -11, 0, 9, -5, -2], Color("d2ecff")); poly([0, -2, 5, -2, 0, 9], Color("4a7fe0")); for q: Array in [[-9, 5, 2.4], [9, -8, 2.0]]: poly([q[0], q[1] - q[2] * 1.8, q[0] + q[2], q[1], q[0], q[1] + q[2] * 1.8, q[0] - q[2], q[1]], Color("a8d4ff"))
 
 
 class Token extends Build:
-	func _draw() -> void: dot(0, 0, 9.4, Color("b87420")); dot(0, 0, 8.4, Color("ffd45e")); ring(0, 0, 6.2, Color("c98a24"), 1.0); poly([-4.4, 3, -5, -3.4, -2.2, -0.6, 0, -4.8, 2.2, -0.6, 5, -3.4, 4.4, 3], Color("b87420"))
+	func _paint() -> void: dot(0, 0, 9.4, Color("b87420")); dot(0, 0, 8.4, Color("ffd45e")); ring(0, 0, 6.2, Color("c98a24"), 1.0); poly([-4.4, 3, -5, -3.4, -2.2, -0.6, 0, -4.8, 2.2, -0.6, 5, -3.4, 4.4, 3], Color("b87420"))
 
 
 class Boat extends Build:
-	func _draw() -> void: line(3, -6, 14, -25, Color("6b4a33"), 1.2); line(14, -25, 16, -4, Color(1, 1, 1, 0.7), 0.6); poly([-15, -7, 13, -7, 9, 1.6, -11, 1.6], Color("b8543c")); poly([-15, -7, 13, -7, 12.2, -5, -14.2, -5], Color("fff0d8")); poly([4, -5, 12.2, -5, 9, 1.6, 2, 1.6], Color(0.10, 0.08, 0.3, 0.2)); line(-15, 2, 12, 2, Color(1, 1, 1, 0.6), 0.9)
+	func _paint() -> void: line(3, -6, 14, -25, Color("6b4a33"), 1.2); line(14, -25, 16, -4, Color(1, 1, 1, 0.7), 0.6); poly([-15, -7, 13, -7, 9, 1.6, -11, 1.6], Color("b8543c")); poly([-15, -7, 13, -7, 12.2, -5, -14.2, -5], Color("fff0d8")); poly([4, -5, 12.2, -5, 9, 1.6, 2, 1.6], Color(0.10, 0.08, 0.3, 0.2)); line(-15, 2, 12, 2, Color(1, 1, 1, 0.6), 0.9)
 
 
 class Ship extends Build:
 	var rank := 2
-	func _draw() -> void:
+	func _paint() -> void:
 		var sail := Color("fffaf0")
 		if rank == 0: _small(sail); return
 		if rank == 1: _middle(sail); return
-		if rank == 3: line(17, -14, 17, -62, Pal.WOOD, 2.0); _sail(17, -58, 7, 10, 28, sail.darkened(0.08)); draw_set_transform(Vector2(0, 0), 0.0, Vector2(0.96, 1.08))
+		if rank == 3: line(17, -14, 17, -62, Pal.WOOD, 2.0); _sail(17, -58, 7, 10, 28, sail.darkened(0.08)); turn_to(Vector2(0, 0), 0.0, Vector2(0.96, 1.08))
 		line(-1, -12, -1, -79, Pal.WOOD, 2.6); line(-18, -12, -18, -56, Pal.WOOD, 2.0); line(-32, -18, -1, -74, Color("5a5468"), 0.7); line(24, -20, -1, -74, Color("5a5468"), 0.7)
 		for q: Array in [[-1, -72, 11, 15, 20], [-1, -50, 16, 20, 30], [-18, -52, 7, 10, 26]]:
 			var x: float = q[0]; var y: float = q[1]; var a: float = q[2]; var b: float = q[3]; var h: float = q[4]; _sail(x, y, a, b, h, sail)
 		dot(1, -36, 5.4, Build.guild); poly([-1, 0, 1, 0, 1, 1, -1, 1], sail)
 		poly([-31, -20, -22, -13, 14, -13, 20, -21, 26, -22, 19, 2, -23, 2], Color("9a5a34")); poly([-31, -20, -22, -13, 14, -13, 20, -21, 26, -22, 25, -17, 15, -9, -23, -9, -29, -16], Color("c98a4e")); poly([8, -13, 14, -13, 20, -21, 26, -22, 19, 2, 6, 2], Color(0.10, 0.08, 0.3, 0.22)); line(-24, -5, 21, -5, Color("6b3a22"), 1.0); line(-31, -20, -41, -26, Pal.WOOD, 1.8); for i in 4: dot(-15 + i * 8, -7, 1.3, Color("ffd98a"))
-		if rank == 3: line(-30, -19.4, -22, -12.4, GOLD, 2.4); line(-22, -12.4, 14, -12.4, GOLD, 2.4); line(14, -12.4, 20, -20.4, GOLD, 2.4); line(20, -20.8, 26, -21.6, GOLD, 2.4); dot(-41, -26, 2.6, Color("ffd45e")); draw_set_transform(Vector2.ZERO)
+		if rank == 3: line(-30, -19.4, -22, -12.4, GOLD, 2.4); line(-22, -12.4, 14, -12.4, GOLD, 2.4); line(14, -12.4, 20, -20.4, GOLD, 2.4); line(20, -20.8, 26, -21.6, GOLD, 2.4); dot(-41, -26, 2.6, Color("ffd45e")); turn_to()
 		line(-26, 2.4, 22, 2.4, Color(1, 1, 1, 0.75), 1.2)
 	func _sail(x: float, y: float, a: float, b: float, h: float, sail: Color) -> void:
 		fan([x - a, y, x + a, y, x + b + 3, y + h * 0.6, x + b, y + h, x - b + 4, y + h, x - b + 5, y + h * 0.5], [sail, sail.darkened(0.06), sail.darkened(0.16), sail.darkened(0.22), sail.darkened(0.08), sail])
@@ -422,11 +441,11 @@ class Griffin extends Build:
 	var a := Wing.new(); var b := Wing.new()
 	func _init() -> void: b.position = Vector2(5, -14); b.scale = Vector2(-0.92, 0.95); b.modulate = Color(0.80, 0.80, 0.90); b.show_behind_parent = true; add_child(b); a.position = Vector2(-3, -14); add_child(a); beat(0.0)
 	func beat(t: float) -> void: var u := pow(maxf(0.0, sin(t * 0.8)), 6.0) * sin(t * 9.0); a.rotation = 0.06 * sin(t * 1.2) - 0.26 * u; b.rotation = -a.rotation; position.y = foot - 0.5 * sin(t * 1.2)
-	func _draw() -> void:
-		var c := Color("d99a45"); var w := Color("fff4e0"); draw_polyline(PackedVector2Array([Vector2(-8, -3), Vector2(-17, -4), Vector2(-20, -11)]), c.darkened(0.2), 2.2, true); dot(-20, -12, 2.6, Color("7a4a28"))
+	func _paint() -> void:
+		var c := Color("d99a45"); var w := Color("fff4e0"); band_(PackedVector2Array([Vector2(-8, -3), Vector2(-17, -4), Vector2(-20, -11)]), c.darkened(0.2), 2.2, true); dot(-20, -12, 2.6, Color("7a4a28"))
 		oval(-3, -6, 10, 8, c); oval(-5, -8, 7, 5, c.lightened(0.18)); oval(5, -11, 7, 10, c.lightened(0.10)); oval(6, -17, 6, 8, w); dot(9, -25, 5.8, w); poly([5, -29, 3, -34, 8.4, -30.6], w); poly([13, -28, 20.4, -24.4, 19, -20.4, 13, -22], Color("ffb52e")); poly([13, -28, 20.4, -24.4, 13, -24.6], Color("ffd778")); dot(11, -26, 1.2, Color("2b2440")); line(5, -4, 6, 0, Color("ffb52e"), 2.4); line(9, -4, 10, 0, Color("ffb52e"), 2.4)
 		if gold: poly([-1, -14, 11, -14, 10, -7, 5, -3, 0, -7], Color("c98a24")); poly([0, -13.4, 6, -13.4, 5, -4.4, 1, -7.4], Color("ffe48c")); poly([4, -30, 3.4, -35.6, 6.4, -32.6, 9, -37, 11.4, -32.4, 14.6, -35, 13.6, -29.4], Color("ffcf4e")); dot(9, -31.4, 1.2, Color("e2463b"))
 
 
 class Wing extends Build:
-	func _draw() -> void: poly([0, 0, -6, -12, -20, -23, -31, -25, -27, -18, -30, -16, -24, -11, -26, -8, -18, -4, -19, -1, -8, 3], Color("b8733a")); poly([0, 0, -6, -12, -20, -23, -31, -25, -22, -17, -10, -4], Color("f2c27a")); for q: Array in [[-24, -15], [-20, -8], [-14, -2]]: line(-6, -5, q[0], q[1], Color("8a4f28"), 1.0)
+	func _paint() -> void: poly([0, 0, -6, -12, -20, -23, -31, -25, -27, -18, -30, -16, -24, -11, -26, -8, -18, -4, -19, -1, -8, 3], Color("b8733a")); poly([0, 0, -6, -12, -20, -23, -31, -25, -22, -17, -10, -4], Color("f2c27a")); for q: Array in [[-24, -15], [-20, -8], [-14, -2]]: line(-6, -5, q[0], q[1], Color("8a4f28"), 1.0)

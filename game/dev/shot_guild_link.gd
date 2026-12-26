@@ -7,9 +7,11 @@ var clans: Array = []; var mine: Array = []; var calls: Array = []; var sent: Ar
 func _init() -> void:
 	var names := ["Silver Oak", "Night Watch", "The Lantern Company", "Stonebridge", "Red Falcons", "Order of the Quiet River", "Copper Hill", "Greywater", "Winter Guard", "Free Traders", "Long Road", "Hearth and Iron"]
 	var about := ["We raid every week. New players are welcome.", "Daily players, all bosses up to the Hill Giant.", "", "Small clan, relaxed, English and German.", "Please donate to the hall a few times a day.", "We are building the hall first and raid on weekends, everybody who plays regularly is welcome."]
-	for i in names.size(): clans.append({id = "c%d" % i, name = names[i], colour = (i * 3) % 8, crest = i % 6, pattern = ["", "split", "", "stripes", "checks"][i % 5], about = about[i % 6], level = 14 - i, members = [18, 20, 7, 3, 12, 15][i % 6], room = 20, entry = ["open", "ask", "ask", "open", "closed"][i % 5]})
-	calls = [clans[4].merged({by = "Rowan"}), clans[9].merged({by = "Clara"})]; mine = [clans[2]]
+	for i in names.size(): clans.append({id = "c%d" % i, name = names[i], colour = (i * 3) % 8, crest = i % 6, pattern = ["", "split", "", "stripes", "checks"][i % 5], about = about[i % 6], level = 14 - i, members = [18, 20, 7, 3, 12, 15][i % 6], room = 20, entry = ["open", "ask", "ask", "open", "closed"][i % 5], on = [2, 0, 0, 1][i % 4] if i < 5 else 0, ago = 86400.0 * [0, 0, 1, 0, 2, 3, 5, 6, 8, 9, 11, 20][i]})
+	clans[3].barred = 81600.0; calls = [clans[4].merged({by = "Rowan", by_id = "x1"}), clans[9].merged({by = "Clara"})]; mine = [clans[2]]
 func online() -> bool: return true
+func can(_what: String) -> bool: return true
+func report(kind: String, id: String, _why: String) -> Dictionary: sent.append([kind, id]); return {ok = true}
 func _find(all: Array, id: String) -> Dictionary:
 	for c: Dictionary in all: if c.id == id: return c
 	return {}

@@ -7,7 +7,11 @@ const X1 := 1900.0
 const SIZE := Vector2(1280, 720)
 const ROWS: Array[float] = [604.0, 508.0, 408.0, 300.0]       # the road, and the three steps above it
 const EACH := 5                   # places to build on each of them
-const PEOPLE := 1.9               # how large somebody is in the town; in a raid it is 1.6
+const PEOPLE := 2.0               # how large somebody is in the town; in a raid it is 1.6
+const GAP: Array[float] = [122.0, 117.0, 112.0, 108.0]         # from one place to the next on each step
+const LARGE: Array[float] = [1.55, 1.36, 1.18, 1.08]           # and how large the houses there are
+const HAZE: Array[Color] = [Color("cbe6dc"), Color("f3e3c4"), Color("dfeaf6")]        # the air between the steps
+const AIR: Array[Color] = [Color(1.03, 1.01, 0.98), Color(0.98, 0.99, 1.0), Color(0.93, 0.97, 1.0), Color(0.90, 0.95, 1.0)]        # near is warm, far is cool
 var far: Node2D
 var hill: Hill
 var town2: Town
@@ -36,6 +40,11 @@ var weather: Weather
 var hush := 0.0                   # seconds of a plain day still to come, for prestige
 var bugs: CPUParticles2D
 var castle: Node2D
+var rows: Array[Node2D] = []      # the houses of each step, the road first
+var crews: Array[Node2D] = []     # and who walks there. Those on the road are in folk
+var airs: Array[Relief] = []      # the haze in front of each step
+var foot: Sprite2D                # the shadow of the boss
+var lot: Lot                      # where the next house will stand
 
 
 func setup(_width: float) -> void:
@@ -45,12 +54,13 @@ func setup(_width: float) -> void:
 	town2 = Town.new(); town2.position = Vector2(tower_x + 262, 548); town2.scale = Vector2.ONE * 1.02; add_child(town2); town = Town.new(); town.position = Vector2(tower_x + 214, ground - 4); town.scale = Vector2.ONE * 1.5; add_child(town)
 	rooks = Rooks.new(); add_child(rooks); hill = Hill.new(); add_child(hill); glowlight = Node2D.new(); add_child(glowlight)
 	dark_pic = _canvas(); dark = _shade("dark", Vector2.ZERO, Vector2(X1 - X0, 2420)); dark.position = Vector2(X0, -1700); (dark.material as ShaderMaterial).set_shader_parameter("tall", 1.0); slow[1].add_child(dark)
-	yard_back = Node2D.new(); add_child(yard_back); yard_front = Node2D.new(); add_child(yard_front)
-	add_child(Pal.shadow(Vector2(tower_x, base + 2), 330, 24, 0.75)); tower = Tower.new(); tower.position = Vector2(tower_x, base); tower.scale = Vector2.ONE * ts; tower.unit = 0.56; add_child(tower)
+	yard_back = Node2D.new(); add_child(yard_back); yard_front = Node2D.new(); add_child(yard_front); rows = [yard_front, null, null, null]; crews = [null, null, null, null]; airs = [null, null, null, null]
+	for s in [3, 2, 1]: rows[s] = Node2D.new(); crews[s] = Node2D.new(); airs[s] = Relief.new(); for q: Node2D in [rows[s], crews[s], airs[s]]: yard_back.add_child(q)
+	foot = Pal.shadow(Vector2(tower_x, base + 2), 330, 24, 0.75); add_child(foot); tower = Tower.new(); tower.position = Vector2(tower_x, base); tower.scale = Vector2.ONE * ts; tower.unit = 0.56; add_child(tower)
 	folk = Node2D.new(); add_child(folk); fx = Node2D.new(); add_child(fx)
 	flies = _motes(16, 7.0, Vector2(560, 60), Vector2(3, 10), 0.9, 1.7, [Color(1.0, 1.0, 0.85, 0), Color(1.0, 1.0, 0.85, 0.7), Color(1.0, 1.0, 0.85, 0)]); flies.position = Vector2(420, 560); flies.spread = 180; flies.gravity = Vector2(0, -0.6); fx.add_child(flies)
 	beckon = Pal.glow(slot(0) + Vector2(0, -14), 58, Pal.EMBER, 0.0); fx.add_child(beckon)
-	plot = Plot.new(); plot.visible = false; var sites := Node2D.new(); add_child(sites); move_child(sites, tower.get_index()); sites.add_child(plot); banner = Banner.new(); banner.position = Vector2(618, ground - 1); banner.visible = false; var signs := Node2D.new(); add_child(signs); move_child(signs, folk.get_index()); signs.add_child(banner); nudge = Nudge.new(); nudge.visible = false; fx.add_child(nudge);
+	plot = Plot.new(); plot.visible = false; var sites := Node2D.new(); add_child(sites); move_child(sites, tower.get_index()); sites.add_child(plot); lot = Lot.new(); banner = Banner.new(); banner.position = Vector2(618, ground - 1); banner.visible = false; var signs := Node2D.new(); add_child(signs); move_child(signs, folk.get_index()); signs.add_child(banner); nudge = Nudge.new(); nudge.visible = false; fx.add_child(nudge);
 	near = Near.new(); add_child(near); weather = Weather.new().setup(self); add_child(weather); day = Daylight.new().setup(self); add_child(day)
 	(back_pic.material as CanvasItemMaterial).light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; Pal._add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED        # the sky has its own colours, and lights stay bright at night
 	bugs = _motes(20, 6.0, Vector2(520, 46), Vector2(4, 12), 0.09, 0.16, [Color(0.86, 1.0, 0.45, 0), Color(0.86, 1.0, 0.45, 0.95), Color(0.86, 1.0, 0.45, 0)]); bugs.texture = Pal.glow_tex(); bugs.material = Daylight.shine(); bugs.position = Vector2(500, 588); bugs.spread = 180; bugs.gravity = Vector2.ZERO; bugs.emitting = false; bugs.visible = false; fx.add_child(bugs)
@@ -67,7 +77,9 @@ func at_night(lamp: float, stars: float) -> void:
 	flies.emitting = motion and lamp < 0.2; rooks.fair = lamp < 0.5 and weather.grey <= 0.0
 	for c in glowlight.get_children(): if c.has_meta("lamp"): c.modulate.a = c.get_meta("lamp") * (1.0 + 1.6 * lamp)
 	if is_instance_valid(castle): castle.modulate.a = lamp
-	folk.modulate = Color(Color.WHITE.lerp(Color(1.42, 1.26, 1.04), lamp if not playing else 0.0), folk.modulate.a); for p in people: p.lamp.visible = lamp > 0.6        # they carry a light
+	for s in [1, 2, 3]: airs[s].self_modulate.a = 1.0 - 0.45 * stars        # clear air at night, so the windows shine
+	folk.modulate = Color(Color.WHITE.lerp(Color(1.42, 1.26, 1.04), lamp if not playing else 0.0), folk.modulate.a); for s in [1, 2, 3]: crews[s].modulate = Color(folk.modulate, 1.0)
+	for p in people: p.lamp.visible = lamp > 0.6        # they carry a light
 
 
 func _motes(n: int, life: float, box: Vector2, v: Vector2, s0: float, s1: float, cols: Array) -> CPUParticles2D:
@@ -113,11 +125,13 @@ func onto(p: Vector2) -> Vector2: return frame.position + (p - lens.position) * 
 
 
 func set_front(v: float) -> void: front = v; (dark.material as ShaderMaterial).set_shader_parameter("front", v - X0 - cam)
+## Over the chest, for the sign that says what a click brings.
+func over_chest() -> Vector2: return slot(0) + Vector2(-7, -56 if stations.is_empty() or stations[0].step < 3 else -64) * _size(0) * Vector2(1, 1.0)
 func set_lit(v: float) -> void:
 	lit = v; var m := sky.material as ShaderMaterial; m.set_shader_parameter("lit", v)
 	for t: Town in [town, town2]: t.modulate = Color(0.94, 0.97, 1.0).lerp(Color(1.08, 1.02, 0.94), v)
 	town2.modulate = town2.modulate.lerp(Color(0.70, 0.82, 0.96), 0.55)
-	yard_front.modulate = Color.WHITE.lerp(Color(1.06, 1.02, 0.96), v); yard_back.modulate = Color(0.98, 0.99, 1.0).lerp(Color(1.05, 1.02, 0.96), v); hill.modulate = Color.WHITE.lerp(Color(1.06, 1.01, 0.94), v)
+	for s in 4: rows[s].modulate = AIR[s].lerp(Color(1.06, 1.02, 0.96), v); hill.modulate = Color.WHITE.lerp(Color(1.06, 1.01, 0.94), v)
 	if far.has_node("Hills"): (far.get_node("Hills") as Node2D).modulate = Color.WHITE.lerp(Color(1.05, 1.0, 0.94), v)
 	for c in glowlight.get_children(): if c.has_meta("fire"): c.modulate.a = 0.34 * v
 
@@ -131,9 +145,9 @@ func set_motion(on: bool) -> void:
 # ---- the yard climbs the hill
 
 static func step_of(k: int) -> int: return mini(k / EACH, 3)
-func slot(k: int) -> Vector2: var s := step_of(k); return Vector2(66.0 + (k - s * EACH) * [118.0, 112.0, 104.0, 96.0][s], ROWS[s] - (1.0 if s == 0 else 2.0))
-func _row(k: int) -> Node2D: return yard_front if k < EACH else yard_back
-func _size(k: int) -> float: return [1.55, 1.45, 1.22, 1.16][step_of(k)]
+func slot(k: int) -> Vector2: var s := step_of(k); return Vector2(52.0 + 2.0 * s + (k - s * EACH) * GAP[s], ROWS[s] - (1.0 if s == 0 else 2.0))
+func _row(k: int) -> Node2D: return rows[step_of(k)]
+func _size(k: int) -> float: return LARGE[step_of(k)] if k > 0 else 1.68        # the chest is what you click, so nothing near it is larger
 func _reach(k: int) -> Vector2: return Vector2(37.0, 68.0 if k < 10 else 132.0) * _size(k)
 ## Four people work on the steps above the road once there is work up there.
 func _floor(i: int) -> float:
@@ -146,8 +160,18 @@ func set_plot(k: int, ready_: bool) -> void:
 	if k != plot_k:
 		plot_k = k; plot.visible = k >= 0
 		if k >= 0: plot.position = slot(k); plot.scale = Vector2.ONE * _size(k); if motion: plot.modulate.a = 0.0; create_tween().tween_property(plot, "modulate:a", 1.0, 0.8)
-		for i in trees.size(): trees[i].visible = i >= stations.size() and i != k
+		_clear_lot()
 	if plot.ready_ != ready_: plot.ready_ = ready_; plot.queue_redraw()
+
+
+## What grows where nothing stands yet, and the ground that is made ready for the next house.
+func _clear_lot() -> void:
+	for s in [1, 2, 3]: airs[s].modulate.a = 0.22 + 0.78 * clampf((stations.size() - s * EACH + 2.0) / 5.0, 0.0, 1.0)        # an empty hill stays clear
+	var next := stations.size(); for k in trees.size(): trees[k].visible = k > next or (k == next and next == 0)
+	if lot.get_parent() != _row(next): if lot.get_parent(): lot.get_parent().remove_child(lot)
+	lot.visible = next > 0 and next < Rules.STATIONS
+	if lot.visible: if lot.get_parent() == null: _row(next).add_child(lot); _row(next).move_child(lot, 0)
+	if lot.visible: lot.position = slot(next); lot.scale = Vector2.ONE * _size(next)
 
 
 ## A small arrow over the station worth working on next.
@@ -177,13 +201,29 @@ func show_lit(on: bool, w: Dictionary, n: int, stage: int) -> void:
 func set_yard(owned: int, instant := false, lv := PackedInt32Array()) -> void:
 	if owned == 0 and stations.size() > 1 and not instant and day.calm < 1.0: hush = 6.0
 	super(owned, instant, lv); for st in stations: if not st.has_meta("light"): st.set_meta("light", true); _light(st, 15.0, 42.0)
-	for s in [2, 1]: for k in range(s * EACH, mini((s + 1) * EACH, stations.size())): yard_back.move_child(stations[k], -1)        # a lower step stands before a higher one
-	for k in trees.size(): trees[k].visible = k >= owned and k != plot_k
+	_clear_lot()
 	if playing: return
 	for i in people.size():
-		var y := _floor(i); var p := people[i]
-		if absf(p.position.y - y) > 40.0 and y < ground: p.position.y = y; _next(p)        # sent up to a new step
-		else: p.position.y = y
+		var y := _floor(i); var p := people[i]; var far_ := absf(p.position.y - y) > 40.0 and y < ground; p.position.y = y; _house(p, i)
+		if far_: _next(p)        # sent up to a new step
+
+
+## Everybody walks among the houses of their own step, so that a nearer house hides them.
+func _house(p: Person, i: int) -> void:
+	var y := _floor(i); var s := 0 if y >= ground else step_of(ROWS.find(y - 3.0) * EACH); var to: Node2D = folk if s == 0 else crews[s]; if p.get_parent() != to: p.get_parent().remove_child(p); to.add_child(p)
+	var z: float = ps * (0.95 + 0.10 * Pal.hash1(i * 5.7)) * [1.0, 0.86, 0.76, 0.70][s]; p.scale = Vector2(z * (signf(p.scale.x) if p.scale.x != 0.0 else 1.0), z)
+func set_people(list: Array) -> void:
+	super(list); for i in people.size(): _house(people[i], i)
+	if not people.is_empty(): var m := Mark.new(); m.show_behind_parent = true; people[0].add_child(m); people[0].move_child(m, 0)
+
+
+## So that you find yourself: a gold ring on the ground and a small sign over your head.
+class Mark extends Art:
+	func _paint() -> void:
+		for q: Array in [[9.0, 2.7, Color("3a2410", 0.40), 1.8], [9.0, 2.7, Color(Pal.EMBER, 0.92), 0.8]]: var v := PackedVector2Array(); for i in 25: v.append(Vector2(cos(i * TAU / 24.0) * q[0], sin(i * TAU / 24.0) * q[1] + 0.4)); band_(v, q[2], q[3])
+		poly([-4.2, -41.6, 4.2, -41.6, 0, -36.4], Color("2b1b04")); poly([-3.0, -41.0, 3.0, -41.0, 0, -37.4], Pal.EMBER)
+
+
 
 
 func _next(p: Person) -> void:
@@ -194,6 +234,7 @@ func _next(p: Person) -> void:
 		if p.job == Person.Job.HAUL: p.set_job(Person.Job.WALK)
 		if p.job == Person.Job.WALK: p.goal = randf_range(40, 560)
 		p.goal = clampf(p.goal, 40, 560); p.z_index = 0
+	else: p.goal = maxf(p.goal, 132.0); if p.job in [Person.Job.HAMMER, Person.Job.REST] and p.position.x < 132.0: p.set_job(Person.Job.WALK); p.goal = 132.0 + randf() * 200.0        # nobody stands in front of the chest
 	p.speed *= 1.25
 
 
@@ -303,18 +344,40 @@ func set_road(count: int) -> void:
 		k.done(); k.position = Vector2(x, y); marks.append(k.position); beacons.add_child(k); beacons.add_child(Pal.glow(Vector2(x, y - h * 0.4), lerpf(26, 14, u), Color("ffd27a"), 0.32))
 
 
+## What grows on a place: t a tree, l a large one, s shrubs, r a rock, . nothing. Groups with air between them, so that it does not look planted in rows.
+const GROWS: Array[String] = ["", "s.", ".t", "r.", "tl", "lts", "..", "m.m", "s.t", "ltl", "tl", ".s", ".m", "s", "lts", "ltt", "s", "t.", ".m", "tl"]
 func _yard_trees(land: int, n: int) -> void:
 	for t in trees: t.queue_free()
 	trees.clear()
 	for k in 20:
-		var r := Relief.new(); var l := Color(LANDS[land][9]); var d := Color(LANDS[land][10]); var c := 3; var tall_ := [0.95, 1.2, 1.2, 1.2][step_of(k)] as float
-		for i in c:
-			var at := Vector2(-32 + i * 32 + 12 * Pal.hash1(k * 3.3 + i + n), 3); var big := Pal.hash1(k * 5.1 + i * 7.0 + n); var kind := (k * 2 + i) % 5
-			if land == 2: r.pine(at, (44.0 + 34.0 * big) * tall_, l, d)
-			elif kind == 3: r.shrub(at - Vector2(0, 3), 7.0 + 5.0 * big, l.lerp(d, 0.35)); r.shrub(at + Vector2(9, -2), 5.0 + 3.0 * big, l.lerp(d, 0.2))
-			elif kind == 4 and land == 1: _ruin(r, at, (30.0 + 14.0 * big) * tall_, l)
-			else: r.tree(at, (40.0 + 26.0 * big) * tall_, l.lerp(Color("f7d05a"), 0.5 * big) if land == 1 else l, d.lerp(l, 0.15 * big))
-		r.done(); r.position = slot(k); r.visible = k >= stations.size(); _row(k).add_child(r); _row(k).move_child(r, 0); trees.append(r)
+		var r := Relief.new(); var s := step_of(k); var l := Color(LANDS[land][9]).lerp(HAZE[land], 0.09 * s); var d := Color(LANDS[land][10]).lerp(HAZE[land], 0.15 * s); var tall_: float = [1.0, 0.95, 0.86, 0.80][s]; var what := GROWS[k]
+		for i in what.length():
+			var big := Pal.hash1(k * 5.1 + i * 7.0 + n); var at := Vector2((i - (what.length() - 1) * 0.5) * 46.0 + 16.0 * (Pal.hash1(k * 3.3 + i + n) - 0.5), 3)
+			match what[i]:
+				"t", "l":
+					var h := ((66.0 if what[i] == "l" else 44.0) + 16.0 * big) * tall_
+					if land == 2: r.pine(at, h * 1.15, l, d)
+					elif land == 1 and k % 7 == 2: _ruin(r, at, h * 0.62, l)
+					else: r.tree(at, h, l.lerp(Color("f7d05a"), 0.5 * big) if land == 1 else l, d.lerp(l, 0.15 * big))
+				"s": r.shrub(at - Vector2(0, 3), (7.0 + 4.0 * big) * tall_, l.lerp(d, 0.35)); r.shrub(at + Vector2(13, -2), (5.0 + 2.0 * big) * tall_, l.lerp(d, 0.2))
+				"m":        # sheep
+					var z := tall_ * 0.92; var dark := Color("4a3f3a")
+					for j in 2:
+						var o := at + Vector2(j * 17.0 - 4.0, j * 1.5) * z
+						for x: float in [-4.0, 3.4]: r.quad(o + Vector2(x, -4) * z, o + Vector2(x + 1.4, -4) * z, o + Vector2(x + 1.4, 0) * z, o + Vector2(x, 0) * z, dark, dark, dark, dark)
+						r.shrub(o + Vector2(0, -6) * z, 4.6 * z, Color("f4efe2").darkened(0.05 * j)); r.shrub(o + Vector2(7.6 - 15.2 * j, -8.4) * z, 1.9 * z, dark)
+				"r": var c := Hill.WALL[land].lerp(HAZE[land], 0.12 * s); r.flat(at + Vector2(-13, 0), at + Vector2(-6, -12) , at + Vector2(1, 0), c.lightened(0.12)); r.flat(at + Vector2(-6, -12), at + Vector2(9, -7), at + Vector2(1, 0), c.darkened(0.10)); r.flat(at + Vector2(9, -7), at + Vector2(14, 0), at + Vector2(1, 0), c.darkened(0.26)); r.shrub(at + Vector2(16, -2), 4.0, l.lerp(d, 0.3))
+		r.done(); r.position = slot(k); _row(k).add_child(r); _row(k).move_child(r, 0); trees.append(r)
+	_clear_lot(); _airs(land)
+
+
+## Haze in front of a step: it hides the foot of what stands there and thins out upwards, so the roofs of the next step stand clear before it.
+func _airs(land: int) -> void:
+	for s in [1, 2, 3]:
+		var r := airs[s]; r.v.clear(); r.c.clear(); var y := ROWS[s]; var c := HAZE[land]; var much: float = [0.0, 0.26, 0.30, 0.32][s]; var x1: float = [0.0, 598.0, 566.0, 534.0][s]; var at := [[-46.0, 0.0], [-10.0, 0.42], [12.0, 0.95], [44.0, 0.90], [102.0, 0.0]]
+		for i in 4:
+			var a := Color(c, much * at[i][1]); var b := Color(c, much * at[i + 1][1]); var ya: float = y + at[i][0]; var yb: float = y + at[i + 1][0]; r.quad(Vector2(X0, ya), Vector2(x1, ya), Vector2(x1, yb), Vector2(X0, yb), a, a, b, b); r.quad(Vector2(x1, ya), Vector2(x1 + 70, ya), Vector2(x1 + 100, yb), Vector2(x1, yb), a, Color(c, 0.0), Color(c, 0.0), b)
+		r.done()
 
 
 ## While a boss only waits, all of it fits under the box of the next raid. In the fight it has its full size.
@@ -322,8 +385,27 @@ const WAITS := 225.0
 func set_week(w: Dictionary, n: int, progress: float, stage: int) -> void:
 	super(w, n, progress, stage); if not playing: tower.scale = Vector2.ONE * minf(ts, WAITS / maxf(1.0, tower.top()))
 func play_raid(info: Dictionary, n: int, star: int) -> void:
-	if not playing: tower.scale = Vector2.ONE * ts
-	ps = 1.6; super(info, n, star); ps = PEOPLE
+	if playing: return
+	var from := tower.position; var small := tower.scale; _arena(true); ps = 1.75; super(info, n, star); ps = PEOPLE
+	if motion: tower.position = from; tower.scale = small; var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE); t.tween_property(tower, "position:x", FIGHT, 0.9); t.tween_property(tower, "scale", Vector2.ONE * ts, 0.9)
+func end_raid() -> void: _arena(false); super()
+
+
+## A fight takes place out on the open road: the boss steps back from the town and shows its full size, the town pales behind the fighters, and the next town is farther off.
+const HOME := 800.0
+const FIGHT := 950.0
+var veil: Relief
+func _arena(on: bool) -> void:
+	tower_x = FIGHT if on else HOME; ts = 2.9 if on else 2.25; tower.position = Vector2(tower_x, base); tower.scale = Vector2.ONE * (ts if on else minf(ts, WAITS / maxf(1.0, tower.top()))); foot.position.x = tower_x; foot.scale.x = (430.0 if on else 330.0) / 92.0
+	front0 = tower_x + (300.0 if on else 190.0); set_front(front0); town.position.x = HOME + 214.0 + (230.0 if on else 0.0); town2.position.x = HOME + 262.0 + (230.0 if on else 0.0)
+	if on and veil == null:
+		veil = Relief.new(); var c := Color("b9d3e4"); var x := [X0, 420.0, 640.0, 830.0]; var a := [0.62, 0.55, 0.30, 0.0]
+		for i in 3: veil.quad(Vector2(x[i], 60), Vector2(x[i + 1], 60), Vector2(x[i + 1], 604), Vector2(x[i], 604), Color(c, 0.0), Color(c, 0.0), Color(c, a[i + 1]), Color(c, a[i]))
+		add_child(veil.done()); move_child(veil, yard_front.get_index() + 1)
+	for s in [1, 2, 3]: crews[s].visible = not on        # those who work up there take part in the fight
+	if veil: veil.visible = on; veil.modulate.a = 0.0 if motion else 1.0; if on and motion: create_tween().tween_property(veil, "modulate:a", 1.0, 1.2)
+## The town comes back into the light when the boss is beaten.
+func clear_veil() -> void: if veil: create_tween().tween_property(veil, "modulate:a", 0.0, 1.6)
 
 
 ## The clouds drift so slowly that six pictures a second are enough.
@@ -361,45 +443,68 @@ class Hill extends Build:
 		for q: Array in [[406.0, 556.0, 3.0], [506.0, 590.0, 5.0], [602.0, 650.0, 9.0]]:
 			var x := X0; var j := 0
 			while x < q[1]:
+				if Pal.hash1(j * 1.3 + q[2] * 2.0) < 0.35: x += 60.0; j += 1; continue
 				var h := Pal.hash1(j * 2.9 + q[2]); shrubs.shrub(Vector2(x, q[0]), 5.0 + 6.0 * h, col.lightened(0.12 * h))
 				if land == 0 and j % 3 == 0: for i in 5: var at := Vector2(x + 11.0 * (Pal.hash1(i * 3.0 + j) - 0.5), q[0] - 2.0 - 8.0 * Pal.hash1(i * 7.0 + j)); var fc := [Color("fff6e0"), Color("ff8fa3"), Color("ffd45e")][j % 9 / 3] as Color; shrubs.quad(at, at + Vector2(1.6, 0), at + Vector2(1.6, 1.6), at + Vector2(0, 1.6), fc, fc, fc, fc)
-				x += 16.0 + 46.0 * Pal.hash1(j * 5.7 + q[2]); j += 1
+				x += 20.0 + 66.0 * Pal.hash1(j * 5.7 + q[2]); j += 1
 		add_child(shrubs.done())
 
 
-	func _draw() -> void:
+	func _paint() -> void:
 		var top := GRASS[land]; var low := DEEP[land]
-		_step(300, 540, 612, top.darkened(0.09), low, 2.0); _step(408, 572, 646, top.darkened(0.05), low, 5.0); _step(508, 630, 706, top, low.darkened(0.06), 9.0)
+		var h := Vista.HAZE[land]; _woods(h); _step(300, 540, 612, top.lerp(h, 0.20), low.lerp(h, 0.22), 2.0, 0.55); _step(408, 572, 646, top.lerp(h, 0.10), low.lerp(h, 0.12), 5.0, 0.38); _step(508, 630, 706, top.lerp(h, 0.02), low.lerp(h, 0.03), 9.0, 0.20)
 		# trodden ground under the next boss
-		poly([560, 612, 604, 590, 1030, 590, 1074, 612], DIRT[land].darkened(0.20)); poly([560, 612, 604, 590, 800, 590, 780, 612], DIRT[land].darkened(0.08)); line(604, 590.6, 1030, 590.6, DIRT[land].lightened(0.35), 1.6)
-		for i in 34: var x := 590.0 + i * 13.6; dot(x + 6 * Pal.hash1(i * 3.1), 596 + 11 * Pal.hash1(i * 7.7), 1.4 + 1.5 * Pal.hash1(i * 1.3), WALL[land].darkened(0.30 * Pal.hash1(i * 5.9)))
+		poly([560, 612, 604, 590, 1200, 590, 1250, 612], DIRT[land].darkened(0.20)); poly([560, 612, 604, 590, 800, 590, 780, 612], DIRT[land].darkened(0.08)); line(604, 590.6, 1200, 590.6, DIRT[land].lightened(0.35), 1.6)
+		for i in 45: var x := 590.0 + i * 13.6; dot(x + 6 * Pal.hash1(i * 3.1), 596 + 11 * Pal.hash1(i * 7.7), 1.4 + 1.5 * Pal.hash1(i * 1.3), WALL[land].darkened(0.30 * Pal.hash1(i * 5.9)))
 		_road(top, low)
 
 
-	func _step(y: float, x1: float, x2: float, c: Color, low: Color, s: float) -> void:
-		var v := PackedVector2Array(); var cols := PackedColorArray(); var x := X0
+	## far: how much of the detail the air takes away.
+	func _step(y: float, x1: float, x2: float, c: Color, low: Color, s: float, far: float) -> void:
+		var v := PackedVector2Array(); var cols := PackedColorArray(); var x := X0; var mid := c.lerp(low, 0.30); var foot := c.lerp(low, 0.52)
 		while x <= x1: v.append(Vector2(x, y - 1.6 * sin(x * 0.021 + s) - 1.2)); cols.append(c); x += 20.0
 		for i in 9: var u := i / 8.0; v.append(Vector2(lerpf(x1, x2, u), y + TALL * u * u * (3.0 - 2.0 * u))); cols.append(c.lerp(low, u * 0.45))
-		var lip := v.duplicate(); v.append(Vector2(x2, y + TALL + 4)); cols.append(low); v.append(Vector2(X0, y + TALL + 4)); cols.append(low); draw_polygon(v, cols)
-		var wall_ := WALL[land]
+		var lip := v.duplicate(); v.append(Vector2(x2, y + TALL + 4)); cols.append(foot); v.append(Vector2(X0, y + TALL + 4)); cols.append(foot); shades(v, cols)
+		# the grass falls away below, darker towards the foot, with a few broad lights on it
+		grad(X0, y + 16, x1 - 6 - X0, 44, mid, mid); grad(X0, y + 60, x1 + 16 - X0, 48, mid, foot)
+		var q0 := X0 + 40.0 + 90.0 * Pal.hash1(s); var i_ := 0
+		while q0 < x1 - 60.0:
+			var w := 84.0 + 70.0 * Pal.hash1(i_ * 5.1 + s); var kind := int(Pal.hash1(i_ * 2.3 + s * 1.7) * 3.99); if kind < 3: _field(q0, minf(q0 + w, x1 - 14.0), y, [c.lightened(0.10), c.lerp([Color("e9cf6a"), Color("f3cf72"), Color("ffffff")][land], 0.55), c.lerp(low, 0.55)][kind], mid, far)
+			q0 += w + 14.0 + 60.0 * Pal.hash1(i_ * 7.9 + s); i_ += 1
 		# the wall that holds it, in the shade of the grass that hangs over
-		grad(X0, y + 9, x1 - 10 - X0, 18, wall_.darkened(0.42), wall_.darkened(0.34))
-		for r in 2:
-			x = X0 - r * 9; var i := 0
-			while x < x1 - 8 - r * 6: var w := 15.0 + 11.0 * Pal.hash1(i * 3.7 + s + r); box(x, y + 11 + r * 8.5, w - 1.2, 7.6, wall_.darkened(0.02 + 0.17 * Pal.hash1(i * 7.3 + r * 5.0 + s) + 0.07 * r)); box(x, y + 11 + r * 8.5, w - 1.2, 1.2, wall_.lightened(0.22)); x += w; i += 1
-		grad(X0, y + 9, x1 - 10 - X0, 8, Color(0.10, 0.12, 0.30, 0.42), Color(0.10, 0.12, 0.30, 0.0)); _shade_band(y + 27, y + TALL, x1 + 6)
-		var under := PackedVector2Array(); for q in lip: under.append(q + Vector2(0, 5.5))
-		draw_polyline(under, c.darkened(0.20), 9.0, true); draw_polyline(lip, c.lightened(0.30), 3.0, true)
-		x = X0; var j := 0
-		while x < x1: _tuft(x, y + 13, 4.0 + 4.0 * Pal.hash1(j * 4.3 + s), c.darkened(0.20)); _tuft(x + 7, y - 1, 3.0 + 4.0 * Pal.hash1(j * 3.3 + s), c.lightened(0.16)); x += 11.0 + 25.0 * Pal.hash1(j * 9.9 + s); j += 1
-		# a low fence between the places to build
-		var fx0 := 334.0 if s < 6.0 else 216.0; for i in 3: box(fx0 + i * 15.0, y - 12, 2.6, 13, Color("a87a50")); box(fx0 + i * 15.0, y - 12, 1.0, 13, Color("d9ae7c"))
-		line(fx0 - 2, y - 9, fx0 + 34, y - 9, Color("c4945f"), 1.8); line(fx0 - 2, y - 4.4, fx0 + 34, y - 4.4, Color("a87a50"), 1.8)
+		var wall_ := WALL[land].lerp(mid, 0.18 + far * 0.55); grad(X0, y + 8, x1 - 10 - X0, 14, wall_.darkened(0.30), wall_.darkened(0.24)); x = X0; var n := 0
+		while x < x1 - 8: var w := 20.0 + 15.0 * Pal.hash1(n * 3.7 + s); box(x, y + 10, w - 1.4, 11.0, wall_.darkened(0.02 + (0.12 * (1.0 - far)) * Pal.hash1(n * 7.3 + s))); box(x, y + 10, w - 1.4, 1.3, wall_.lightened(0.16)); x += w; n += 1
+		grad(X0, y + 8, x1 - 10 - X0, 9, Color(0.10, 0.12, 0.30, 0.34), Color(0.10, 0.12, 0.30, 0.0))
+		# the path along the houses
+		grad(X0, y - 2, x1 - 4 - X0, 7, DIRT[land].lerp(c, 0.25 + far * 0.3), DIRT[land].lerp(c, 0.45 + far * 0.3)); box(X0, y - 2, x1 - 4 - X0, 1.0, DIRT[land].lerp(c, far * 0.4).lightened(0.20))
+		var under := PackedVector2Array(); for q in lip: under.append(q + Vector2(0, 6.5))
+		band_(under, c.darkened(0.14), 7.0); for q in under.size(): under[q].y -= 2.4
+		band_(under, c.lightened(0.16), 2.4); x = X0; var j := 0
+		while x < x1: _tuft(x, y + 13, 3.0 + 4.0 * Pal.hash1(j * 4.3 + s), c.darkened(0.16)); x += 17.0 + 40.0 * Pal.hash1(j * 9.9 + s); j += 1
 		# stairs down
-		for i in 11: var sx := x1 - 34 + i * 6.0; box(sx, y + 1 + i * 9.4, 26, 3.6, wall_.lightened(0.34).darkened(0.02 * i)); box(sx, y + 4.6 + i * 9.4, 26, 6.2, wall_.darkened(0.26))
+		for i in 11: var sx := x1 - 34 + i * 6.0; box(sx, y + 1 + i * 9.4, 26, 3.6, wall_.lightened(0.34).darkened(0.02 * i)); box(sx, y + 4.6 + i * 9.4, 26, 6.2, wall_.darkened(0.22))
 
 
-	func _shade_band(y0: float, y1: float, x1: float) -> void: var a := Color(0.05, 0.16, 0.26, 0.0); var b := Color(0.05, 0.16, 0.26, 0.26); draw_polygon(PackedVector2Array([Vector2(X0, y0), Vector2(x1, y0), Vector2(x1 + 40, y1), Vector2(X0, y1)]), PackedColorArray([a, a, b, b]))
+	## A field on the slope, with its furrows running down it.
+	func _field(a: float, b: float, y: float, c: Color, mid: Color, far: float) -> void:
+		c = c.lerp(mid, 0.25 + 0.30 * far); var lean := 16.0; var y0 := y + 33.0; var y1 := y + 80.0
+		fan([a, y0 + 2, (a + b) * 0.5, y0 - 1, b, y0 + 2, b + lean, y1, (a + b) * 0.5 + lean, y1 + 3, a + lean, y1], [c, c, c, Color(c, 0.35), Color(c, 0.35), Color(c, 0.35)])
+		var n := int((b - a) / 9.0); for i in range(1, n): var x := lerpf(a, b, float(i) / n); fan([x - 0.9, y0 + 2, x + 0.9, y0 + 2, x + lean + 1.6, y1, x + lean - 1.6, y1], [c.darkened(0.12), c.darkened(0.12), Color(c.darkened(0.12), 0.0), Color(c.darkened(0.12), 0.0)])
+
+
+	## A far wood behind the town, pale as the air before it: the end of the hill.
+	func _woods(h: Color) -> void:
+		for q: Array in [[0.74, 262.0, 26.0, 7.0], [0.56, 279.0, 21.0, 3.0]]:
+			var c := DEEP[land].lerp(GRASS[land], 0.35).lerp(h, q[0]); var v := PackedVector2Array(); var x := X0; var i := 0; v.append(Vector2(X0, 304))
+			while x < 566.0:
+				var top := lerpf(q[1], 300.0, smoothstep(330.0, 575.0, x)) - 9.0 * sin(x * 0.007 + q[3]); var w: float = q[2] * (0.6 + 0.6 * Pal.hash1(i * 3.1 + q[3])); var up := w * (0.9 + 0.5 * Pal.hash1(i * 7.7)) * (1.0 - 0.6 * smoothstep(400.0, 566.0, x))
+				if land == 2: v.append(Vector2(x, top)); v.append(Vector2(x + w * 0.5, top - up * 1.5)); v.append(Vector2(x + w, top))
+				else: for a in 6: v.append(Vector2(x + w * 0.5, top) - Vector2(cos(a * PI / 5.0) * w * 0.5, sin(a * PI / 5.0) * up * 0.8))
+				x += w; i += 1
+			v.append(Vector2(x, 304)); flat_(v, c)
+
+
+	func _shade_band(y0: float, y1: float, x1: float) -> void: var a := Color(0.05, 0.16, 0.26, 0.0); var b := Color(0.05, 0.16, 0.26, 0.26); shades(PackedVector2Array([Vector2(X0, y0), Vector2(x1, y0), Vector2(x1 + 40, y1), Vector2(X0, y1)]), PackedColorArray([a, a, b, b]))
 	func _tuft(x: float, y: float, h: float, c: Color) -> void: line(x, y + 1, x - 2.4, y - h, c, 1.2); line(x + 1.5, y + 1, x + 2, y - h * 1.15, c, 1.2); line(x + 3, y + 1, x + 6, y - h * 0.8, c, 1.2)
 
 
@@ -408,7 +513,7 @@ class Hill extends Build:
 		grad(X0, y, X1 - X0, 25, d.lightened(0.10), d.darkened(0.06)); box(X0, y, X1 - X0, 1.8, d.lightened(0.45)); var x := X0; var i := 0
 		for q: Array in [[7.0, 3.2], [17.0, 3.8]]: box(X0, y + q[0], X1 - X0, q[1], d.darkened(0.13)); box(X0, y + q[0] + q[1], X1 - X0, 0.9, d.lightened(0.30))
 		while x < X1:
-			var r := Pal.hash1(i * 5.1); draw_line(Vector2(x, y + 3 + 20 * r), Vector2(x + 7 + 16 * Pal.hash1(i * 2.3), y + 3 + 20 * r), d.darkened(0.10) if i % 2 == 0 else d.lightened(0.24), 1.1, true)
+			var r := Pal.hash1(i * 5.1); band_(PackedVector2Array([Vector2(x, y + 3 + 20 * r), Vector2(x + 7 + 16 * Pal.hash1(i * 2.3), y + 3 + 20 * r)]), d.darkened(0.10) if i % 2 == 0 else d.lightened(0.24), 1.1)
 			if i % 4 == 0: dot(x, y + 4 + 18 * Pal.hash1(i * 8.3), 1.3 + r, WALL[land].darkened(0.12))
 			x += 9.0 + 14.0 * Pal.hash1(i * 6.1); i += 1
 		x = X0; i = 0
@@ -439,10 +544,21 @@ class Near extends Relief:
 		add_child(trees.done())
 
 
+## Ground made ready for the next house: bare earth, the first stones of its foot and some wood.
+class Lot extends Build:
+	func _paint() -> void:
+		var d := Color("b8935f"); oval(1, -2.6, 41, 6.4, Color(d.darkened(0.12), 0.55)); oval(1, -3.0, 36, 5.2, d); oval(-3, -3.8, 28, 3.4, d.lightened(0.14)); var s := Color("c3bdb2")
+		for q: Array in [[-31, -5, 9], [-20, -5.6, 8], [-10, -5.8, 9], [14, -5.6, 9], [24, -5, 8]]: box(q[0], q[1] - 3.0, q[2], 4.4, s.darkened(0.22)); box(q[0], q[1] - 3.0, q[2], 1.6, s.lightened(0.14))
+		for q: Array in [[-33, 0.6, 10], [-21, 1.2, 9], [23, 1.0, 10]]: box(q[0], q[1] - 4.4, q[2], 5.0, s.darkened(0.12)); box(q[0], q[1] - 4.4, q[2], 1.7, s.lightened(0.22))
+		for x: float in [-36.0, 38.0]: line(x, 0, x, -13, Pal.WOOD, 2.8); line(x - 0.7, 0, x - 0.7, -13, Pal.WOOD_L, 1.0); line(x * 0.8, -6, x * 0.8, -17, Pal.WOOD, 2.2); line(x, -11, x * 0.8, -15.5, Color("d8c69c"), 0.9)
+		line(-28.8, -15.5, 0, -12.8, Color("d8c69c"), 0.9); line(0, -12.8, 30.4, -15.5, Color("d8c69c"), 0.9)
+		for i in 3: box(-6 + i * 1.6, 0.2 - i * 2.4, 25 - i * 3.0, 2.0, Color("a5743f").darkened(0.06 * i)); box(-6 + i * 1.6, 0.2 - i * 2.4, 25 - i * 3.0, 0.7, Color("d6a86c"))
+
+
 ## Four stakes, a rope and a small sign: room for one more station.
 class Plot extends Art:
 	var ready_ := false
-	func _draw() -> void:
+	func _paint() -> void:
 		var rope := Color("c9b48a") if not ready_ else Color("f1ddb0"); poly([-29, -1, -24, -13, 25, -13, 30, -1], Color("8a6a44", 0.85)); poly([-22, -3, -19, -11, 20, -11, 23, -3], Color("a9845a", 0.9))
 		for x: Array in [[-24, -13, 12], [25, -13, 12]]: line(x[0], x[1], x[0], x[1] - x[2], Pal.WOOD, 2.6); line(x[0] - 0.6, x[1], x[0] - 0.6, x[1] - x[2], Pal.WOOD_L, 1.0)
 		line(-24, -22, 0, -19, rope, 1.0); line(0, -19, 25, -22, rope, 1.0); line(-29, -12, -24, -22, rope, 1.0); line(30, -12, 25, -22, rope, 1.0)
@@ -480,8 +596,8 @@ class Banner extends Build:
 	func show_mark(c: Color, m: String) -> void:
 		cloth = c; mark = m; visible = true; Build.dye(c); queue_redraw()
 		if is_inside_tree(): get_tree().call_group("cloth", "set_self_modulate", Build.guild)
-	func _draw() -> void:
+	func _paint() -> void:
 		var c := cloth.lightened(0.10); c.s = minf(1.0, c.s * 1.25); var gold := Color("f0bd52")
 		box(-2, -92, 4, 92, Pal.WOOD_D); box(-2, -92, 1.4, 92, Pal.WOOD_L); dot(0, -94, 3, gold); box(-3, -87, 46, 3.0, Pal.WOOD_D); box(-3, -87, 46, 1.0, Pal.WOOD_L); dot(43, -85.6, 2, gold)
 		poly([4, -84, 38, -84, 38, -42, 21, -33, 4, -42], gold); fan([5.6, -84, 36.4, -84, 36.4, -43, 21, -34.8, 5.6, -43], [c.lightened(0.14), c, c.darkened(0.16), c.darkened(0.10), c.lightened(0.04)]); poly([28, -84, 36.4, -84, 36.4, -43, 28, -38.6], Color(0.10, 0.08, 0.30, 0.18))
-		dot(21, -61, 12.4, Color("fff3d8")); Kit.emblem(self, mark, Vector2(21, -61), 0.74, c.darkened(0.45))
+		dot(21, -61, 12.4, Color("fff3d8")); ink.lay(self); Kit.emblem(self, mark, Vector2(21, -61), 0.74, c.darkened(0.45))

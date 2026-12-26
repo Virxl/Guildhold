@@ -31,28 +31,49 @@ static func flip(a: Array, s: float) -> Array:
 static func boot(p: Person.Part, t: int) -> void: var q := pen(p, 0.1, 2.75, 0.152, 0.148, t, 0.0, true); GearIcon._boot(q, t); q.done()
 ## The armor over the clothes of the class. All of them keep the color of their cloak.
 static func torso(p: Person.Part, t: int) -> void:
-	var c := p.c; var m := metal(t); var trim: Color = m[0] if t < 6 else m[3]; var back := c
+	var c := p.c; var m := metal(t); var trim: Color = m[0] if t < 6 else m[3]
 	match p.role():
 		1:
-			var y := -1.0 if tier(p.look, "boots") == 0 else -3.0
-			p.poly([-7.3, y + 0.4, -5.7, -14.0, -4.0, -19.4, 4.0, -19.4, 5.6, -14.0, 7.4, y + 0.4], EDGE); p._head(true); p.draw_set_transform(Vector2.ZERO)
-			p.poly([-6.8, y, -5.3, -14.0, -3.7, -19.0, 3.8, -19.0, 5.2, -14.0, 6.9, y], c); p.poly([-6.8, y, -5.3, -14.0, -3.7, -19.0, -2.5, -19.0, -3.8, -13.0, -4.8, y], c.lightened(0.16)); p.poly([3.0, -19.0, 3.8, -19.0, 5.2, -14.0, 6.9, y, 4.7, y, 3.9, -12.0], c.darkened(0.26))
-			p.poly([-1.2, -10.0, 2.6, -10.0, 3.3, y, -1.7, y], m[3] if t not in [1, 7, 8] else m[2]); p.line(-1.2, -10.0, -1.7, y, m[1], 0.6); p.line(2.6, -10.0, 3.3, y, m[1], 0.6); p.poly([-6.6, y - 1.5, 6.6, y - 1.5, 6.9, y, -6.8, y], trim)
+			var y := 0.0 if tier(p.look, "boots") == 0 else -1.4; var w := 8.0 + 0.15 * t; if t >= 3: _collar(p, t, m)
+			p.poly([-w - 0.6, y + 0.5, -5.7, -13.4, -4.0, -19.4, 4.0, -19.4, 5.6, -13.4, w + 0.4, y + 0.5], EDGE); p._head(true); p.own()
+			p.poly([-w, y, -5.3, -13.4, -3.7, -19.0, 3.8, -19.0, 5.2, -13.4, w - 0.2, y], c); p.poly([-w, y, -5.3, -13.4, -3.7, -19.0, -2.5, -19.0, -3.8, -13.0, 2.6 - w, y], c.lightened(0.16)); p.poly([3.0, -19.0, 3.8, -19.0, 5.2, -13.4, w - 0.2, y, w - 2.8, y, 3.9, -12.0], c.darkened(0.26))
+			p.poly([-1.2, -10.0, 2.6, -10.0, 3.3, y, -1.7, y], m[3] if t not in [1, 7, 8] else m[2]); p.line(-1.2, -10.0, -1.7, y, m[1], 0.6); p.line(2.6, -10.0, 3.3, y, m[1], 0.6); p.poly([-w + 0.35, y - 1.6, w - 0.55, y - 1.6, w - 0.2, y, -w, y], trim)
 			_plate(p, t, 0.285, 0.235); p._neck()
 		2:
-			p.poly([-7.8, -1.4, -6.7, -14.2, -4.0, -19.4, 4.0, -19.4, 5.9, -14.6, 6.3, -3.4], EDGE); p.poly([-7.3, -1.8, -6.2, -14.2, -3.8, -19.0, 0, -19.0, 0, -2.2], back.darkened(0.16)); p.poly([-7.3, -1.8, -6.2, -14.2, -5.2, -16.4, -5.4, -2.0], back.lightened(0.08))
-			p._head(true); p.draw_set_transform(Vector2.ZERO); p.poly([-4.0, -8.0, 5.0, -8.0, 5.9, -3.4, -4.2, -3.4], c); p.poly([3.4, -8.0, 5.0, -8.0, 5.9, -3.4, 4.0, -3.4], c.darkened(0.25)); p.line(-4.2, -3.8, 5.8, -3.8, trim, 0.9); _plate(p, t, 0.300, 0.295); p._neck()
+			p.poly([-4.8, -2.9, -4.6, -14.2, -4.0, -19.4, 4.0, -19.4, 5.9, -14.6, 6.4, -2.9], EDGE)
+			p._head(true); p.own(); p.poly([-4.0, -8.0, 5.0, -8.0, 5.9, -3.4, -4.2, -3.4], c); p.poly([3.4, -8.0, 5.0, -8.0, 5.9, -3.4, 4.0, -3.4], c.darkened(0.25)); p.line(-4.2, -3.8, 5.8, -3.8, trim, 0.9); _plate(p, t, 0.300, 0.295); p._neck()
 		_:
-			var hem: Color = p._tunic(); p.poly([-7.2, -2.4, -6.3, -14.2, -4.0, -19.4, 4.0, -19.4, 5.8, -14.6, 6.4, -3.4], EDGE); p.poly([-6.7, -2.8, -5.9, -14.2, -3.8, -19.0, 0, -19.0, 2, -3.4], c.darkened(0.34)); p._quiver(); p._head(true); p.draw_set_transform(Vector2.ZERO)
+			var hem: Color = p._tunic(); p.poly([-4.4, -3.4, -4.6, -14.2, -4.0, -19.4, 4.0, -19.4, 5.8, -14.6, 6.3, -3.4], EDGE); p._quiver(); p._head(true); p.own()
 			p.poly([-3.8, -9.0, 5.2, -9.0, 5.7, -4.0, -3.6, -4.0], hem); p.poly([3.6, -9.0, 5.2, -9.0, 5.7, -4.0, 4.1, -4.0], hem.darkened(0.2)); p.line(-3.5, -4.4, 5.6, -4.4, trim, 0.9); _plate(p, t, 0.285, 0.275)
-			p.poly([-6.7, -2.8, -5.9, -14.2, -3.8, -19.0, -1.6, -19.0, -3.2, -14.6, -3.9, -3.2], c); p.poly([-6.7, -2.8, -5.9, -14.2, -3.8, -19.0, -2.8, -19.0, -4.7, -13.6, -5.4, -3.0], c.lightened(0.16)); _pad(p, t, -1.0)
+			_pad(p, t, -1.0)
 			p._neck(); p.poly([-4.0, -19.2, -1.6, -20.0, 3.0, -19.8, 4.5, -18.6, 3.0, -17.1, 0.6, -16.4, -2.4, -17.0], c.lightened(0.05)); p.poly([0.6, -16.4, 3.0, -17.1, 4.5, -18.6, 3.0, -18.4, 1.0, -17.4], c.darkened(0.2)); p.dot(1.2, -16.9, 0.95, m[3])
 	if p.role() in [1, 2]: p.poly([-2.8, -19.7, 3.4, -19.7, 3.6, -17.9, 0.5, -17.1, -2.9, -17.9], m[2]); p.line(-2.8, -18.0, 0.5, -17.2, m[3], 0.6); p.line(0.5, -17.2, 3.5, -18.0, m[3], 0.6)
 	if t == 8: glow(p, 0.6, -12.0, 8.0, m[3], 0.16)
-static func _plate(p: Person.Part, t: int, kx: float, ky: float) -> void: var q := pen(p, 0.5, -19.2 + 22.0 * ky, kx, ky, t); q.part = "body"; GearIcon._armor(q, t); q.done(); if p.role() != 0: _pad(p, t, -1.0)
+static func _plate(p: Person.Part, t: int, kx: float, ky: float) -> void: var q := pen(p, 0.5, -19.2 + 22.0 * ky, kx, ky, t); q.part = "body"; q.at = _build(p) * q.at; GearIcon._armor(q, t); q.done(); p.own(); if p.role() != 0: _pad(p, t, -1.0)
 ## One shoulder by itself. The right one lies over the arm.
-static func _pad(p: Person.Part, t: int, side: float) -> void: var k := 0.235; var q := pen(p, 0.3 if side < 0.0 else -0.1, -12.1, k, k, t); q.part = "right"; q.at = q.at * Transform2D(0.0, Vector2(side, 1.0), 0.0, Vector2.ZERO); GearIcon._armor(q, t); q.done()
+static func _pad(p: Person.Part, t: int, side: float) -> void: var k: float = [0.215, 0.225, 0.262, 0.235][p.role()] + 0.004 * t; var q := pen(p, 0.3 if side < 0.0 else -0.1, -12.1 + 18.0 * (k - 0.235), k, k, t); q.part = "right"; q.at = _build(p) * q.at * Transform2D(0.0, Vector2(side, 1.0), 0.0, Vector2.ZERO); GearIcon._armor(q, t); q.done(); if side < 0.0: p.own()
 static func pad(p: Person.Part) -> void: var t := tier(p.look, "armor"); if t > 1: _pad(p, t, 1.0)
+
+
+static func _build(p: Person.Part) -> Transform2D: var b := Person.Part.BUILD[p.role()]; return Transform2D(0.0, b, 0.0, Vector2(0, -19.4 * (1.0 - b.y)))
+## A mage's collar stands up behind the head, higher with every tier.
+static func _collar(p: Person.Part, t: int, m: Array) -> void:
+	var h := 21.0 + 0.45 * t; var w := 6.4 + 0.42 * t
+	for s: float in [-1.0, 1.0]: p.poly(flip([1.0, -17.0, 6.0, -16.4, w + 0.6, -h - 0.9, 4.6, -h + 1.6], s), EDGE); p.poly(flip([1.0, -17.4, 5.6, -16.9, w, -h, 4.8, -h + 2.2], s), p.c.darkened(0.30) if s > 0.0 else p.c.lightened(0.06)); p.line(s * 5.6, -16.9, s * w, -h, m[3] if t > 4 else p.c.lightened(0.35), 0.7)
+
+
+## The cape. A ranger's is short and stands off to the back, a knight's falls to the heels. It grows, gets a border and then a torn or jagged hem with the tier of the armor; its place is 0, 0 at the neck.
+static func cape(p: Person.Part) -> void:
+	var r := p.role(); var t := tier(p.look, "armor"); if r == 3 or (r == 1 and t < 5): return
+	var c := p.c; var m := metal(maxi(t, 1)); var w: float = [8.6, 8.4, 9.0][r] + 0.42 * t; var y: float = ([-6.6, -1.8, -3.4][r] + [0.36, 0.12, 0.30][r] * t) + 18.5; var trim: Color = m[1] if t < 5 else GOLD if t in [5, 7] else m[3]
+	var hem: Array = []; var teeth := t in [6, 8]; var k := 5 if teeth else 4
+	for i in k + 1: var x := lerpf(-w, 3.6, float(i) / k); hem.append_array([x, y - 0.5 * i + (0.9 if i % 2 == 0 else 0.0)]); if teeth and i < k: hem.append_array([x + (w + 3.6) / k * 0.62, y - 0.5 * i - 2.6])
+	var side := [-3.4, -0.6, -5.7, 3.4, -w * 0.84, y * 0.62]; var v := side + hem + [3.8, -0.6]; var o := Limb.pts(v); o.append(o[0]); p.band_(o, EDGE, 1.5, false); p.poly(v, c.darkened(0.20))
+	p.poly([-3.4, -0.6, -5.7, 3.4, -w * 0.84, y * 0.62, -w, y + 0.7, -w + 2.4, y - 0.4, -w * 0.62, y * 0.6, -3.6, 3.6], c.lightened(0.14)); p.line(-3.4, 4.0, -w * 0.50, y - 1.6, c.darkened(0.42), 0.6); p.line(-0.6, 5.0, -w * 0.12, y - 1.8, c.darkened(0.42), 0.6)
+	if t >= 3: p.band_(Limb.pts(hem), trim, 1.1 if t < 5 else 1.5, false)
+	if t == 8: glow(p, -w * 0.5, y - 1.0, 7.0, m[3], 0.30)
+	if r == 2 and p.pull > 0.0:        # the shield is carried on the back when it is not in the hand
+		p.turn_to(Vector2(-6.4, 8.6), 0.16, Vector2(0.86, 0.96)); p._shield(); p.turn_to()
 
 
 static func sleeve(p: Person.Part, t: int) -> void:

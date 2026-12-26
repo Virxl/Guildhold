@@ -4,7 +4,7 @@
 	"ranks": [
 		{"name": "Bronze", "unlock": "chest", "title": "Chest keeper", "says": "The treasure chest opens itself 3 times a second while you play."},
 		{"name": "Silver", "unlock": "quests", "title": "Quest master", "says": "Quests are done by themselves while you play."},
-		{"name": "Gold", "unlock": "buyer", "title": "Steward", "says": "Business levels that cost under 1% of your gold are bought by themselves while you play."},
+		{"name": "Gold", "unlock": "buyer", "title": "Steward", "says": "Business levels that cost under 1% of your gold are bought automatically while you play."},
 		{"name": "Platinum", "unlock": "sweep", "title": "More attacks", "says": "You can save up 15 attacks for a raid instead of 10."},
 		{"name": "Diamond", "unlock": "open", "title": "Old partners", "says": "Your first 6 businesses are open at level 10 after every prestige, starting with this one."},
 		{"name": "Master", "unlock": "away", "title": "Night watch", "says": "The town keeps its full income for 3 days, not just for 1."},

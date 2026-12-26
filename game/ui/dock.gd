@@ -42,9 +42,11 @@ class Item extends Button:
 	func shine() -> void: fresh = 9.0; set_process(dock.motion); queue_redraw()
 	func _process(d: float) -> void: fresh = maxf(0.0, fresh - d); queue_redraw(); if fresh <= 0.0: set_process(false)
 	func _draw() -> void:
-		var over := is_hovered(); icon_.main = on or over or fresh > 0.0; icon_.queue_redraw(); var r := Rect2(6, 3, size.x - 12, size.y - 6)
-		if fresh > 0.0: var u := 0.5 + 0.5 * sin(fresh * 5.0) if dock.motion else 0.6; for i in 3: draw_style_box(Kit.flat(Color(1.0, 0.74, 0.32, (0.06 + 0.08 * u) * minf(1.0, fresh)), 9 + i * 2), r.grow(1.0 + i * 2.0))
-		if on or over: draw_style_box(Kit.flat(Color(Pal.HOVER, 1.0 if on else 0.55), 9, Color(Pal.GOLD, 0.6) if on else Color.TRANSPARENT), r)
+		var over := is_hovered(); icon_.main = on or over or fresh > 0.0; icon_.hue = Pal.area(kind).lerp(Pal.CREAM, 0.30) if on else Color("ffe2a0") if fresh > 0.0 else Color(0, 0, 0, 0); icon_.queue_redraw(); var r := Rect2(6, 3, size.x - 12, size.y - 6)
+		if fresh > 0.0 and not on:        # new: a gold frame with light inside, which comes and goes slowly
+			var u := 0.5 + 0.5 * sin(fresh * 4.0) if dock.motion else 1.0; var s := Kit.level("raised"); s.radius = 9; s.shade = 0; s.thick = 2; s.bg = Pal.HOVER; s.frame = Pal.GOLD.lerp(Color("ffe6a4"), u); s.up = Color(1.0, 0.84, 0.45, 0.20 + 0.20 * u); draw_style_box(s, r)
+		if on: var s := Kit.level("raised"); s.radius = 9; s.shade = 0; s.frame = Color(Pal.GOLD, 0.65); s.bg = Pal.HOVER.lerp(Pal.area(kind), 0.10); draw_style_box(s, r)
+		elif over: draw_style_box(Kit.flat(Color(Pal.HOVER, 0.55), 9), r)
 		if on: draw_style_box(Kit.flat(Pal.EMBER, 1), Rect2(1, 14, 3, size.y - 28))
 		draw_string(Kit.sans(true), Vector2(0, size.y - 11), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Pal.CREAM if on or over or fresh > 0.0 else Pal.MUTED)
 		if status != "":

@@ -23,7 +23,7 @@ func fresh(many := 5) -> void:
 
 
 func _init() -> void:
-	basics(); raid_week(); tasks(); sizes(); chest(); chat(); words_(); people_(); shop(); twice(); old_save(); broken(); link(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
+	basics(); raid_week(); tasks(); sizes(); chest(); chat(); words_(); people_(); shop(); twice(); old_save(); broken(); link(); muted(); leaving(); nobody_leads(); alone(); print("RESULT %d checks, %d failed" % [n, bad]); quit()
 
 
 ## A clan task fits those who play: their own pace, nobody who is away, and no silly numbers.
@@ -113,7 +113,7 @@ func tasks() -> void:
 	ok(server.bonus_income(t) == 0.0, "none"); task(0, "quest", 1, "income"); ask("p3", "progress", {kind = "quest", n = 1}); ok(is_equal_approx(server.bonus_income(t), 0.1) and is_equal_approx(server.bonus_income(t + 3599.0), 0.1) and server.bonus_income(t + 3601.0) == 0.0, "10% for an hour"); for i in 9: task(0, "quest", 1, "income"); ask("p3", "progress", {kind = "quest", n = 1})
 	ok(server.bonus_income(t + 4 * 3600.0 - 1.0) > 0.0 and server.bonus_income(t + 4 * 3600.0 + 1.0) == 0.0, "four hours at most")
 	# an old one does not stand in the way for ever, and nobody waits for those who have left
-	for x: String in server.members: server.members[x].seen = t
+	for x: String in server.members: server.members[x].seen = t; server.members[x].played = t
 	task(1, "upgrade", 45, "income"); ask("p1", "progress", {kind = "upgrade", n = 20}); server.goals[1].at = t - 172801.0; ask("p1", "take"); ok(server.goals[1].kind != "upgrade" and int(server.goals[1].by.p1) > 0, "after two days another takes its place"); task(1, "quest", 40, "income"); ask("p4", "leave"); ask("p3", "leave"); ok(int(server.goals[1].need) == 25, "three have less to do: %s" % server.goals[1].need)
 
 
@@ -193,3 +193,60 @@ func broken() -> void:
 func link() -> void:
 	var l := LocalGuild.new(); l.me = "p0"; ok(not l.online() and l.search("") == [] and l.requests() == [] and l.invitations() == [], "nobody is made up"); for o: Dictionary in [l.join("x", {}, t), l.ask("x", {}, t), l.cancel("x", t), l.refuse("x", t), l.invite("Rowan", t)]: ok(not o.ok and o.why == "offline", "offline")
 	ok(l.create(who_(0), "Mine", 1, 1, t).ok and l.has() and l.create(who_(0), "Two", 1, 1, t).why == "already" and l.send("say", {text = "alone"}, t).ok and GuildLink.card(l.guild).members == 1, "alone it works"); ok(l.receive(json(l.guild.to_dict())) and not l.receive({}), "a copy is taken"); var a := GuildLink.once({k = 1}); ok(a.k == 1 and str(a.rid).length() == 16 and GuildLink.once({}).rid != a.rid, "numbered requests"); ok(l.send("leave", {}, t).ok and not l.has(), "gone")
+
+
+## Kept from writing for a day: by whom, whom, and for how long.
+func muted() -> void:
+	fresh(5); ask("p0", "promote", {who = "p1"}); ask("p0", "promote", {who = "p2"}); ok(whys("p3", "mute", {who = "p4"}) == "rank" and whys("p1", "mute", {who = "p2"}) == "rank" and whys("p1", "mute", {who = "p0"}) == "rank" and whys("p0", "mute", {who = "p0"}) == "rank" and whys("p0", "mute", {who = "nobody"}) == "not_there" and whys("p1", "mute") == "not_there", "only those above")
+	ok(ask("p1", "mute", {who = "p3"}).ok and whys("p3", "say", {text = "hm"}) == "muted" and ask("p4", "say", {text = "hm"}).ok and server.quiet_left("p3", t) == 86400.0, "for a day"); ok(whys("p3", "unmute", {who = "p3"}) == "rank", "not by themselves"); ask("p3", "leave"); ask("p3", "join", who_(3)); ok(whys("p3", "say", {text = "hm"}) == "muted", "also for whoever leaves and comes back"); t += 86399.0; ok(whys("p3", "say", {text = "hm"}) == "muted", "to the last second")
+	t += 2.0; ok(ask("p3", "say", {text = "hm"}).ok, "then it is over"); ask("p0", "take"); ok(server.quiet.is_empty(), "and forgotten"); ask("p0", "mute", {who = "p1"}); ok(ask("p2", "unmute", {who = "p1"}).get("why") == "rank" and ask("p0", "unmute", {who = "p1"}).ok and ask("p1", "say", {text = "ok"}).ok, "taken back by the leader")
+	var d: Dictionary = json(server.to_dict()); d.erase("quiet"); ok(GuildState.from_dict(d).quiet.is_empty(), "a clan from before"); d.quiet = {p1 = "x", p2 = [], p3 = 9e99}; ok(GuildState.from_dict(d) != null, "nonsense does no harm")
+
+
+## What somebody has earned and not collected goes with them, once.
+func leaving() -> void:
+	fresh(4); t = monday() + 10.0; ask("p0", "take"); server._fill(20, t); for x in ["p1", "p2", "p3"]: server.members[x].week_points = 3
+	server._send(["p1", "p2"], {what = "goal", kind = "quest", minutes = 5.0, at = t, coins = 1}); ask("p1", "chest"); ask("p1", "take"); ask("p1", "leave"); ok(server.owed.get("p1", []).is_empty(), "nothing is left over for whoever has collected everything")
+	ask("p0", "remove", {who = "p2"}); var got: Array = GuildState.letters_(json(server.owed.p2)); var rolls := {}; for m: Dictionary in got: rolls[m.roll] = true
+	ok(got.size() == server.chest_steps() + 1 and rolls.size() == got.size() and got.filter(func(m: Dictionary) -> bool: return m.what == "chest").size() == server.chest_steps(), "the letter and every chest that was not opened: %d" % got.size()); ok(not server.mail.has("p2") and not server.to_dict().has("owed"), "and it is no longer in the clan"); ok(whys("p2", "join", who_(2)) == "barred" and whys("p2", "ask", who_(2)) == "barred", "not straight back"); ask("p0", "invite", {who = "p2", name = "Player 2"}); ask("p2", "join", who_(2)); ok(server.members.has("p2") and server.barred.is_empty() and server.chests("p2") == 0 and ask("p2", "take").mail.is_empty(), "coming back gives none of it again")
+
+
+## Nobody in charge has played for three days: then any member can start the raid.
+func nobody_leads() -> void:
+	fresh(3); t = monday() + 10.0; ask("p0", "promote", {who = "p1"}); ask("p2", "take"); ok(not server.may_start("p2", t) and server.may_start("p1", t) and not server.may_start("stranger", t), "while they play, they start it")
+	server.members.p0.played = t - 300000.0; server.members.p1.played = t - 200000.0; ok(whys("p2", "start", {n = 0}) == "rank", "an officer was here two days ago")
+	server.members.p1.played = t - 300000.0; ok(server.may_start("p2", t) and not server.may_start("stranger", t) and ask("p2", "start", {n = 0}).ok, "nobody for three days: a member starts it"); ok(server.members.p2.rank == GuildState.MEMBER and whys("p2", "stop") == "rank", "and stays a member")
+
+
+## A clan of one can do everything: what a raid and the hall ask for goes by how many play.
+func alone() -> void:
+	fresh(1); t = monday() + 10.0; ask("p0", "take"); ok(server.recent(t) == 1 and server.goals.size() == int(GuildState.num.goals_at_once), "tasks"); ok(ask("p0", "start", {n = 0}).ok and int(server.raid.size) == 1 and int(server.raid.need) == int(server.boss(0).supplies) and float(server.raid.most) == float(server.boss(0).hp), "a raid for one"); var one := server.need(0)
+	for i in 3: ask("p0", "donate", {k = 0}); server.act("p0", "supply", {b = i}, t)
+	ok(server.given.size() > 0 and one > 0, "the hall takes gold"); fresh(5); ok(server.need(0) > one, "more people, more to give: %d and %d" % [one, server.need(0)])
+
+
+## Who plays, and who only has the game open: raids are for those who play.
+func playing() -> void:
+	fresh(3); var p := who_(0); p.idle = true; ask("p0", "profile", p); var open := t; for i in 80: t += 3600.0; server.there_("p0", t); server.there_("p1", t)
+	ok(server.members.p0.seen == t and server.members.p0.played == open and server.members.p1.played == t, "the leader's game is open, but nobody is at it"); ok(server.recent(t) == 1 and server.may_start("p1", t) and not server.may_start("p9", t), "so another may start, and the raid is not made larger for the leader"); ask("p0", "progress", {kind = "upgrade", n = 1}); ask("p0", "take"); ok(server.may_start("p1", t), "what a game does by itself is not playing")
+	ask("p0", "say", {text = "back"}); ok(not server.may_start("p1", t) and server.recent(t) == 2, "a word is"); t += 4 * 86400.0; p.idle = false; ask("p0", "profile", p); ok(server.members.p0.played == t, "and so is a click")
+	var d: Dictionary = json(server.to_dict()); for x: String in d.members: d.members[x].erase("played"); d.members.p2.seen = t - 100.0
+	ok(GuildState.from_dict(d).members.p2.played == t - 100.0, "a clan from before says only who was there"); var q := who_(0); q.erase("idle"); ask("p0", "profile", q); t += 500000.0; server.there_("p0", t); ok(server.members.p0.played == t, "and so does an older game")
+
+
+## Requests nobody answers end after two weeks. An old invitation gets back who sent it, if that is clear.
+func waiting_() -> void:
+	fresh(2); server.entry = "ask"; ask("x1", "ask", who_(7)); t += 13 * 86400.0; ask("p0", "take"); ok(server.asked.has("x1"), "13 days"); ask("x2", "ask", who_(8)); t += 2 * 86400.0; ask("p0", "take"); ok(server.asked.keys() == ["x2"], "15 days"); server.asked.x2.at = 0.0; ask("p0", "take"); ok(server.asked.x2.at == t, "one without a time gets it now")
+	fresh(3); ask("p0", "invite", {who = "x5", name = "Maria"}); var d: Dictionary = json(server.to_dict()); d.invited.x5.erase("by_id"); ok(GuildState.from_dict(d).invited.x5.by_id == "p0", "by its name"); d.members.p2.name = "Player 0"; ok(GuildState.from_dict(d).invited.x5.by_id == "", "not if two have that name"); d.invited.x5.by = "Gone"; ok(GuildState.from_dict(d).invited.x5.by_id == "", "nor if nobody has")
+
+
+## What is given again after a step back has the same number, and what is given another time has another.
+func rolls() -> void:
+	fresh(2); t = monday() + 10.0; ask("p0", "take"); server._fill(20, t); for x in ["p0", "p1"]: server.members[x].week_points = 3
+	server.members.p0.coins = 500; var before: Dictionary = json(server.to_dict()); var run := func() -> Array:
+		server = GuildState.from_dict(json(before)); t += 3.0; server.act("p0", "chest", {}, t); server.act("p0", "buy", {id = "materials"}, t); server.act("p0", "buy", {id = "materials"}, t); server._gone("p1", t); return [server.mail.p0.map(func(m: Dictionary) -> int: return int(m.roll)), server.owed.p1.map(func(m: Dictionary) -> int: return int(m.roll))]
+	var a: Array = run.call(); var b: Array = run.call(); ok(a == b and a[0].size() == 5 and a[1].size() == 3, "chests and what is bought: %s %s" % [a, b]); var all: Dictionary = {}; for r: int in a[0] + a[1]: all[r] = true
+	ok(all.size() == 8, "each its own"); server.act("p1", "join", who_(1), t); server.members.p1.coins = 500; server.act("p1", "buy", {id = "materials"}, t); server.act("p1", "leave", {}, t); server.owed.clear(); t += 1.0; server.act("p1", "join", who_(1), t); server.members.p1.coins = 500; server.act("p1", "buy", {id = "materials"}, t); ok(not all.has(int(server.mail.p1[0].roll)), "bought again on the same day after coming back is another")
+	fresh(2); ask("p0", "start", {n = 0}); for k in 3: server._bring("p0", k, 9999, t)
+	server.raid.hp = 1.0; before = json(server.to_dict()); var win := func() -> Array: server = GuildState.from_dict(json(before)); t += 3.0; server.act("p0", "hit", {}, t); return server.mail.p0.map(func(m: Dictionary) -> int: return int(m.roll))
+	a = win.call(); b = win.call(); ok(a == b and a.size() >= 4 and a.size() == a.reduce(func(q: Dictionary, r: int) -> Dictionary: q[r] = true; return q, {}).size(), "a raid that is won again after a step back pays the same: %s %s" % [a, b])

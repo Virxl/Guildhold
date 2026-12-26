@@ -6,6 +6,13 @@ const PAPER := Color("243157")        # a card somebody stands on or a print han
 const PRINT := Pal.CREAM              # the words on it
 const PRINT_2 := Pal.MUTED            # and the smaller ones
 
+# four sizes of words: the name of a page, a heading, a number that matters, and everything else. Nothing is smaller than NOTE
+const TITLE := 28
+const HEAD := 19
+const VALUE := 17
+const NOTE := 14
+
+static var motion := true             # the setting Animations. Whatever moves in the menus asks here
 static var _serif: Font
 static var _sans: Font
 static var _bold: Font
@@ -71,7 +78,18 @@ static func amount(s: String, z := 16, c := Pal.CREAM) -> HBoxContainer: var h :
 ## kind: "go" (bright gold, the one main action), "soft" (outlined), "quiet" (text only), "wait" (not yet); "print" and "note" are older names for "go" and "quiet"
 static func button(s: String, kind := "soft", size := 14) -> Button:
 	var b := Button.new(); b.text = s; b.focus_mode = Control.FOCUS_ALL; b.add_theme_font_override("font", sans(true)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	paint(b, kind); return b
+	paint(b, kind); give(b); return b
+
+
+## It gives a little under the mouse button. Only the picture of it: its place and its size stay.
+static func give(b: BaseButton, much := 0.965) -> void:
+	b.offset_transform_visual_only = true; b.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+	b.button_down.connect(func() -> void: if motion: b.offset_transform_enabled = true; b.create_tween().tween_property(b, "offset_transform_scale", Vector2.ONE * much, 0.05))
+	b.button_up.connect(func() -> void: if b.offset_transform_enabled and b.is_inside_tree(): var t := b.create_tween(); t.tween_property(b, "offset_transform_scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); t.tween_callback(func() -> void: b.offset_transform_enabled = false))
+## Something new comes in from a little below. after: seconds until it starts.
+static func arrive(c: Control, after := 0.0, from := 10.0) -> void:
+	if not motion: return
+	c.offset_transform_visual_only = true; c.offset_transform_enabled = true; c.offset_transform_position = Vector2(0, from); c.modulate.a = 0.0; var t := c.create_tween().set_parallel(); t.tween_property(c, "offset_transform_position", Vector2.ZERO, 0.16).set_delay(after).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.tween_property(c, "modulate:a", 1.0, 0.12).set_delay(after); t.chain().tween_callback(func() -> void: c.offset_transform_enabled = false)
 
 
 static func paint(b: Button, kind: String) -> void:
@@ -80,7 +98,7 @@ static func paint(b: Button, kind: String) -> void:
 	var fg := Pal.ON
 	for n in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(n, plate(kind, n))
 	match kind:
-		"soft": fg = Pal.CREAM
+		"soft", "pay": fg = Pal.CREAM
 		"quiet": fg = Pal.MUTED
 		"wait": fg = Pal.FAINT
 	var ring := flat(Color(0, 0, 0, 0), 8, Pal.CREAM); ring.draw_center = false; ring.set_border_width_all(2); ring.set_expand_margin_all(3.0 if kind == "go" else 0.0); b.add_theme_stylebox_override("focus", ring)
@@ -99,6 +117,7 @@ static func body(kind: String, state := "normal") -> Plate:
 		"go":
 			s.bg = Color("ffd067") if state == "hover" else Color("d99a2e") if state == "pressed" else Color("f4b540"); s.frame = Color("ffe3a0") if state != "pressed" else Color("b57f24"); s.up = Color(1.0, 0.97, 0.80, 0.42 if state != "pressed" else 0.0); s.down = Color(0.62, 0.32, 0.02, 0.30); s.shade = 5 if state != "pressed" else 0; s.shadow = Color(0.0, 0.0, 0.02, 0.38)
 		"soft": s.bg = Pal.HOVER if state == "hover" else Pal.PANEL if state == "pressed" else Color("243157"); s.frame = Pal.GOLD if state == "hover" else Color("586899"); s.up = Color(0.72, 0.82, 1.0, 0.11 if state != "pressed" else 0.0)
+		"pay": s.bg = Color("4a5488") if state == "hover" else Color("262f56") if state == "pressed" else Color("36406f"); s.frame = Pal.EMBER if state == "hover" else Pal.GOLD; s.up = Color(1.0, 0.86, 0.55, 0.20 if state != "pressed" else 0.0)        # you can pay, one of several on the page
 		"quiet": if state != "normal": s.bg = Color(0.75, 0.84, 1.0, 0.09)
 		"wait": s.bg = Color(0.04, 0.06, 0.12, 0.45); s.frame = Color(Pal.LINE, 0.55)
 	if state == "disabled": s.bg = Color("171f36"); s.frame = Color("333f63"); s.up = Color(1, 1, 1, 0); s.down = Color(0, 0, 0, 0); s.shade = 0
@@ -114,7 +133,7 @@ static func light(ci: RID, r: Rect2, up: Color, down := Color(0, 0, 0, 0), share
 
 ## A plate of deep blue in a thin edge, lit softly from above. Panels, tabs, cards and buttons are all made of it.
 class Plate extends StyleBox:
-	var bg := Color(Pal.PANEL, 0.985); var frame := Pal.GOLD_D; var shade := 18; var radius := 9; var up := Color(0.55, 0.68, 1.0, 0.10); var down := Color(0, 0, 0, 0); var shadow := Color(0.0, 0.01, 0.04, 0.50); var reach := 150.0; var thick := 1
+	var bg := Color(Pal.PANEL, 0.985); var frame := Pal.GOLD_D; var shade := 18; var radius := 9; var up := Color(0.55, 0.68, 1.0, 0.10); var down := Color(0, 0, 0, 0); var shadow := Color(0.0, 0.01, 0.04, 0.50); var reach := 150.0; var thick := 1; var lip := Color(0, 0, 0, 0)        # lip: a fine bright line along the upper edge, for what stands out
 	func pad(x: float, y: float) -> Plate: content_margin_left = x; content_margin_right = x; content_margin_top = y; content_margin_bottom = y; return self
 	func _draw(ci: RID, r: Rect2) -> void:
 		var s := Kit.flat(bg, radius)
@@ -122,6 +141,7 @@ class Plate extends StyleBox:
 		if bg.a > 0.0: s.draw(ci, r)
 		if up.a > 0.0 or down.a > 0.0: Kit.light(ci, r, up, down, minf(0.62, reach / maxf(1.0, r.size.y)))
 		if frame.a > 0.0: var e := Kit.flat(Color(0, 0, 0, 0), radius, frame); e.draw_center = false; e.set_border_width_all(thick); e.draw(ci, r)
+		if lip.a > 0.0: var y := r.position.y + thick + 0.5; RenderingServer.canvas_item_add_line(ci, Vector2(r.position.x + radius, y), Vector2(r.end.x - radius, y), lip, 1.0)
 
 
 ## A lighter card with a gold edge: somebody stands on it on the first screen.
@@ -137,12 +157,30 @@ static func panel(over := false) -> Plate:
 	return s
 
 
+## A box that lies over the town: light, so that the town is seen through it a little. waits: gold round it, something can be collected.
+static func over_town(hover: bool, waits := false) -> Plate:
+	var s := Plate.new(); s.radius = 10; s.shade = 6; s.shadow = Color(0, 0, 0.03, 0.28); s.bg = Color(Pal.RAISED if hover else Pal.PAGE, 0.90 if hover else 0.80); s.frame = (Pal.EMBER if hover else Pal.GOLD) if waits else Pal.GOLD if hover else Color("7f8cb4", 0.55); s.up = Color(1.0, 0.82, 0.45, 0.20) if waits else Color(0.62, 0.76, 1.0, 0.10); s.lip = Color(1, 1, 1, 0.14); return s
 static func tab(over: int) -> Plate: var s := Plate.new(); s.shade = 8; s.radius = 8; s.bg = Color(Pal.PANEL, 0.95) if over == 0 else Color(Pal.HOVER, 0.97); s.frame = Pal.GOLD_D if over == 0 else Pal.GOLD; return s
+
+
+## How far something stands out from its page, from the lowest to the highest:
+## "inset" is cut into a card, "off" is what you do not have yet, "card" is anything, "raised" is what comes first or what you have chosen, and "hot" is what waits for a click.
+static func level(kind: String, px := 0.0, py := 0.0) -> Plate:
+	var s := Plate.new(); s.radius = 8; s.shade = 0; s.pad(px, py)
+	match kind:
+		"inset": s.bg = Pal.INSET; s.frame = Color("2a3559"); s.up = Color(0, 0, 0, 0.30); s.reach = 14.0; s.radius = 7
+		"off": s.bg = Color("151d35"); s.frame = Color(Pal.SOFT, 0.75); s.up = Color(0.6, 0.74, 1.0, 0.03)
+		"raised": s.bg = Pal.RAISED; s.frame = Pal.GOLD; s.up = Color(0.66, 0.78, 1.0, 0.17); s.down = Color(0.02, 0.03, 0.10, 0.22); s.lip = Color(0.85, 0.91, 1.0, 0.24); s.shade = 9; s.shadow = Color(0, 0, 0.03, 0.42)
+		"hot": s.bg = Color("37447a"); s.frame = Pal.EMBER; s.up = Color(1.0, 0.86, 0.55, 0.20); s.down = Color(0.02, 0.03, 0.10, 0.22); s.lip = Color(1.0, 0.94, 0.78, 0.35); s.shade = 10; s.shadow = Color(0, 0, 0.03, 0.42)
+		_: s.bg = Pal.CARD; s.frame = Pal.SOFT; s.up = Color(0.60, 0.74, 1.0, 0.10); s.lip = Color(0.75, 0.84, 1.0, 0.13); s.shade = 5; s.shadow = Color(0, 0, 0.03, 0.30)
+	return s
 
 
 ## A choice made of a whole card.
 static func card(b: Button, on: bool) -> void:
-	for n in ["normal", "hover", "pressed"]: var s := Plate.new(); s.shade = 0; s.radius = 8; s.thick = 2 if on else 1; s.bg = Color("2b3a68") if on or n == "hover" else Pal.PANEL if n == "pressed" else Pal.CARD; s.frame = Pal.GOLD if on or n == "hover" else Pal.LINE; b.add_theme_stylebox_override(n, s)
+	for n in ["normal", "hover", "pressed"]:
+		var s := level("raised" if on else "card"); s.thick = 2 if on else 1; b.add_theme_stylebox_override(n, s)
+		if not on: s.bg = Color("293764") if n == "hover" else Pal.PANEL if n == "pressed" else Pal.CARD; s.frame = Pal.GOLD if n == "hover" else Pal.LINE
 	var ring := flat(Color(0, 0, 0, 0), 8, Pal.CREAM); ring.draw_center = false; ring.set_border_width_all(2); b.add_theme_stylebox_override("focus", ring)
 
 
@@ -214,7 +252,7 @@ class Dot extends Control:
 
 ## The small line icons on the bar.
 class Icon extends Button:
-	var kind := ""; var on := false; var mark := false; var word := ""; var main := false        # main is for the one that matters most
+	var kind := ""; var on := false; var mark := false; var word := ""; var main := false; var hue := Color(0, 0, 0, 0)        # main is for the one that matters most, hue for its own colour
 	func _init(k: String, tip: String) -> void:
 		kind = k; tooltip_text = tip; custom_minimum_size = Vector2(38, 32); size_flags_vertical = SIZE_SHRINK_CENTER; mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		var none := StyleBoxEmpty.new()
@@ -222,7 +260,7 @@ class Icon extends Button:
 		add_theme_stylebox_override("hover", Kit.flat(Color(0.75, 0.84, 1.0, 0.10), 8)); var ring := Kit.flat(Color(0, 0, 0, 0), 8, Pal.CREAM); ring.draw_center = false; add_theme_stylebox_override("focus", ring)
 		mouse_entered.connect(queue_redraw); mouse_exited.connect(queue_redraw)
 	func _draw() -> void:
-		var c := Pal.EMBER if on else (Pal.CREAM if main else Pal.CREAM if is_hovered() else Pal.MUTED); var o := size / 2 - Vector2(0, 11 if word != "" else 0); var w := 1.7; var big := 1.25 if word != "" else 1.0
+		var c := hue if hue.a > 0.0 else Pal.EMBER if on else (Pal.CREAM if main else Pal.CREAM if is_hovered() else Pal.MUTED); var o := size / 2 - Vector2(0, 11 if word != "" else 0); var w := 1.7; var big := 1.25 if word != "" else 1.0
 		if word != "": draw_string(Kit.sans(true), Vector2(0, size.y - 11), word, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Pal.EMBER if on else Pal.CREAM)
 		draw_set_transform(o - o * big, 0.0, Vector2(big, big))
 		match kind:

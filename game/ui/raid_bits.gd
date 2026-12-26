@@ -189,7 +189,7 @@ class Hero extends Control:
 	var pic: RaidPic; var words: VBoxContainer; var band: Control; var small := false; var hot := false
 	func _init(raid: Raid, n: int, z: Vector2, left: float, under: float, who: Array, dark := false) -> void:
 		custom_minimum_size = z; clip_contents = true; small = z.y < 290.0; var w := raid.game.week_info(n); size_flags_horizontal = SIZE_EXPAND_FILL
-		pic = RaidPic.new(w, n, z, false, dark, left, under, who, true); pic.set_anchors_preset(PRESET_FULL_RECT); pic.moves = raid.game.settings.motion; add_child(pic)
+		pic = RaidPic.new(w, n, z, false, dark, left, under * 0.5 if under > 60.0 else under, who, true); pic.lit = true; pic.set_anchors_preset(PRESET_FULL_RECT); pic.moves = raid.game.settings.motion; add_child(pic)
 		words = Kit.col(6 if not small else 3); words.position = Vector2(24, 18 if not small else 10); words.mouse_filter = MOUSE_FILTER_IGNORE; add_child(words); words.add_child(RaidBits.shade(Kit.text(w.tower, 36 if not small else 27, Pal.CREAM, "serif")))
 		band = Control.new(); band.mouse_filter = MOUSE_FILTER_IGNORE; add_child(band); band.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); band.offset_left = 24; band.offset_right = -24; band.offset_top = -under; band.offset_bottom = 0
 		var rim := Control.new(); rim.set_anchors_preset(PRESET_FULL_RECT); rim.mouse_filter = MOUSE_FILTER_IGNORE; add_child(rim); rim.draw.connect(func() -> void: var s := Kit.flat(Color(0, 0, 0, 0), 6, Color("8c7641")); s.draw_center = false; rim.draw_style_box(s, Rect2(Vector2.ZERO, rim.size)))

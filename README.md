@@ -18,9 +18,9 @@ It needs 64-bit Windows 10 or 11, or 64-bit Linux.
 
 From version 0.13 on, the game updates itself. When it starts it asks this page for a newer version, downloads it and restarts. It only accepts updates signed by us, and sends nothing about you. You can turn this off in Settings, Game.
 
-## What is in version 0.14
+## What is in version 0.15
 
-- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan.
+- **Clans.** Create a clan with a banner, a message, ranks, a member list with weekly contributions, chat and a clan shop. Every member is a real player, so you can find a clan, ask to join, or invite somebody by name. There is no sign-up. The clan server keeps your character's name, look and power, and what you do in your clan. You can report messages and block players, and leaders and officers can mute somebody for a day.
 - **A town that grows.** Twenty businesses, each with four looks that you reach by levelling it. Day turns to night, and sometimes it rains or snows.
 - **A big raid every week.** The clan picks a boss, gathers Food, Potions and Shields over a few days, and then everybody attacks the same boss until its health is gone. Each of the twelve bosses has a place of its own. A raid that isn't finished in its week goes on.
 - **Clan tasks.** Three smaller tasks at a time, sized to what the members who are playing can do in about 45 minutes. Each one gives the clan a bonus, such as more raid damage or more income, and fills the weekly chest.
@@ -28,6 +28,8 @@ From version 0.13 on, the game updates itself. When it starts it asks this page 
 - **Equipment and crafting.** Weapon, helmet, armor, boots, ring and amulet. The three highest tiers come only from raids. Your character wears what you made, in the town and in raids.
 - **Pets.** Twelve to collect, from goals, rare finds and raid bosses. Each one gives a small bonus, and the one you take along follows you and gains levels.
 - **Collection log.** Shows what is still missing and where it comes from. Finished pages give rewards, and the hard ones give a lasting bonus.
+- **Achievements.** 35 of them, from the first prestige to a full collection log.
+- **Business mastery.** From the fifth prestige on, a business gains mastery over time, also while you are away. You keep it when you prestige.
 - **Prestige.** Asks for gold earned in all. Your gold, businesses and lockpick start over, and you earn several times as much for good.
 
 ## How to play
@@ -55,7 +57,7 @@ Settings, "View" turns the game into a slim strip along the bottom of the deskto
 
 ## Report a problem
 
-Open an [issue](../../issues) and say what you did, what happened, and what you expected. A screenshot helps. Tell us too if something was confusing, slow or boring: that is what this version is for.
+Use **Send feedback** in Settings, Game, or open an [issue](../../issues), and say what you did, what happened, and what you expected. A screenshot helps. Tell us too if something was confusing, slow or boring: that is what this version is for.
 
 Your characters are saved in `%APPDATA%\Guildhold`. Characters from version 0.7 and earlier are copied there from `%APPDATA%\Godot\app_userdata\Twelve Fires` on the first start. To start over completely, delete both folders.
 

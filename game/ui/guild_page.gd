@@ -80,9 +80,9 @@ func refresh(first := false) -> void:
 	if told_for > 0 and Time.get_ticks_msec() > told_for: told_for = 0; told.text = ""
 	if told_for == 0 and guild.link is OnlineGuild: var on := guild.link as OnlineGuild; var s: String = "" if not on.remote or on.there else GuildState.data.why[on.why] if GuildState.data.why.has(on.why) else u.lost; if told.text != s: told.text = s; told.add_theme_color_override("font_color", GuildBits.BAD)
 	if not body is GuildForm: body.call("refresh", first)
-	if not had: (words.find as GuildBits.Tab).put(tab != "find" and not guild.link.invitations().is_empty()); return
+	if not had: (words.find as GuildBits.Tab).put(tab != "find" and not (guild.invitations().is_empty() and guild.waiting.is_empty())); return
 	head.refresh(first); GuildBits.say(purse, Kit.num(guild.coins()))
-	var on := {clan = guild.chests() > 0 or not guild.waiting.is_empty(), hall = not hall.fresh().is_empty(), members = guild.state().officer(me()) and not guild.state().asked.is_empty(), chat = guild.unread() > 0}; for k: String in on: (words[k] as GuildBits.Tab).put(tab != k and on[k])
+	var on := {clan = guild.chests() > 0 or not guild.waiting.is_empty(), hall = not hall.fresh().is_empty(), members = guild.state().officer(me()) and not guild.asking().is_empty(), chat = guild.unread() > 0}; for k: String in on: (words[k] as GuildBits.Tab).put(tab != k and on[k])
 	var l := guild.state().level(); if l != guild.log_seen: var was := guild.log_seen; guild.log_seen = l; if was > 0 and l > was: head.rise(l, was)
 
 
